@@ -18,8 +18,10 @@ import {
 } from "../data/wardrobe";
 import {
   STEP_LABELS,
+  displayName,
   outfitLine,
   popLine,
+  skippedLine,
   reconcile,
   sockChoices,
   suggestedCoats,
@@ -47,6 +49,11 @@ import {
   STILL_NEEDED,
   drawLine,
 } from "../logic/quips";
+import { Figure, type FigureLook } from "./Figure";
+import { Saves } from "./Looks";
+import { useLife } from "../life/Life";
+import type { SavedLook } from "../life/looks";
+import { isoDate } from "../life/plan";
 import { Swatch } from "./Swatch";
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -125,8 +132,7 @@ function NoneToday({ selected, onSelect }: { selected: boolean; onSelect: () => 
 }
 
 function pieceName(item: Item): string {
-  if (isCoat(item)) return `${item.name} · ${item.length === "long" ? "Long" : "Waist"}`;
-  return item.name;
+  return displayName(item);
 }
 
 function find<T extends Item>(list: T[], id: string | null): T | null {
@@ -135,7 +141,9 @@ function find<T extends Item>(list: T[], id: string | null): T | null {
 }
 
 export function Builder() {
+  const life = useLife();
   const stageRef = useRef<HTMLDivElement>(null);
+  const touched = useRef(false);
   const [group, setGroup] = useState<PairGroup>("work");
   const [step, setStep] = useState<Step>(1);
   const [trouserId, setTrouserId] = useState<string | null>(null);
@@ -246,6 +254,7 @@ export function Builder() {
   }, [step]);
 
   const onGroup = (next: PairGroup) => {
+    touched.current = true;
     setGroup(next);
     if (!trousers) return;
     if (!trousersFor(next).some((item) => item.id === trousers.id)) {
@@ -330,8 +339,36 @@ export function Builder() {
     return !!next.shoe && !!next.sock;
   };
 
+  const applyLook = (look: SavedLook) => {
+    touched.current = true;
+    setGroup(look.group);
+    setTrouserId(look.trouserId);
+    setTeeId(look.teeId);
+    setKnitId(look.knitSkipped ? null : look.knitId);
+    setKnitSkipped(look.knitSkipped);
+    setFleeceId(look.fleeceSkipped ? null : look.fleeceId);
+    setFleeceSkipped(look.fleeceSkipped);
+    setCoatId(look.coatSkipped ? null : look.coatId);
+    setCoatSkipped(look.coatSkipped);
+    setHatId(look.hatSkipped ? null : look.hatId);
+    setHatSkipped(look.hatSkipped);
+    setShoeId(look.shoeId);
+    setSockId(look.sockId);
+    const ready = look.trouserId && look.teeId && look.shoeId && look.sockId;
+    setStep(ready ? 5 : 1);
+  };
+
+  useEffect(() => {
+    if (touched.current) return;
+    const today = isoDate(new Date());
+    const due = life.looks.find((look) => look.profile === life.profile && look.kind === "dated" && look.date === today);
+    if (!due) return;
+    applyLook(due);
+  }, [life.looks, life.profile]);
+
   const pickTrousers = (item: Trouser) => {
     if (!item || item.id === trouserId) return;
+    touched.current = true;
     const first = !trouserId;
     const next = reconcile({ ...selection(), trousers: item });
     writeSelection(next);
@@ -340,6 +377,7 @@ export function Builder() {
   };
 
   const pickTee = (item: Item) => {
+    touched.current = true;
     if (item.id === tee?.id) return;
     const wasReady = !!tee && knitDecided;
     const next = reconcile({ ...selection(), tee: item });
@@ -349,6 +387,7 @@ export function Builder() {
   };
 
   const pickKnit = (item: Item) => {
+    touched.current = true;
     if (item.id === knit?.id) return;
     const wasReady = !!tee && knitDecided;
     const next = reconcile({ ...selection(), knit: item, knitSkipped: false });
@@ -358,6 +397,7 @@ export function Builder() {
   };
 
   const skipKnit = () => {
+    touched.current = true;
     const wasReady = !!tee && knitDecided;
     const next = reconcile({ ...selection(), knit: null, knitSkipped: true });
     writeSelection(next);
@@ -366,6 +406,7 @@ export function Builder() {
   };
 
   const pickFleece = (item: Item) => {
+    touched.current = true;
     if (item.id === fleece?.id) return;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), fleece: item, fleeceSkipped: false });
@@ -375,6 +416,7 @@ export function Builder() {
   };
 
   const skipFleece = () => {
+    touched.current = true;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), fleece: null, fleeceSkipped: true });
     writeSelection(next);
@@ -383,6 +425,7 @@ export function Builder() {
   };
 
   const pickCoat = (item: Item) => {
+    touched.current = true;
     if (item.id === coat?.id) return;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), coat: COATS.find((piece) => piece.id === item.id) ?? null, coatSkipped: false });
@@ -393,6 +436,7 @@ export function Builder() {
   };
 
   const skipCoat = () => {
+    touched.current = true;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), coat: null, coatSkipped: true });
     writeSelection(next);
@@ -401,6 +445,7 @@ export function Builder() {
   };
 
   const pickHat = (item: Item) => {
+    touched.current = true;
     if (item.id === hat?.id) return;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), hat: item, hatSkipped: false });
@@ -410,6 +455,7 @@ export function Builder() {
   };
 
   const skipHat = () => {
+    touched.current = true;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), hat: null, hatSkipped: true });
     writeSelection(next);
@@ -418,6 +464,7 @@ export function Builder() {
   };
 
   const pickShoe = (item: Item) => {
+    touched.current = true;
     if (item.id === shoe?.id) return;
     const wasReady = !!shoe && !!sock;
     const next = reconcile({ ...selection(), shoe: item });
@@ -427,6 +474,7 @@ export function Builder() {
   };
 
   const pickSock = (item: Sock) => {
+    touched.current = true;
     if (item.id === sock?.id) return;
     const wasReady = !!shoe && !!sock;
     const next = reconcile({ ...selection(), sock: item });
@@ -436,6 +484,7 @@ export function Builder() {
   };
 
   const reset = () => {
+    touched.current = true;
     setStep(1);
     setTrouserId(null);
     setTeeId(null);
@@ -490,12 +539,77 @@ export function Builder() {
 
   const finalePieces = [trousers, tee, knit, fleece, coat, hat, shoe, sock].filter((item): item is Item => item != null);
   const finale = step === 5 && gaps.length === 0 && trousers && tee && shoe && sock ? finalePieces : null;
-  const leftOff = [
-    knitSkipped ? "No knit" : null,
-    fleeceSkipped ? "no fleece" : null,
-    coatSkipped ? "no coat" : null,
-    hatSkipped ? "no hat" : null,
-  ].filter((line): line is string => line != null);
+  const leftOff = skippedLine([
+    knitSkipped ? "No knit" : "",
+    fleeceSkipped ? "No fleece" : "",
+    coatSkipped ? "No coat" : "",
+    hatSkipped ? "No hat" : "",
+  ]);
+
+  const figureLook: FigureLook = {
+    trousers,
+    tee,
+    knit: knitSkipped ? null : knit,
+    fleece: fleeceSkipped ? null : fleece,
+    coat: coatSkipped ? null : coat,
+    hat: hatSkipped ? null : hat,
+    shoe,
+    sock,
+  };
+
+  const describeLook = (look: SavedLook) => {
+    const wornTrousers = find(TROUSERS, look.trouserId);
+    const wornTee = find(TEES, look.teeId);
+    const wornKnit = look.knitSkipped ? null : find(KNITS, look.knitId);
+    const wornFleece = look.fleeceSkipped ? null : find(FLEECES, look.fleeceId);
+    const wornCoat = look.coatSkipped ? null : find(COATS, look.coatId);
+    const wornHat = look.hatSkipped ? null : find(HATS, look.hatId);
+    const wornShoe = find(SHOES, look.shoeId);
+    const wornSock = find(SOCKS, look.sockId);
+    const items = [wornTrousers, wornTee, wornKnit, wornFleece, wornCoat, wornHat, wornShoe, wornSock].filter((item): item is Item => item != null);
+    return {
+      line: items.length ? outfitLine(items) : "Nothing chosen yet.",
+      items,
+      figure: {
+        trousers: wornTrousers,
+        tee: wornTee,
+        knit: wornKnit,
+        fleece: wornFleece,
+        coat: wornCoat,
+        hat: wornHat,
+        shoe: wornShoe,
+        sock: wornSock,
+      },
+    };
+  };
+
+  const draftLook = (): SavedLook => ({
+    id: "",
+    name: "",
+    kind: "kept",
+    date: null,
+    profile: life.profile,
+    group,
+    trouserId,
+    teeId,
+    knitId,
+    knitSkipped,
+    fleeceId,
+    fleeceSkipped,
+    coatId,
+    coatSkipped,
+    hatId,
+    hatSkipped,
+    shoeId,
+    sockId,
+    createdAt: "",
+    updatedAt: "",
+  });
+
+  const storeLooks = (next: SavedLook[]) => {
+    const others = life.looks.filter((look) => look.profile !== life.profile);
+    void life.saveLooks([...others, ...next]);
+  };
 
   return (
     <div className="builder">
@@ -526,6 +640,7 @@ export function Builder() {
 
       <div className="layout">
         <div className="stage" ref={stageRef}>
+          {chosen.length > 0 ? <div className="stage-figure"><Figure look={figureLook} /></div> : null}
           {chosen.length > 0 ? (
             <div className="chips">
               {chosen.map((entry) => (
@@ -725,6 +840,7 @@ export function Builder() {
                   Your <em>outfit</em>
                 </h2>
                 <p className="quip">{quip}</p>
+                <Figure look={figureLook} caption="The outfit, worn" />
                 <div className="finale-grid">
                   {finalePieces.map((item, index) => (
                     <div className="cell" key={item.id} style={{ animationDelay: `${40 + index * 45}ms` }}>
@@ -734,7 +850,7 @@ export function Builder() {
                   ))}
                 </div>
                 <p className="finale-line">{outfitLine(finalePieces)}</p>
-                {leftOff.length > 0 ? <p className="finale-pop">{leftOff.join(", ")}.</p> : null}
+                {leftOff ? <p className="finale-pop">{leftOff}</p> : null}
                 <p className="finale-pop">{trousers ? popLine(trousers, finale) : ""}</p>
               </article>
             ) : null}
@@ -764,11 +880,27 @@ export function Builder() {
               ) : null}
             </div>
           ) : null}
+          {chosen.length > 0 ? (
+            <Saves
+              looks={life.looks}
+              diary={life.diary}
+              profile={life.profile}
+              current={draftLook()}
+              describe={describeLook}
+              onSave={(look) => {
+                const rest = life.looks.filter((item) => item.profile !== life.profile || item.id !== look.id);
+                storeLooks([...rest.filter((item) => item.profile === life.profile), look]);
+              }}
+              onLoad={applyLook}
+              onDelete={(id) => storeLooks(life.looks.filter((item) => item.profile === life.profile && item.id !== id))}
+            />
+          ) : null}
         </div>
 
         <aside className="rail" aria-label="Outfit so far">
           <div className="rail-card">
             <p className="eyebrow">So far</p>
+            {chosen.length > 0 ? <Figure look={figureLook} /> : null}
             <ol>
               {slots.map((slot) => (
                 <li key={slot.label}>

@@ -1089,6 +1089,19 @@ h3 {
 
 .life-soon { padding-top: 28px; }
 
+.stage-figure { max-width: 200px; margin: 0 auto 8px; }
+.figure { margin: 0 auto 8px; }
+.figure svg { width: 100%; height: auto; display: block; }
+.rail .figure { max-width: 150px; }
+.finale .figure { max-width: 240px; }
+.look-form, .saved-list, .outfit-diary { margin-top: 8px; }
+.saved-look { border-top: 1px solid var(--line); }
+.saved-detail { padding: 0 4px 12px; }
+
+@media (min-width: 740px) {
+  .stage-figure { display: none; }
+}
+
 .month-names, .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .month-names { margin-bottom: 4px; color: var(--faint); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; }
 .month-day {

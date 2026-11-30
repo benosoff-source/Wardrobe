@@ -19,7 +19,10 @@ import {
   knitChoices,
   reconcile,
   shoeChoices,
+  skippedLine,
   sockChoices,
+  trouserShape,
+  sockDisplayName,
   sockGroups,
   teeChoices,
   trouserChoices,
@@ -316,6 +319,16 @@ describe("colour rules", () => {
         expect(socks.length, `${trousers.id} ${shoe.id}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it("names a plain navy sock as more than the colour", () => {
+    const navy = SOCKS.find((sock) => sock.id === "sock-navy")!;
+    expect(sockDisplayName(navy)).toBe("Navy fine-rib");
+    expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")!)).toBe("wide");
+    expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")!)).toBe("barrel");
+    expect(trouserShape(TROUSERS.find((item) => item.id === "vuori-joggers")!)).toBe("jogger");
+    expect(trouserShape(TROUSERS.find((item) => item.id === "edwin-jeans")!)).toBe("slim");
+    expect(skippedLine(["No knit", "No coat"])).toBe("No knit. No coat.");
   });
 
   it("offers plain dark green M&S socks as an everyday neutral", () => {

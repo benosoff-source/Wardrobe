@@ -19,7 +19,7 @@ const SWATCH_STYLE = {
 
 type Box = { x: number; y: number; w: number; h: number };
 
-function TexturePattern({
+export function TexturePattern({
   id,
   color,
   texture,

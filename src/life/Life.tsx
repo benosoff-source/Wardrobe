@@ -11,6 +11,7 @@ import {
   type Recipe,
   type ShoppingList,
 } from "./types";
+import { LOOKS_STORAGE_KEY, emptyLooks, parseDiary, parseLooks, type DiaryEntry, type LooksFile, type SavedLook } from "./looks";
 import { mondayOf } from "./plan";
 
 const TOKEN_KEY = "life-github-token";
@@ -29,6 +30,9 @@ type LifeValue = {
   shopping: ShoppingList;
   parties: Party[];
   images: Record<string, string>;
+  looks: SavedLook[];
+  diary: DiaryEntry[];
+  saveLooks: (looks: SavedLook[]) => Promise<void>;
   connect: (token: string) => Promise<void>;
   disconnect: () => void;
   saveRecipe: (recipe: Recipe, photoDataUrl?: string) => Promise<void>;
@@ -90,7 +94,21 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     fileCache
       .all()
       .then((stored) => {
-        if (!cancel) remember(stored.filter((file) => !file.deleted));
+        if (cancel) return;
+        const live = stored.filter((file) => !file.deleted);
+        if (!live.some((file) => file.path === "looks.json")) {
+          try {
+            const raw = localStorage.getItem(LOOKS_STORAGE_KEY);
+            if (raw) {
+              const file = { path: "looks.json", sha: null, text: raw.endsWith("\n") ? raw : `${raw}\n`, pending: true };
+              live.push(file);
+              void fileCache.put(file);
+            }
+          } catch {
+            /* The in-memory list is still empty. */
+          }
+        }
+        remember(live);
       })
       .catch(() => undefined);
     try {
@@ -161,7 +179,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       for (const file of pending) {
         await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
       }
-      const paths = ["mealplan.json", "shopping.json"];
+      const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json"];
       const recipeEntries = await ghList(token, "recipes");
       const partyEntries = await ghList(token, "parties");
       for (const entry of [...recipeEntries, ...partyEntries]) {
@@ -263,6 +281,18 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     [files],
   );
 
+  const looksFile = useMemo(() => {
+    const file = files.find((item) => item.path === "looks.json");
+    return file ? parseLooks(file.text) : emptyLooks();
+  }, [files]);
+
+  const looks = looksFile.looks;
+
+  const diary = useMemo(() => {
+    const file = files.find((item) => item.path === "calendar.json");
+    return file ? parseDiary(file.text) : [];
+  }, [files]);
+
   const images = useMemo(() => {
     const found: Record<string, string> = {};
     for (const file of files) {
@@ -290,6 +320,18 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       shopping,
       parties,
       images,
+      looks,
+      diary,
+      saveLooks: async (next) => {
+        const doc: LooksFile = { schema: 1, updatedAt: new Date().toISOString(), looks: next };
+        const text = `${JSON.stringify(doc, null, 2)}\n`;
+        try {
+          localStorage.setItem(LOOKS_STORAGE_KEY, text);
+        } catch {
+          /* IndexedDB still holds the copy. */
+        }
+        await write("looks.json", text, "Save looks");
+      },
       connect: async (token) => {
         const trimmed = token.trim();
         if (!trimmed) return;
@@ -384,7 +426,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [connected, detail, files, images, parties, plan, profile, recipes, remember, shopping, status, sync, write],
+    [connected, detail, diary, files, images, looks, parties, plan, profile, recipes, remember, shopping, status, sync, write],
   );
 
   return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;

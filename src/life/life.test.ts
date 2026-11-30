@@ -1,6 +1,7 @@
 import { zipSync, gzipSync, strToU8 } from "fflate";
 import { describe, expect, it } from "vitest";
 import { eventsForParty, icsDocument, monthMatrix } from "./calendar";
+import { parseDiary } from "./looks";
 import { blankRecipe, importPaprika, normaliseKey, recipesFromHtml } from "./importRecipe";
 import { formatMeasure, parseIngredientLine, tidyMeasure, timersIn } from "./measure";
 import { mergeDoc } from "./merge";
@@ -143,6 +144,13 @@ describe("calendar", () => {
     expect(ics).toContain("Make the stock");
     expect(ics).toContain("Roast for 60 minutes.");
     expect(monthMatrix(2026, 11)[0]).toHaveLength(7);
+    const morning = icsDocument([
+      { uid: "look@life-data", date: "2026-12-01", start: "07:00", end: "07:30", summary: "Tuesday", description: "Navy fine-rib" },
+    ]).replace(/\r\n /g, "");
+    expect(morning).toContain("DTSTART;TZID=Europe/London:20261201T070000");
+    expect(parseDiary("")).toEqual([]);
+    expect(parseDiary("not json")).toEqual([]);
+    expect(parseDiary(JSON.stringify([{ date: "2026-12-01", title: "Office", start: "09:00", end: "17:00", kind: "work" }]))[0]?.kind).toBe("work");
   });
 });
 

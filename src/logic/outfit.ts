@@ -7,6 +7,8 @@ import {
   SOCKS,
   TEES,
   TROUSERS,
+  isCoat,
+  isSock,
   type Coat,
   type Item,
   type PairGroup,
@@ -635,16 +637,42 @@ export function popLine(trousers: Trouser, items: Item[]): string {
   return `One pop: ${unique[0]}.`;
 }
 
+export function trouserShape(trousers: Trouser | null): "slim" | "wide" | "barrel" | "jogger" {
+  if (!trousers) return "slim";
+  if (trousers.lounge || trousers.id === "vuori-joggers") return "jogger";
+  if (trousers.id === "uniqlo-wide-navy" || trousers.id === "uniqlo-wide-grey") return "wide";
+  if (trousers.id.includes("barrel")) return "barrel";
+  return "slim";
+}
+
 export function coatLengthLabel(coat: Coat): string {
   return coat.length === "long" ? "Long, below the hip" : "Waist length";
 }
 
+/** A one-word colour such as "Navy" needs the cloth, or the card reads as a swatch label. */
+export function sockDisplayName(sock: Sock): string {
+  if (sock.name !== sock.colorName) return sock.name;
+  const cloth = sock.texture === "fine-rib" ? "fine-rib" : sock.texture === "rib" ? "ribbed" : sock.thickness;
+  return `${sock.name} ${cloth}`;
+}
+
+export function displayName(item: Item): string {
+  if (isCoat(item)) return `${item.name} · ${item.length === "long" ? "Long" : "Waist"}`;
+  if (isSock(item)) return sockDisplayName(item);
+  return item.name;
+}
+
 function spoken(item: Item): string {
   if (item.id === "uniqlo-wide-navy" || item.id === "uniqlo-wide-grey") return `${item.colorName} ${item.name.toLowerCase()}`;
-  if ("length" in item && (item.length === "long" || item.length === "waist")) {
-    return `${item.name} (${item.length === "long" ? "long" : "waist length"})`;
-  }
+  if (isCoat(item)) return `${item.name} (${item.length === "long" ? "long" : "waist length"})`;
+  if (isSock(item)) return sockDisplayName(item);
   return item.name;
+}
+
+export function skippedLine(parts: string[]): string | null {
+  const lines = parts.filter(Boolean);
+  if (lines.length === 0) return null;
+  return `${lines.join(". ")}.`;
 }
 
 export function outfitLine(items: Item[]): string {

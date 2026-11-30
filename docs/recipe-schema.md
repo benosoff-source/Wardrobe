@@ -13,6 +13,8 @@ shopping.json
 recipes/<id>.json
 recipes/images/<id>.jpg
 parties/<id>.json
+looks.json
+calendar.json
 ```
 
 `<id>` is a lowercase slug of the recipe name (`roast-chicken`). If that file already exists, use `roast-chicken-2`.
@@ -71,6 +73,10 @@ parties/<id>.json
 `shopping.json` is the ticked list. The app rebuilds it from the current week and keeps ticks when the ingredient and unit still match.
 
 `parties/<id>.json` holds the date, `serveTime` (`HH:MM`), guests, menu (`recipeId` and `servings`), notes, generated tasks and a shopping list. Tasks can be edited after they are generated.
+
+`looks.json` is `{ schema, updatedAt, looks }`. Each look has `profile` (`ben` or `grace`), `kind` (`dated` or `kept`), an optional `date`, a name, and the chosen item ids. Dated looks can be added to a calendar at 07:00 Europe/London.
+
+`calendar.json` is optional. It is an array of `{ date, title, start, end, kind }` where `kind` is `work`, `social`, or `off`. If the file is absent or unreadable, Outfits simply shows no diary nudge.
 
 ## Adding a recipe from outside the app
 

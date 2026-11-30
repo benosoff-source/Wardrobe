@@ -12,6 +12,8 @@ Ben and Grace share everything here except wardrobes. Each person uses their own
 - \`mealplan.json\` the shared week
 - \`shopping.json\` the shared list
 - \`parties/<id>.json\` a dinner party
+- \`looks.json\` saved outfits for Ben and for Grace
+- \`calendar.json\` optional. An array of \`{ date, title, start, end, kind }\` with kind \`work\`, \`social\`, or \`off\`. If the file is missing, the app carries on.
 
 The field-by-field schema, including \`makeAhead.dayOffset\`, is in the public repo at \`docs/recipe-schema.md\`. A recipe added by committing a JSON file is picked up on the next sync. If the phone has also edited that file, the app refetches, merges lists by id, and keeps the newer plain fields.
 
