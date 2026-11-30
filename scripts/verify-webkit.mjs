@@ -149,7 +149,7 @@ const click = async (name) => {
 await click(/Black herringbone/);
 await click(/Black tee/);
 await click(/Grey wool jumper/);
-await flowPage.waitForSelector("text=Coat and hat");
+await flowPage.waitForSelector("text=Fleece, coat and hat");
 await click(/Black Barbour/);
 await click(/Black beanie/);
 await flowPage.waitForSelector("text=Shoes and socks");

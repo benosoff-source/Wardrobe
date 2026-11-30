@@ -379,6 +379,7 @@ h3 {
 }
 
 .pair { display: flex; flex-direction: column; gap: 28px; }
+.outer-pair { margin-top: 28px; }
 
 .tiles {
   display: grid;

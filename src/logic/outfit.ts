@@ -7,6 +7,7 @@ import {
   SOCKS,
   TEES,
   TROUSERS,
+  type Coat,
   type Item,
   type PairGroup,
   type PopKind,
@@ -15,9 +16,7 @@ import {
 } from "../data/wardrobe";
 import { luminance } from "./colors";
 
-export const STEP_LABELS = ["Trousers", "Top & knit", "Coat & hat", "Shoes & socks"] as const;
-
-const LAYERS: Item[] = [...KNITS, ...FLEECES];
+export const STEP_LABELS = ["Trousers", "Top & knit", "Outer layers", "Shoes & socks"] as const;
 
 export function trousersFor(group: PairGroup): Trouser[] {
   return TROUSERS.filter((item) => item.group === group || (group === "off-duty" && item.alsoOffDuty));
@@ -87,16 +86,42 @@ export function knitScore(trousers: Trouser, tee: Item | null, knit: Item, group
   return score;
 }
 
-export function coatScore(trousers: Trouser, coat: Item): number {
-  if (trousers.id === "black-herringbone" && coat.id === "coat-barbour") return 5;
-  if (trousers.id === "grey-service-works" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) return 5;
-  if (trousers.greenMain && (coat.id === "coat-sheepskin" || coat.id === "coat-reiss" || coat.id === "coat-blouson")) return 5;
-  if (trousers.id === "dark-brown-barrel-legs" && coat.id === "coat-sheepskin") return 6;
-  if (trousers.id === "olive-barrel-legs" && (coat.id === "coat-blouson" || coat.id === "coat-sheepskin")) return 5;
-  if ((trousers.id === "edwin-jeans" || trousers.id === "uniqlo-wide-navy") && coat.id === "coat-reiss") return 5;
-  if (trousers.id === "uniqlo-wide-grey" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) return 5;
-  if (trousers.lounge && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) return 5;
-  return 2;
+export type CoatLook = {
+  knit?: Item | null;
+  fleece?: Item | null;
+  shoe?: Item | null;
+  group?: PairGroup;
+};
+
+function isSweatBottom(trousers: Trouser): boolean {
+  return trousers.lounge || trousers.id === "uniqlo-wide-navy" || trousers.id === "uniqlo-wide-grey";
+}
+
+export function coatScore(trousers: Trouser, coat: Coat, look: CoatLook = {}): number {
+  const group = look.group ?? trousers.group;
+  let score = 2;
+  if (trousers.id === "black-herringbone" && coat.id === "coat-barbour") score = 5;
+  else if (trousers.id === "grey-service-works" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
+  else if (trousers.greenMain && (coat.id === "coat-sheepskin" || coat.id === "coat-reiss" || coat.id === "coat-blouson")) score = 5;
+  else if (trousers.id === "dark-brown-barrel-legs" && coat.id === "coat-sheepskin") score = 6;
+  else if (trousers.id === "olive-barrel-legs" && (coat.id === "coat-blouson" || coat.id === "coat-sheepskin")) score = 5;
+  else if ((trousers.id === "edwin-jeans" || trousers.id === "uniqlo-wide-navy") && coat.id === "coat-reiss") score = 5;
+  else if (trousers.id === "uniqlo-wide-grey" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
+  else if (trousers.lounge && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
+
+  if (coat.length === "long") {
+    if (group === "work") score += 3;
+    if (look.shoe?.id === "shoes-brisbane") score += 3;
+    if (look.knit && !look.fleece) score += 3;
+    if (look.fleece && !look.knit) score -= 1;
+    if (isSweatBottom(trousers)) score += 4;
+  } else {
+    if (group === "off-duty") score += 2;
+    if (trousers.id === "edwin-jeans" || isSweatBottom(trousers)) score += 2;
+    if (look.shoe?.id === "shoes-galaxy") score += 3;
+    if (look.fleece) score += 3;
+  }
+  return score;
 }
 
 export function hatScore(trousers: Trouser, hat: Item): number {
@@ -147,27 +172,35 @@ export function teeChoices(trousers: Trouser, knit: Item | null, group: PairGrou
   );
 }
 
-export function knitChoices(trousers: Trouser, tee: Item | null, group: PairGroup = trousers.group): { knits: Item[]; fleeces: Item[] } {
+export function knitChoices(trousers: Trouser, tee: Item | null, group: PairGroup = trousers.group): Item[] {
   const chosen = tee ? [tee] : [];
-  const filtered = LAYERS.filter((item) => !blocked(trousers, chosen, item)).filter(
+  const filtered = KNITS.filter((item) => !blocked(trousers, chosen, item)).filter(
     (item) => !(tee && washesOut(tee, item)),
   );
-  const ranked = orFallback(
+  return orFallback(
     byScore(filtered, (item) => knitScore(trousers, tee, item, group)),
-    LAYERS.filter((item) => item.id === "knit-black-cardigan"),
+    KNITS.filter((item) => item.id === "knit-black-cardigan"),
   );
-  return {
-    knits: ranked.filter((item) => !item.fleece),
-    fleeces: ranked.filter((item) => item.fleece),
-  };
 }
 
-export function coatChoices(trousers: Trouser): Item[] {
-  return byScore([...COATS], (item) => coatScore(trousers, item));
-}
-
-export function hatChoices(trousers: Trouser, tee: Item | null, knit: Item | null): Item[] {
+/** A fleece can sit over a jumper, and with a coat or instead of one. */
+export function fleeceChoices(trousers: Trouser, tee: Item | null, knit: Item | null, group: PairGroup = trousers.group): Item[] {
   const chosen = [tee, knit].filter((item): item is Item => item != null);
+  const filtered = FLEECES.filter((item) => !blocked(trousers, chosen, item)).filter(
+    (item) => !(tee && washesOut(tee, item)),
+  );
+  return orFallback(
+    byScore(filtered, (item) => knitScore(trousers, tee, item, group)),
+    FLEECES.filter((item) => !item.pop),
+  );
+}
+
+export function coatChoices(trousers: Trouser, look: CoatLook = {}): Coat[] {
+  return byScore([...COATS], (item) => coatScore(trousers, item, look));
+}
+
+export function hatChoices(trousers: Trouser, tee: Item | null, knit: Item | null, fleece: Item | null = null): Item[] {
+  const chosen = [tee, knit, fleece].filter((item): item is Item => item != null);
   const filtered = HATS.filter((item) => !blocked(trousers, chosen, item));
   return orFallback(
     byScore(filtered, (item) => hatScore(trousers, item)),
@@ -187,6 +220,7 @@ export type SockLook = {
   trousers: Trouser;
   tee?: Item | null;
   knit?: Item | null;
+  fleece?: Item | null;
   hat?: Item | null;
   shoe?: Item | null;
   group: PairGroup;
@@ -210,7 +244,7 @@ function matchaAllowed(look: SockLook, pops: PopKind[]): boolean {
 }
 
 export function sockAllowed(look: SockLook, sock: Sock): boolean {
-  const pops = popsOf(look.trousers, [look.tee, look.knit, look.hat]);
+  const pops = popsOf(look.trousers, [look.tee, look.knit, look.fleece, look.hat]);
   if (sock.id === "sock-matcha") {
     if (!matchaAllowed(look, pops)) return false;
   } else if (sock.pop && pops.length > 0) {
@@ -335,8 +369,15 @@ export function popLine(trousers: Trouser, items: Item[]): string {
   return `One pop: ${unique[0]}.`;
 }
 
+export function coatLengthLabel(coat: Coat): string {
+  return coat.length === "long" ? "Long, below the hip" : "Waist length";
+}
+
 function spoken(item: Item): string {
   if (item.id === "uniqlo-wide-navy" || item.id === "uniqlo-wide-grey") return `${item.colorName} ${item.name.toLowerCase()}`;
+  if ("length" in item && (item.length === "long" || item.length === "waist")) {
+    return `${item.name} (${item.length === "long" ? "long" : "waist length"})`;
+  }
   return item.name;
 }
 

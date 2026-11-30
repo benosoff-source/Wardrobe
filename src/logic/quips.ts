@@ -13,9 +13,9 @@ export const INTRO = {
     "Required: the tee. The jumper may decline.",
   ],
   3: [
-    "Coat and hat. Both allowed to stay at home.",
+    "Fleece, coat, hat. All allowed to stay at home.",
     "Outer layers, strictly optional.",
-    "Add a coat or a hat. Or trust the sky.",
+    "A fleece over the jumper, a coat if the day insists.",
   ],
   4: [
     "Shoes and socks. The honest end of the outfit.",
@@ -40,6 +40,16 @@ export const SKIP_KNIT = [
   "The jumper has the day off.",
   "No knit. The tee can speak for itself.",
   "Bare of wool. Not of nerve.",
+];
+
+export const SKIP_FLEECE = [
+  "No fleece. The cold can take a number.",
+  "Skipping the fleece. Brave, or indoors.",
+];
+
+export const LONG_COAT = [
+  "The long coat. Below the hip, and just as happy over joggers.",
+  "The Reiss goes long. Smart with the loafers, a good contrast on the sweats.",
 ];
 
 export const SKIP_COAT = [
@@ -75,6 +85,8 @@ export function allQuips(): string[] {
     ...INTRO[4],
     ...PICK_LINES,
     ...SKIP_KNIT,
+    ...SKIP_FLEECE,
+    ...LONG_COAT,
     ...SKIP_COAT,
     ...SKIP_HAT,
     ...FINALE_LINES,

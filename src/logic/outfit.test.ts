@@ -14,6 +14,7 @@ import {
 } from "../data/wardrobe";
 import {
   coatChoices,
+  fleeceChoices,
   hatChoices,
   knitChoices,
   shoeChoices,
@@ -25,8 +26,7 @@ import {
 const all = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...COATS, ...HATS, ...SHOES, ...SOCKS];
 
 function layers(trousers: Trouser, tee: Item | null): Item[] {
-  const { knits, fleeces } = knitChoices(trousers, tee);
-  return [...knits, ...fleeces];
+  return knitChoices(trousers, tee);
 }
 
 describe("wardrobe data", () => {
@@ -67,18 +67,22 @@ describe("outfit steps never come up empty", () => {
           const tops = layers(trousers, tee);
           expect(tops.length, `${trousers.id} ${tee.id}`).toBeGreaterThan(0);
           for (const knit of tops) {
-            const hats = hatChoices(trousers, tee, knit);
-            expect(hats.length, `${trousers.id} ${tee.id} ${knit.id}`).toBeGreaterThan(0);
-            for (const hat of hats) {
-              for (const shoe of shoeChoices(trousers)) {
-                const socks = sockChoices({ trousers, tee, knit, hat, shoe, group });
-                expect(socks.length, `${trousers.id} ${tee.id} ${knit.id} ${hat.id} ${shoe.id}`).toBeGreaterThan(0);
-                for (const sock of socks) {
-                  const pops = [tee, knit, hat, sock].filter((item) => item.pop);
-                  if (trousers.greenMain) {
-                    expect(pops.every((item) => item.id === "sock-matcha")).toBe(true);
-                  } else {
-                    expect(pops.length).toBeLessThanOrEqual(1);
+            const fleeces = fleeceChoices(trousers, tee, knit, group);
+            expect(fleeces.length, `${trousers.id} ${tee.id} ${knit.id}`).toBeGreaterThan(0);
+            for (const fleece of [null, ...fleeces]) {
+              const hats = hatChoices(trousers, tee, knit, fleece);
+              expect(hats.length, `${trousers.id} ${tee.id} ${knit.id}`).toBeGreaterThan(0);
+              for (const hat of hats) {
+                for (const shoe of shoeChoices(trousers)) {
+                  const socks = sockChoices({ trousers, tee, knit, fleece, hat, shoe, group });
+                  expect(socks.length, `${trousers.id} ${tee.id} ${knit.id} ${hat.id} ${shoe.id}`).toBeGreaterThan(0);
+                  for (const sock of socks) {
+                    const pops = [tee, knit, fleece, hat, sock].filter((item): item is Item => item != null && !!item.pop);
+                    if (trousers.greenMain) {
+                      expect(pops.every((item) => item.id === "sock-matcha")).toBe(true);
+                    } else {
+                      expect(pops.length).toBeLessThanOrEqual(1);
+                    }
                   }
                 }
               }
@@ -118,7 +122,7 @@ describe("colour rules", () => {
 
   it("leads with the grey wool jumper wherever it is not grey on grey", () => {
     for (const trousers of TROUSERS) {
-      const knits = knitChoices(trousers, null).knits;
+      const knits = knitChoices(trousers, null);
       if (trousers.noGreyJumper) expect(knits.some((item) => item.id === "knit-grey")).toBe(false);
       else expect(knits[0]?.id).toBe("knit-grey");
     }
@@ -238,6 +242,29 @@ describe("colour rules", () => {
     expect(ids).not.toContain("sock-burgundy-blue");
     expect(ids).not.toContain("sock-rust-red");
     expect(ids).toContain("sock-navy");
+  });
+
+  it("marks only the Reiss as long, and still offers it with the joggers", () => {
+    expect(COATS.find((coat) => coat.id === "coat-reiss")?.length).toBe("long");
+    expect(COATS.filter((coat) => coat.id !== "coat-reiss").every((coat) => coat.length === "waist")).toBe(true);
+    const vuori = TROUSERS.find((item) => item.id === "vuori-joggers")!;
+    const jumper = KNITS.find((item) => item.id === "knit-grey")!;
+    const coats = coatChoices(vuori, { knit: jumper, group: "off-duty" });
+    const reiss = coats.findIndex((coat) => coat.id === "coat-reiss");
+    const barbour = coats.findIndex((coat) => coat.id === "coat-barbour");
+    expect(reiss).toBeGreaterThanOrEqual(0);
+    expect(reiss).toBeLessThan(barbour);
+  });
+
+  it("wears a fleece over a jumper, and not as a second pop", () => {
+    const grey = KNITS.find((item) => item.id === "knit-grey")!;
+    const orange = KNITS.find((item) => item.id === "knit-orange")!;
+    const overGrey = fleeceChoices(herringbone, TEES[0], grey).map((item) => item.id);
+    expect(overGrey).toContain("fleece-rust");
+    expect(overGrey).toContain("fleece-columbia");
+    expect(fleeceChoices(herringbone, TEES[0], orange).map((item) => item.id)).not.toContain("fleece-rust");
+    const rust = FLEECES.find((item) => item.id === "fleece-rust")!;
+    expect(hatChoices(herringbone, TEES[0], grey, rust).every((item) => !item.pop)).toBe(true);
   });
 
   it("still offers hats and socks with no knit and no hat", () => {

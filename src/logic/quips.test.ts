@@ -7,6 +7,6 @@ describe("quips", () => {
     expect(FINALE_LINES).toContain(BEN_LINE);
     const more = allQuips().filter((line) => line !== BEN_LINE);
     expect(new Set(more).size).toBeGreaterThanOrEqual(25);
-    expect(new Set(more).size).toBeLessThanOrEqual(40);
+    expect(new Set(more).size).toBeLessThanOrEqual(48);
   });
 });

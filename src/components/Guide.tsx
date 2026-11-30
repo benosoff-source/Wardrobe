@@ -2,7 +2,7 @@ import { ColourWheel } from "./ColourWheel";
 
 const NEUTRALS: Array<[string, string]> = [
   ["Black", "Herringbone trousers, Barbour, cardigan, tees, Vivos, beanie, No Problemo cap."],
-  ["Navy", "Reiss coat, Vuori joggers, navy Uniqlo wide sweats. The teal beanie is not navy."],
+  ["Navy", "Reiss coat, long, below the hip. Also the Vuori joggers and navy wide sweats. The teal beanie is not navy."],
   ["Blue", "Edwin jeans, tees, Columbia fleece, Passenger jumper."],
   ["Grey sweats", "Grey Uniqlo wide sweats, arriving soon. Not the work trousers."],
   ["Olive", "Uniqlo jersey trousers, shirt-collar cardigan, blouson."],
@@ -37,7 +37,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         <li>
           <span>02</span>
           <h3>Top</h3>
-          <p>The 30%. Tee, then a knit or a fleece. At work, darker. White or cream only occasionally.</p>
+          <p>The 30%. Tee, then a knit if you want one. A fleece can go over the jumper, with a coat or instead of one.</p>
         </li>
         <li>
           <span>03</span>
@@ -70,6 +70,12 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         Don’t stack the orange jumper, the rust fleece, and the orange cap. Same for yellow or mustard with the orange cap,
         and a green cap over green trousers. The Yankees red logo counts, so it stays away from yellow, mustard, orange, rust, and green.
       </blockquote>
+
+      <h3 className="guide-h">Coats</h3>
+      <p className="lede">
+        The navy Reiss is long, below the hip. It suits work and the loafers, and it also looks right over the joggers and
+        wide sweats. The Barbour, sheepskin and blouson are waist length, and sit neatly over a fleece.
+      </p>
 
       <h3 className="guide-h">Shoes and socks</h3>
       <p className="lede">

@@ -63,6 +63,13 @@ export type Item = {
   fleece?: boolean;
 };
 
+export type CoatLength = "long" | "waist";
+
+export type Coat = Item & {
+  /** Long means an overcoat, below the hip. Waist means a normal jacket. */
+  length: CoatLength;
+};
+
 export type Trouser = Item & {
   group: PairGroup;
   /** Dark green cords are work trousers that also go off duty. */
@@ -230,11 +237,11 @@ export const FLEECES: Item[] = [
   { id: "fleece-rust", name: "Rust Carhartt fleece", color: "#B85C38", colorName: "Rust", texture: "fleece", pop: "rust", fleece: true },
 ];
 
-export const COATS: Item[] = [
-  { id: "coat-barbour", name: "Black Barbour", color: "#111111", colorName: "Black", texture: "wax" },
-  { id: "coat-reiss", name: "Navy Reiss coat", color: "#1F2A44", colorName: "Navy", texture: "sheen" },
-  { id: "coat-sheepskin", name: "Sheepskin bomber", color: "#6B4A32", colorName: "Brown", texture: "sheepskin" },
-  { id: "coat-blouson", name: "Olive Uniqlo blouson", color: "#6B6B3A", colorName: "Olive", texture: "weave" },
+export const COATS: Coat[] = [
+  { id: "coat-barbour", name: "Black Barbour", color: "#111111", colorName: "Black", texture: "wax", length: "waist" },
+  { id: "coat-reiss", name: "Navy Reiss coat", color: "#1F2A44", colorName: "Navy", texture: "sheen", length: "long" },
+  { id: "coat-sheepskin", name: "Sheepskin bomber", color: "#6B4A32", colorName: "Brown", texture: "sheepskin", length: "waist" },
+  { id: "coat-blouson", name: "Olive Uniqlo blouson", color: "#6B6B3A", colorName: "Olive", texture: "weave", length: "waist" },
 ];
 
 export const HATS: Item[] = [
@@ -498,6 +505,10 @@ export const LATTE_SOCK_IDS = [
 
 export function isTrouser(item: Item): item is Trouser {
   return "group" in item;
+}
+
+export function isCoat(item: Item): item is Coat {
+  return "length" in item;
 }
 
 export function isSock(item: Item): item is Sock {
