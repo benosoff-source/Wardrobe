@@ -40,7 +40,7 @@ function check(name, theme, got, expect) {
 const DARK = {
   "black-herringbone": { maxBright: 0.08, maxMedian: 0.45, maxP10: 0.22 },
   "tee-black": { maxBright: 0.08, maxMedian: 0.4, maxP10: 0.2 },
-  "navy-sweat-wides": { maxBright: 0.08, maxMedian: 0.45, maxP10: 0.28 },
+  "uniqlo-wide-navy": { maxBright: 0.08, maxMedian: 0.45, maxP10: 0.28 },
   "coat-reiss": { maxBright: 0.12, maxMedian: 0.5, maxP10: 0.3 },
   "dark-brown-barrel-legs": { maxBright: 0.08, maxMedian: 0.5, maxP10: 0.42 },
   "shoes-brisbane": { maxBright: 0.1, maxMedian: 0.5, maxP10: 0.4 },
@@ -113,7 +113,7 @@ await ipadPage.goto(base, { waitUntil: "networkidle" });
 await ipadPage.waitForSelector("text=So far");
 await shoot(ipadPage, "ipad-light-landscape.png");
 await ipadPage.getByRole("button", { name: /Off duty/ }).click();
-await ipadPage.waitForSelector("text=Navy sweat wides");
+await ipadPage.waitForSelector("text=Uniqlo wide sweats");
 await shoot(ipadPage, "ipad-light-offduty.png");
 await ipad.close();
 

@@ -96,7 +96,7 @@ describe("colour rules", () => {
   const cords = TROUSERS[2];
   const olive = TROUSERS.find((item) => item.id === "olive-barrel-legs")!;
   const brown = TROUSERS.find((item) => item.id === "dark-brown-barrel-legs")!;
-  const navy = TROUSERS.find((item) => item.id === "navy-sweat-wides")!;
+  const navy = TROUSERS.find((item) => item.id === "uniqlo-wide-navy")!;
 
   it("keeps herringbone and grey at work, and the green cords in both", () => {
     expect(trousersFor("work").map((item) => item.id)).toEqual([
@@ -108,6 +108,12 @@ describe("colour rules", () => {
     expect(off).not.toContain("black-herringbone");
     expect(off).not.toContain("grey-service-works");
     expect(off).toContain("dark-green-cords");
+    expect(off).not.toContain("other-blue-jeans");
+    expect(off).not.toContain("uniqlo-trackies");
+    expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
+    for (const id of ["uniqlo-wide-navy", "uniqlo-wide-grey"]) {
+      expect(TROUSERS.find((item) => item.id === id)?.arriving).toBe(true);
+    }
   });
 
   it("leads with the grey wool jumper wherever it is not grey on grey", () => {
@@ -230,6 +236,19 @@ describe("colour rules", () => {
     expect(ids).not.toContain("sock-burgundy-blue");
     expect(ids).not.toContain("sock-rust-red");
     expect(ids).toContain("sock-navy");
+  });
+
+  it("still offers hats and socks with no knit and no hat", () => {
+    for (const trousers of TROUSERS) {
+      const tee = teeChoices(trousers, null)[0];
+      expect(tee).toBeTruthy();
+      expect(hatChoices(trousers, tee, null).length).toBeGreaterThan(0);
+      expect(coatChoices(trousers).length).toBeGreaterThan(0);
+      for (const shoe of shoeChoices(trousers)) {
+        const socks = sockChoices({ trousers, tee, knit: null, hat: null, shoe, group: trousers.group });
+        expect(socks.length, `${trousers.id} ${shoe.id}`).toBeGreaterThan(0);
+      }
+    }
   });
 
   it("drops the Brisbane loafers for lounge pairs but still offers shoes", () => {

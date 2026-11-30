@@ -59,8 +59,8 @@ function ring(items: Wedge[], cx: number, cy: number, r0: number, r1: number) {
 export function ColourWheel({ theme }: { theme: "light" | "dark" }) {
   const cx = 200;
   const cy = 200;
-  const ground = theme === "dark" ? "#171614" : "#f7f4ee";
-  const ink = theme === "dark" ? "#f3eee6" : "#1b1915";
+  const ground = theme === "dark" ? "#1b212b" : "#f7f3ea";
+  const ink = theme === "dark" ? "#f4efe6" : "#1b2433";
   return (
     <div className="wheel-wrap">
       <svg
@@ -72,10 +72,10 @@ export function ColourWheel({ theme }: { theme: "light" | "dark" }) {
         {ring(POPS, cx, cy, 132, 188)}
         {ring(NEUTRALS, cx, cy, 68, 124)}
         <circle cx={cx} cy={cy} r={58} fill={ground} stroke="#6d675e" />
-        <text x={cx} y={cy - 6} textAnchor="middle" fontFamily="Fraunces Variable, Georgia, serif" fontSize={15} fontWeight={560} fill={ink}>
+        <text x={cx} y={cy - 6} textAnchor="middle" fontFamily="Bodoni Moda Variable, Georgia, serif" fontSize={16} fontWeight={500} fill={ink}>
           Neutrals
         </text>
-        <text x={cx} y={cy + 16} textAnchor="middle" fontFamily="Fraunces Variable, Georgia, serif" fontSize={15} fontWeight={560} fill={ink}>
+        <text x={cx} y={cy + 16} textAnchor="middle" fontFamily="Bodoni Moda Variable, Georgia, serif" fontSize={16} fontStyle="italic" fontWeight={500} fill={ink}>
           then one pop
         </text>
       </svg>

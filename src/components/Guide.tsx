@@ -2,8 +2,9 @@ import { ColourWheel } from "./ColourWheel";
 
 const NEUTRALS: Array<[string, string]> = [
   ["Black", "Herringbone trousers, Barbour, cardigan, tees, Vivos, beanie, No Problemo cap."],
-  ["Navy", "Reiss coat, Vuori joggers, Uniqlo sweat wides. The teal beanie is not navy."],
-  ["Blue", "Edwin jeans, other jeans, trackies, tees, Columbia fleece, Passenger jumper."],
+  ["Navy", "Reiss coat, Vuori joggers, navy Uniqlo wide sweats. The teal beanie is not navy."],
+  ["Blue", "Edwin jeans, tees, Columbia fleece, Passenger jumper."],
+  ["Grey sweats", "Grey Uniqlo wide sweats, arriving soon. Not the work trousers."],
   ["Olive", "Uniqlo jersey trousers, shirt-collar cardigan, blouson."],
   ["Brown", "Dark brown pleats, sheepskin, boots. Chocolate loafers once they land."],
   ["Grey", "Grey Service Works, sometimes, at work. Grey wool jumper, often."],
@@ -31,7 +32,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         <li>
           <span>01</span>
           <h3>Trousers</h3>
-          <p>The 60%. Service Works at work. Off duty: Uniqlo, jeans, or Vuori and trackies. Green cords can do both.</p>
+          <p>The 60%. Service Works at work. Off duty: Uniqlo, the Edwin jeans, or Vuori joggers. Green cords can do both.</p>
         </li>
         <li>
           <span>02</span>

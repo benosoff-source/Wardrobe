@@ -18,7 +18,7 @@ describe("swatch paint", () => {
   });
 
   it("keeps navy, chocolate, and the black socks on SVG fills", () => {
-    const navy = TROUSERS.find((item) => item.id === "navy-sweat-wides")!;
+    const navy = TROUSERS.find((item) => item.id === "uniqlo-wide-navy")!;
     const chocolate = SHOES.find((item) => item.id === "shoes-brisbane")!;
     const thick = SOCKS.find((item) => item.id === "sock-ms-thick-black")!;
     const americano = SOCKS.find((item) => item.id === "sock-americano")!;

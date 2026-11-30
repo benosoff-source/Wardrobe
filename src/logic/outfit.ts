@@ -15,7 +15,7 @@ import {
 } from "../data/wardrobe";
 import { luminance } from "./colors";
 
-export const STEP_LABELS = ["Trousers", "Tee & knit", "Coat & hat", "Shoes & socks"] as const;
+export const STEP_LABELS = ["Trousers", "Top & knit", "Coat & hat", "Shoes & socks"] as const;
 
 const LAYERS: Item[] = [...KNITS, ...FLEECES];
 
@@ -93,12 +93,8 @@ export function coatScore(trousers: Trouser, coat: Item): number {
   if (trousers.greenMain && (coat.id === "coat-sheepskin" || coat.id === "coat-reiss" || coat.id === "coat-blouson")) return 5;
   if (trousers.id === "dark-brown-barrel-legs" && coat.id === "coat-sheepskin") return 6;
   if (trousers.id === "olive-barrel-legs" && (coat.id === "coat-blouson" || coat.id === "coat-sheepskin")) return 5;
-  if (
-    (trousers.id === "edwin-jeans" || trousers.id === "other-blue-jeans" || trousers.id === "navy-sweat-wides") &&
-    coat.id === "coat-reiss"
-  ) {
-    return 5;
-  }
+  if ((trousers.id === "edwin-jeans" || trousers.id === "uniqlo-wide-navy") && coat.id === "coat-reiss") return 5;
+  if (trousers.id === "uniqlo-wide-grey" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) return 5;
   if (trousers.lounge && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) return 5;
   return 2;
 }
@@ -107,8 +103,8 @@ export function hatScore(trousers: Trouser, hat: Item): number {
   if (trousers.greenMain && (hat.id === "hat-offwhite" || hat.id === "hat-black-beanie")) return 5;
   if (trousers.id === "dark-brown-barrel-legs" && hat.id === "hat-green") return 5;
   if (trousers.id === "dark-brown-barrel-legs" && hat.id === "hat-yankees") return 4;
-  if ((trousers.id === "navy-sweat-wides" || trousers.id === "vuori-joggers") && hat.id === "hat-teal") return 5;
-  if ((trousers.id === "edwin-jeans" || trousers.id === "other-blue-jeans") && hat.id === "hat-orange") return 3;
+  if ((trousers.id === "uniqlo-wide-navy" || trousers.id === "vuori-joggers") && hat.id === "hat-teal") return 5;
+  if (trousers.id === "edwin-jeans" && hat.id === "hat-orange") return 3;
   if (hat.pop) return 2;
   return 3;
 }
@@ -124,7 +120,10 @@ export function shoeScore(trousers: Trouser, shoes: Item, group: PairGroup = tro
     return 5;
   }
   if (
-    (trousers.id === "black-herringbone" || trousers.id === "grey-service-works" || trousers.id === "navy-sweat-wides") &&
+    (trousers.id === "black-herringbone" ||
+      trousers.id === "grey-service-works" ||
+      trousers.id === "uniqlo-wide-navy" ||
+      trousers.id === "uniqlo-wide-grey") &&
     shoes.id === "shoes-vivos"
   ) {
     return 5;
@@ -235,7 +234,8 @@ function tonalBoost(look: SockLook, sock: Sock): number {
   if (
     sock.id === "sock-earl-grey" &&
     (trousers.id === "grey-service-works" ||
-      trousers.id === "navy-sweat-wides" ||
+      trousers.id === "uniqlo-wide-navy" ||
+      trousers.id === "uniqlo-wide-grey" ||
       trousers.id === "vuori-joggers" ||
       trousers.id === "edwin-jeans")
   ) {
@@ -335,9 +335,14 @@ export function popLine(trousers: Trouser, items: Item[]): string {
   return `One pop: ${unique[0]}.`;
 }
 
+function spoken(item: Item): string {
+  if (item.id === "uniqlo-wide-navy" || item.id === "uniqlo-wide-grey") return `${item.colorName} ${item.name.toLowerCase()}`;
+  return item.name;
+}
+
 export function outfitLine(items: Item[]): string {
-  const names = items.map((item) => item.name);
-  const arriving = items.filter((item) => item.arriving).map((item) => item.name);
+  const names = items.map(spoken);
+  const arriving = items.filter((item) => item.arriving).map(spoken);
   const sentence = `${names.join(", ")}.`;
   if (arriving.length === 0) return sentence;
   return `${sentence} Still on the way: ${arriving.join(", ")}.`;

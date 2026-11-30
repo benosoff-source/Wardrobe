@@ -28,6 +28,7 @@ import {
   teeChoices,
   trousersFor,
 } from "../logic/outfit";
+import { FINALE_LINES, INTRO, PICK_LINES, SKIP_COAT, SKIP_HAT, SKIP_KNIT, drawLine } from "../logic/quips";
 import { Swatch } from "./Swatch";
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -79,6 +80,18 @@ function Tile({
   );
 }
 
+function NoneToday({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
+  return (
+    <button type="button" className={selected ? "none-today is-selected" : "none-today"} aria-pressed={selected} onClick={onSelect}>
+      <span className="none-stitch" aria-hidden="true" />
+      <span className="none-copy">
+        <span className="none-kicker">Optional</span>
+        <span className="none-label">None today</span>
+      </span>
+    </button>
+  );
+}
+
 function find<T extends Item>(list: T[], id: string | null): T | null {
   if (!id) return null;
   return list.find((item) => item.id === id) ?? null;
@@ -95,6 +108,12 @@ export function Builder() {
   const [hatId, setHatId] = useState<string | null>(null);
   const [shoeId, setShoeId] = useState<string | null>(null);
   const [sockId, setSockId] = useState<string | null>(null);
+  const [knitSkipped, setKnitSkipped] = useState(false);
+  const [coatSkipped, setCoatSkipped] = useState(false);
+  const [hatSkipped, setHatSkipped] = useState(false);
+  const [quip, setQuip] = useState<string>(INTRO[1][0]);
+  const lastQuip = useRef<string>(INTRO[1][0]);
+  const carried = useRef<string | null>(null);
 
   const trousers = find(TROUSERS, trouserId);
   const tee = find(TEES, teeId);
@@ -140,16 +159,38 @@ export function Builder() {
     };
   }, [back]);
 
+  const knitDecided = !!knit || knitSkipped;
+  const coatDecided = !!coat || coatSkipped;
+  const hatDecided = !!hat || hatSkipped;
+
   useEffect(() => {
     if (step > 1 && !trousers) setStep(1);
-    else if (step > 2 && (!tee || !knit)) setStep(2);
-    else if (step > 3 && (!coat || !hat)) setStep(3);
+    else if (step > 2 && !tee) setStep(2);
+    else if (step > 2 && !knitDecided) setStep(2);
+    else if (step > 3 && !coatDecided) setStep(3);
+    else if (step > 3 && !hatDecided) setStep(3);
     else if (step > 4 && (!shoe || !sock)) setStep(4);
-  }, [step, trousers, tee, knit, coat, hat, shoe, sock]);
+  }, [step, trousers, tee, knitDecided, coatDecided, hatDecided, shoe, sock]);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    if (carried.current) {
+      lastQuip.current = carried.current;
+      setQuip(carried.current);
+      carried.current = null;
+      return;
+    }
+    if (step === 5) {
+      const line = drawLine(FINALE_LINES, lastQuip.current);
+      lastQuip.current = line;
+      setQuip(line);
+      return;
+    }
+    const pool = INTRO[step as 1 | 2 | 3 | 4];
+    const line = drawLine(pool, lastQuip.current);
+    lastQuip.current = line;
+    setQuip(line);
   }, [step]);
 
   const onGroup = (next: PairGroup) => {
@@ -163,6 +204,9 @@ export function Builder() {
       setHatId(null);
       setShoeId(null);
       setSockId(null);
+      setKnitSkipped(false);
+      setCoatSkipped(false);
+      setHatSkipped(false);
       setStep(1);
       return;
     }
@@ -176,6 +220,17 @@ export function Builder() {
     }
   };
 
+  const remark = (pool: readonly string[], advance?: Step) => {
+    const line = drawLine(pool, lastQuip.current);
+    lastQuip.current = line;
+    if (advance) {
+      carried.current = line;
+      setStep(advance);
+    } else {
+      setQuip(line);
+    }
+  };
+
   const pickTrousers = (item: Trouser) => {
     if (item.id !== trouserId) {
       setTrouserId(item.id);
@@ -185,47 +240,81 @@ export function Builder() {
       setHatId(null);
       setShoeId(null);
       setSockId(null);
+      setKnitSkipped(false);
+      setCoatSkipped(false);
+      setHatSkipped(false);
     }
-    setStep(2);
+    remark(PICK_LINES, 2);
   };
 
   const pickTee = (item: Item) => {
     if (!trousers) return;
     const choice = knitChoices(trousers, item, group);
     const tops = [...choice.knits, ...choice.fleeces];
-    const knitOk = knit != null && tops.some((piece) => piece.id === knit.id);
-    if (!knitOk) {
+    const knitStill = knit != null && tops.some((piece) => piece.id === knit.id);
+    const knitForRules = knitStill ? knit : null;
+    if (knit && !knitStill) {
       setKnitId(null);
+      setKnitSkipped(false);
       setHatId(null);
+      setHatSkipped(false);
       setSockId(null);
-    } else if (hat && !hatChoices(trousers, item, knit).some((piece) => piece.id === hat.id)) {
+    } else if (hat && !hatChoices(trousers, item, knitForRules).some((piece) => piece.id === hat.id)) {
       setHatId(null);
+      setHatSkipped(false);
       setSockId(null);
-    } else if (sock && shoe && !sockChoices({ trousers, tee: item, knit, hat, shoe, group }).some((piece) => piece.id === sock.id)) {
+    } else if (
+      sock &&
+      shoe &&
+      !sockChoices({ trousers, tee: item, knit: knitForRules, hat, shoe, group }).some((piece) => piece.id === sock.id)
+    ) {
       setSockId(null);
     }
-    const completing = !tee && knitOk;
+    const ready = knitStill || knitSkipped;
     setTeeId(item.id);
-    if (completing) setStep(3);
+    remark(PICK_LINES, !tee && ready ? 3 : undefined);
   };
 
   const pickKnit = (item: Item) => {
     if (!trousers) return;
     if (hat && !hatChoices(trousers, tee, item).some((piece) => piece.id === hat.id)) {
       setHatId(null);
+      setHatSkipped(false);
       setSockId(null);
     } else if (sock && shoe && !sockChoices({ trousers, tee, knit: item, hat, shoe, group }).some((piece) => piece.id === sock.id)) {
       setSockId(null);
     }
-    const completing = !knit && !!tee;
+    const completing = !!tee && !knitDecided;
     setKnitId(item.id);
-    if (completing) setStep(3);
+    setKnitSkipped(false);
+    remark(PICK_LINES, completing ? 3 : undefined);
+  };
+
+  const skipKnit = () => {
+    if (!trousers) return;
+    if (hat && !hatChoices(trousers, tee, null).some((piece) => piece.id === hat.id)) {
+      setHatId(null);
+      setHatSkipped(false);
+      setSockId(null);
+    } else if (sock && shoe && !sockChoices({ trousers, tee, knit: null, hat, shoe, group }).some((piece) => piece.id === sock.id)) {
+      setSockId(null);
+    }
+    setKnitId(null);
+    setKnitSkipped(true);
+    remark(SKIP_KNIT, tee ? 3 : undefined);
   };
 
   const pickCoat = (item: Item) => {
-    const completing = !coat && !!hat;
+    const completing = !coatDecided && hatDecided;
     setCoatId(item.id);
-    if (completing) setStep(4);
+    setCoatSkipped(false);
+    remark(PICK_LINES, completing ? 4 : undefined);
+  };
+
+  const skipCoat = () => {
+    setCoatId(null);
+    setCoatSkipped(true);
+    remark(SKIP_COAT, hatDecided ? 4 : undefined);
   };
 
   const pickHat = (item: Item) => {
@@ -233,9 +322,20 @@ export function Builder() {
     if (sock && shoe && !sockChoices({ trousers, tee, knit, hat: item, shoe, group }).some((piece) => piece.id === sock.id)) {
       setSockId(null);
     }
-    const completing = !hat && !!coat;
+    const completing = !hatDecided && coatDecided;
     setHatId(item.id);
-    if (completing) setStep(4);
+    setHatSkipped(false);
+    remark(PICK_LINES, completing ? 4 : undefined);
+  };
+
+  const skipHat = () => {
+    if (!trousers) return;
+    if (sock && shoe && !sockChoices({ trousers, tee, knit, hat: null, shoe, group }).some((piece) => piece.id === sock.id)) {
+      setSockId(null);
+    }
+    setHatId(null);
+    setHatSkipped(true);
+    remark(SKIP_HAT, coatDecided ? 4 : undefined);
   };
 
   const pickShoe = (item: Item) => {
@@ -245,13 +345,13 @@ export function Builder() {
     if (!sockOk) setSockId(null);
     const completing = !shoe && sockOk;
     setShoeId(item.id);
-    if (completing) setStep(5);
+    remark(PICK_LINES, completing ? 5 : undefined);
   };
 
   const pickSock = (item: Sock) => {
     const completing = !sock && !!shoe;
     setSockId(item.id);
-    if (completing) setStep(5);
+    remark(PICK_LINES, completing ? 5 : undefined);
   };
 
   const reset = () => {
@@ -263,14 +363,17 @@ export function Builder() {
     setHatId(null);
     setShoeId(null);
     setSockId(null);
+    setKnitSkipped(false);
+    setCoatSkipped(false);
+    setHatSkipped(false);
   };
 
   const canGo = (n: number) => {
     if (n === 1) return true;
     if (n === 2) return !!trousers;
-    if (n === 3) return !!trousers && !!tee && !!knit;
-    if (n === 4) return !!trousers && !!tee && !!knit && !!coat && !!hat;
-    return !!trousers && !!tee && !!knit && !!coat && !!hat && !!shoe && !!sock;
+    if (n === 3) return !!trousers && !!tee && knitDecided;
+    if (n === 4) return !!trousers && !!tee && knitDecided && coatDecided && hatDecided;
+    return !!trousers && !!tee && knitDecided && coatDecided && hatDecided && !!shoe && !!sock;
   };
 
   const chosen: Array<{ item: Item; step: Step }> = [];
@@ -282,14 +385,14 @@ export function Builder() {
   if (shoe) chosen.push({ item: shoe, step: 4 });
   if (sock) chosen.push({ item: sock, step: 4 });
 
-  const slots: Array<{ label: string; item: Item | null; step: Step }> = [
-    { label: "Trousers", item: trousers, step: 1 },
-    { label: "Tee", item: tee, step: 2 },
-    { label: "Knit", item: knit, step: 2 },
-    { label: "Coat", item: coat, step: 3 },
-    { label: "Hat", item: hat, step: 3 },
-    { label: "Shoes", item: shoe, step: 4 },
-    { label: "Socks", item: sock, step: 4 },
+  const slots: Array<{ label: string; item: Item | null; skipped: boolean; step: Step }> = [
+    { label: "Trousers", item: trousers, skipped: false, step: 1 },
+    { label: "Top", item: tee, skipped: false, step: 2 },
+    { label: "Knit", item: knit, skipped: knitSkipped, step: 2 },
+    { label: "Coat", item: coat, skipped: coatSkipped, step: 3 },
+    { label: "Hat", item: hat, skipped: hatSkipped, step: 3 },
+    { label: "Shoes", item: shoe, skipped: false, step: 4 },
+    { label: "Socks", item: sock, skipped: false, step: 4 },
   ];
 
   const tees = trousers ? teeChoices(trousers, knit, group) : [];
@@ -300,9 +403,13 @@ export function Builder() {
   const socks = trousers ? sockGroups({ trousers, tee, knit, hat, shoe, group }) : { suggested: [], more: [] };
   const hasGrey = knits.knits.some((item) => item.id === "knit-grey");
 
-  const finale = step === 5 && trousers && tee && knit && coat && hat && shoe && sock
-    ? [trousers, tee, knit, coat, hat, shoe, sock]
-    : null;
+  const worn = [trousers, tee, knit, coat, hat, shoe, sock].filter((item): item is Item => item != null);
+  const finale = step === 5 && trousers && tee && shoe && sock ? worn : null;
+  const leftOff = [
+    knitSkipped ? "No knit" : null,
+    coatSkipped ? "no coat" : null,
+    hatSkipped ? "no hat" : null,
+  ].filter((line): line is string => line != null);
 
   return (
     <div className="builder">
@@ -350,10 +457,11 @@ export function Builder() {
             {step === 1 ? (
               <>
                 <h2 className="step-title">Trousers</h2>
+                <p className="quip">{quip}</p>
                 <p className="lede">
                   {group === "work"
                     ? "Service Works at work. Herringbone and grey stay here. Darker layers; white or cream only occasionally."
-                    : "Jeans, Uniqlo, lounge pairs. The green cords come off duty too."}
+                    : "Edwin jeans, Uniqlo, Vuori joggers. The green cords come off duty too."}
                 </p>
                 <div className="segment" role="group" aria-label="Where you're wearing them">
                   {(
@@ -377,10 +485,11 @@ export function Builder() {
 
             {step === 2 && trousers ? (
               <>
-                <h2 className="step-title">Tee and knit</h2>
+                <h2 className="step-title">Top and knit</h2>
+                <p className="quip">{quip}</p>
                 <div className="pair">
                   <section>
-                    <h3>Tee</h3>
+                    <h3>Top</h3>
                     <p className="lede">
                       {group === "work"
                         ? "Darker first. White or cream only occasionally."
@@ -396,14 +505,15 @@ export function Builder() {
                     <h3>Knit</h3>
                     <p className="lede">
                       {tee
-                        ? `On a ${tee.colorName.toLowerCase()} tee.`
-                        : "Pick a tee to refine these, or choose the knit first."}
+                        ? `On a ${tee.colorName.toLowerCase()} tee. Or none.`
+                        : "Optional. Pick a tee to refine these, or choose the knit first."}
                       {hasGrey
                         ? " The grey wool jumper is a favourite."
                         : trousers.noGreyJumper
                           ? " The grey wool jumper stays out: grey on grey goes flat."
                           : ""}
                     </p>
+                    <NoneToday selected={knitSkipped && !knit} onSelect={skipKnit} />
                     <div className="tiles">
                       {knits.knits.map((item) => (
                         <Tile key={item.id} item={item} selected={knitId === item.id} group={group} onSelect={() => pickKnit(item)} />
@@ -427,10 +537,12 @@ export function Builder() {
             {step === 3 && trousers ? (
               <>
                 <h2 className="step-title">Coat and hat</h2>
-                <p className="lede">One pop, so the hat follows what you’ve already chosen.</p>
+                <p className="quip">{quip}</p>
+                <p className="lede">Both optional. One pop, so a hat follows whatever colour is already in.</p>
                 <div className="pair">
                   <section>
                     <h3>Coat</h3>
+                    <NoneToday selected={coatSkipped && !coat} onSelect={skipCoat} />
                     <div className="tiles">
                       {coats.map((item) => (
                         <Tile key={item.id} item={item} selected={coatId === item.id} group={group} onSelect={() => pickCoat(item)} />
@@ -439,6 +551,7 @@ export function Builder() {
                   </section>
                   <section>
                     <h3>Hat</h3>
+                    <NoneToday selected={hatSkipped && !hat} onSelect={skipHat} />
                     <div className="tiles">
                       {hats.map((item) => (
                         <Tile key={item.id} item={item} selected={hatId === item.id} group={group} onSelect={() => pickHat(item)} />
@@ -452,6 +565,7 @@ export function Builder() {
             {step === 4 && trousers ? (
               <>
                 <h2 className="step-title">Shoes and socks</h2>
+                <p className="quip">{quip}</p>
                 <div className="pair">
                   <section>
                     <h3>Shoes</h3>
@@ -503,6 +617,7 @@ export function Builder() {
                 <h2>
                   Your <em>outfit</em>
                 </h2>
+                <p className="quip">{quip}</p>
                 <div className="finale-grid">
                   {finale.map((item, index) => (
                     <div className="cell" key={item.id} style={{ animationDelay: `${40 + index * 45}ms` }}>
@@ -512,6 +627,7 @@ export function Builder() {
                   ))}
                 </div>
                 <p className="finale-line">{outfitLine(finale)}</p>
+                {leftOff.length > 0 ? <p className="finale-pop">{leftOff.join(", ")}.</p> : null}
                 <p className="finale-pop">{trousers ? popLine(trousers, finale) : ""}</p>
               </article>
             ) : null}
@@ -548,11 +664,11 @@ export function Builder() {
                       </span>
                     </button>
                   ) : (
-                    <div className="rail-row is-empty">
+                    <div className={slot.skipped ? "rail-row is-skipped" : "rail-row is-empty"}>
                       <span className="rail-ghost" />
                       <span>
                         <span className="rail-kicker">{slot.label}</span>
-                        <span className="rail-name mute">Not yet</span>
+                        <span className="rail-name mute">{slot.skipped ? "None today" : "Not yet"}</span>
                       </span>
                     </div>
                   )}
