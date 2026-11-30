@@ -74,6 +74,8 @@ export type Trouser = Item & {
   group: PairGroup;
   /** Dark green cords are work trousers that also go off duty. */
   alsoOffDuty?: boolean;
+  /** Pleated brown barrel-legs are off duty and also fine for work-adjacent smart casual. */
+  alsoWork?: boolean;
   caption: string;
   /** These trousers already use the green pop. */
   greenMain?: boolean;
@@ -120,16 +122,6 @@ export const TROUSERS: Trouser[] = [
     greenMain: true,
   },
   {
-    id: "green-wide-legs",
-    name: "Green wide-legs",
-    color: "#3A5A3A",
-    colorName: "Green",
-    texture: "weave",
-    group: "off-duty",
-    caption: "Uniqlo pleated wide-leg. Off duty.",
-    greenMain: true,
-  },
-  {
     id: "edwin-jeans",
     name: "Edwin jeans",
     color: "#1A3658",
@@ -145,7 +137,27 @@ export const TROUSERS: Trouser[] = [
     colorName: "Navy",
     texture: "jersey",
     group: "off-duty",
-    caption: "Off duty.",
+    caption: "Owned. Off duty.",
+  },
+  {
+    id: "uniqlo-jersey-barrel-olive",
+    name: "Uniqlo jersey barrel-legs",
+    color: "#5F6B45",
+    colorName: "Olive",
+    texture: "jersey",
+    group: "off-duty",
+    caption: "Owned. Off duty, smart casual.",
+    skipGreenCap: true,
+  },
+  {
+    id: "uniqlo-pleated-barrel-brown",
+    name: "Uniqlo pleated barrel-legs",
+    color: "#4A3428",
+    colorName: "Dark brown",
+    texture: "weave",
+    group: "off-duty",
+    alsoWork: true,
+    caption: "Owned. Off duty, and work-adjacent.",
   },
   {
     id: "uniqlo-wide-grey",

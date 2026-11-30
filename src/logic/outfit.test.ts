@@ -108,15 +108,19 @@ describe("colour rules", () => {
       "black-herringbone",
       "grey-service-works",
       "dark-green-cords",
+      "uniqlo-pleated-barrel-brown",
     ]);
     const off = trousersFor("off-duty").map((item) => item.id);
     expect(off).not.toContain("black-herringbone");
     expect(off).not.toContain("grey-service-works");
+    expect(off).not.toContain("green-wide-legs");
     expect(off).toContain("dark-green-cords");
-    expect(off).not.toContain("other-blue-jeans");
-    expect(off).not.toContain("uniqlo-trackies");
+    expect(off).toContain("uniqlo-jersey-barrel-olive");
+    expect(off).toContain("uniqlo-pleated-barrel-brown");
     expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
     expect(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")?.arriving).toBeUndefined();
+    expect(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")?.arriving).toBeUndefined();
+    expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-barrel-brown")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-wide-grey")?.arriving).toBe(true);
   });
 

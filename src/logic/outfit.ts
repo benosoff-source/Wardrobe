@@ -19,7 +19,9 @@ import { luminance } from "./colors";
 export const STEP_LABELS = ["Trousers", "Top & knit", "Outer layers", "Shoes & socks"] as const;
 
 export function trousersFor(group: PairGroup): Trouser[] {
-  return TROUSERS.filter((item) => item.group === group || (group === "off-duty" && item.alsoOffDuty));
+  return TROUSERS.filter(
+    (item) => item.group === group || (group === "off-duty" && item.alsoOffDuty) || (group === "work" && item.alsoWork),
+  );
 }
 
 export function popsOf(trousers: Trouser, items: Array<Item | null | undefined>): PopKind[] {
@@ -74,6 +76,7 @@ export function knitScore(trousers: Trouser, tee: Item | null, knit: Item, group
   let score = 0;
   if (knit.id === "knit-grey") score += 12;
   if (knit.favourite) score += 2;
+  if (trousers.id === "uniqlo-jersey-barrel-olive" && knit.id === "knit-oatmeal") score += 6;
   if (trousers.id === "grey-service-works" && (knit.pop === "yellow" || knit.pop === "mustard")) score += 5;
   if (trousers.lounge && (knit.pop === "mustard" || knit.pop === "yellow")) score += 5;
   if (tee?.id === "tee-white" && knit.id === "knit-grey") score += 3;
@@ -102,6 +105,8 @@ export function coatScore(trousers: Trouser, coat: Coat, look: CoatLook = {}): n
   if (trousers.id === "black-herringbone" && coat.id === "coat-barbour") score = 5;
   else if (trousers.id === "grey-service-works" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
   else if (trousers.greenMain && (coat.id === "coat-sheepskin" || coat.id === "coat-reiss" || coat.id === "coat-blouson")) score = 5;
+  else if (trousers.id === "uniqlo-pleated-barrel-brown" && coat.id === "coat-sheepskin") score = 6;
+  else if (trousers.id === "uniqlo-jersey-barrel-olive" && (coat.id === "coat-blouson" || coat.id === "coat-sheepskin")) score = 5;
   else if ((trousers.id === "edwin-jeans" || trousers.id === "uniqlo-wide-navy") && coat.id === "coat-reiss") score = 5;
   else if (trousers.id === "uniqlo-wide-grey" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
   else if (trousers.lounge && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
@@ -123,6 +128,8 @@ export function coatScore(trousers: Trouser, coat: Coat, look: CoatLook = {}): n
 
 export function hatScore(trousers: Trouser, hat: Item): number {
   if (trousers.greenMain && (hat.id === "hat-offwhite" || hat.id === "hat-black-beanie")) return 5;
+  if (trousers.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-green") return 5;
+  if (trousers.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-yankees") return 4;
   if ((trousers.id === "uniqlo-wide-navy" || trousers.id === "vuori-joggers") && hat.id === "hat-teal") return 5;
   if (trousers.id === "edwin-jeans" && hat.id === "hat-orange") return 3;
   if (hat.pop) return 2;
@@ -134,7 +141,7 @@ export function shoeScore(trousers: Trouser, shoes: Item, group: PairGroup = tro
   if (trousers.lounge && (shoes.id === "shoes-vivos" || shoes.id === "shoes-galaxy")) return 5;
   if (trousers.lounge && shoes.id === "shoes-boots") return 3;
   if (
-    trousers.greenMain &&
+    (trousers.id === "uniqlo-pleated-barrel-brown" || trousers.id === "uniqlo-jersey-barrel-olive" || trousers.greenMain) &&
     (shoes.id === "shoes-boots" || shoes.id === "shoes-brisbane")
   ) {
     return 5;
@@ -339,7 +346,7 @@ export function sockAllowed(look: SockLook, sock: Sock): boolean {
 function tonalBoost(look: SockLook, sock: Sock): number {
   let score = 0;
   const { trousers, knit, tee } = look;
-  if (sock.id === "sock-matcha" && trousers.greenMain) score += 8;
+  if (sock.id === "sock-matcha" && (trousers.greenMain || trousers.id === "uniqlo-jersey-barrel-olive")) score += 8;
   if (
     sock.id === "sock-earl-grey" &&
     (trousers.id === "grey-service-works" ||
@@ -354,11 +361,13 @@ function tonalBoost(look: SockLook, sock: Sock): number {
     (sock.id === "sock-latte" || sock.id === "sock-vanilla") &&
     (knit?.id === "knit-oatmeal" ||
       tee?.id === "tee-cream" ||
-      tee?.id === "tee-white")
+      tee?.id === "tee-white" ||
+      trousers.id === "uniqlo-pleated-barrel-brown" ||
+      trousers.id === "uniqlo-jersey-barrel-olive")
   ) {
     score += 5;
   }
-  if (sock.id === "sock-mocha" && trousers.greenMain) {
+  if (sock.id === "sock-mocha" && (trousers.id === "uniqlo-pleated-barrel-brown" || trousers.id === "uniqlo-jersey-barrel-olive")) {
     score += 4;
   }
   if (
