@@ -292,6 +292,7 @@ button {
 
 .none-today {
   appearance: none;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -300,24 +301,39 @@ button {
   padding: 12px 14px;
   text-align: left;
   color: inherit;
-  background: transparent;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 22px;
   cursor: pointer;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
 }
+
+.none-today:active { transform: scale(0.985); }
 
 .none-today.is-selected {
   border-color: transparent;
-  box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--brass);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brass);
 }
 
-.none-stitch {
-  width: 34px;
-  height: 34px;
+.none-box {
+  width: 26px;
+  height: 26px;
   flex: none;
-  border: 1px dashed var(--brass);
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line);
   border-radius: 8px;
+  background: var(--bg);
+  color: transparent;
 }
+
+.none-box.is-ticked {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .none-box.is-ticked { color: #1b1915; }
 
 .none-kicker {
   display: block;
@@ -642,6 +658,21 @@ h3 {
   border-radius: 12px;
   flex: none;
   border: 1px dashed var(--line);
+  display: grid;
+  place-items: center;
+}
+
+.rail-ghost.is-ticked {
+  border-style: solid;
+  border-color: var(--brass);
+  background: var(--brass);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .rail-ghost.is-ticked { color: #1b1915; }
+
+.rail-row.is-skipped {
+  box-shadow: inset 3px 0 0 var(--brass);
 }
 
 .rail-kicker {

@@ -72,9 +72,7 @@ function Tile({
       <Swatch item={item} labeled />
       {selected ? (
         <span className="tick" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="14" height="14">
-            <path d="M3.2 8.3 L6.4 11.4 L12.8 4.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Check />
         </span>
       ) : null}
       <span className="tile-body">
@@ -85,14 +83,29 @@ function Tile({
   );
 }
 
+function Check() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d="M3.2 8.3 L6.4 11.4 L12.8 4.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function NoneToday({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
   return (
     <button type="button" className={selected ? "none-today is-selected" : "none-today"} aria-pressed={selected} onClick={onSelect}>
-      <span className="none-stitch" aria-hidden="true" />
+      <span className={selected ? "none-box is-ticked" : "none-box"} aria-hidden="true">
+        {selected ? <Check /> : null}
+      </span>
       <span className="none-copy">
         <span className="none-kicker">Optional</span>
         <span className="none-label">None today</span>
       </span>
+      {selected ? (
+        <span className="tick" aria-hidden="true">
+          <Check />
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -761,13 +774,25 @@ export function Builder() {
                       </span>
                     </button>
                   ) : (
-                    <div className={slot.skipped ? "rail-row is-skipped" : "rail-row is-empty"}>
+                    slot.skipped ? (
+                      <button type="button" className="rail-row is-skipped" onClick={() => setStep(slot.step)}>
+                        <span className="rail-ghost is-ticked" aria-hidden="true">
+                          <Check />
+                        </span>
+                        <span>
+                          <span className="rail-kicker">{slot.label}</span>
+                          <span className="rail-name">None today</span>
+                        </span>
+                      </button>
+                    ) : (
+                    <div className="rail-row is-empty">
                       <span className="rail-ghost" />
                       <span>
                         <span className="rail-kicker">{slot.label}</span>
-                        <span className="rail-name mute">{slot.skipped ? "None today" : "Not yet"}</span>
+                        <span className="rail-name mute">Not yet</span>
                       </span>
                     </div>
+                    )
                   )}
                 </li>
               ))}
