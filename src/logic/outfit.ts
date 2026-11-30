@@ -208,6 +208,86 @@ export function hatChoices(trousers: Trouser, tee: Item | null, knit: Item | nul
   );
 }
 
+export type OutfitSelection = {
+  trousers: Trouser | null;
+  tee: Item | null;
+  knit: Item | null;
+  knitSkipped: boolean;
+  fleece: Item | null;
+  fleeceSkipped: boolean;
+  coat: Coat | null;
+  coatSkipped: boolean;
+  hat: Item | null;
+  hatSkipped: boolean;
+  shoe: Item | null;
+  sock: Sock | null;
+  group: PairGroup;
+};
+
+function kept<T extends Item>(item: T | null, options: T[]): T | null {
+  if (!item) return null;
+  return options.some((option) => option.id === item.id) ? item : null;
+}
+
+/** Keep later pieces that still fit. Drop a choice only when the new earlier piece rules it out. */
+export function reconcile(state: OutfitSelection): OutfitSelection {
+  const { trousers, group } = state;
+  if (!trousers) {
+    return {
+      ...state,
+      trousers: null,
+      tee: null,
+      knit: null,
+      knitSkipped: false,
+      fleece: null,
+      fleeceSkipped: false,
+      coat: null,
+      coatSkipped: false,
+      hat: null,
+      hatSkipped: false,
+      shoe: null,
+      sock: null,
+    };
+  }
+
+  let tee = kept(state.tee, teeChoices(trousers, null, group));
+  let knit = kept(state.knit, knitChoices(trousers, tee, group));
+  if (tee && knit && !teeChoices(trousers, knit, group).some((item) => item.id === tee!.id)) knit = null;
+  tee = kept(tee, teeChoices(trousers, knit, group));
+  const knitSkipped = state.knit == null && state.knitSkipped;
+
+  let fleece = kept(state.fleece, fleeceChoices(trousers, tee, knit, group));
+  const fleeceSkipped = state.fleece == null && state.fleeceSkipped;
+
+  const coat = kept(state.coat, coatChoices(trousers, { knit, fleece, shoe: state.shoe, group }));
+  const coatSkipped = state.coat == null && state.coatSkipped;
+
+  let hat = kept(state.hat, hatChoices(trousers, tee, knit, fleece));
+  const hatSkipped = state.hat == null && state.hatSkipped;
+
+  const shoe = kept(state.shoe, shoeChoices(trousers, group));
+  const sock = kept(
+    state.sock,
+    sockChoices({ trousers, tee, knit, fleece, hat, shoe, group }),
+  );
+
+  return {
+    trousers,
+    tee,
+    knit,
+    knitSkipped,
+    fleece,
+    fleeceSkipped,
+    coat,
+    coatSkipped,
+    hat,
+    hatSkipped,
+    shoe,
+    sock,
+    group,
+  };
+}
+
 export function shoeChoices(trousers: Trouser, group: PairGroup = trousers.group): Item[] {
   const filtered = SHOES.filter((item) => !(trousers.lounge && item.id === "shoes-brisbane"));
   return orFallback(

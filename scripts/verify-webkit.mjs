@@ -150,6 +150,7 @@ await click(/Black herringbone/);
 await click(/Black tee/);
 await click(/Grey wool jumper/);
 await flowPage.waitForSelector("text=Fleece, coat and hat");
+await flowPage.getByRole("button", { name: "None today" }).first().click();
 await click(/Black Barbour/);
 await click(/Black beanie/);
 await flowPage.waitForSelector("text=Shoes and socks");
@@ -166,6 +167,73 @@ await flowPage.getByRole("button", { name: "Colours" }).click();
 await flowPage.waitForSelector("text=The 60%");
 await shoot(flowPage, "iphone-light-colours.png");
 await flow.close();
+
+async function exerciseEditing(width, height) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: 1,
+    colorScheme: "light",
+    hasTouch: true,
+    isMobile: width < 900,
+    serviceWorkers: "block",
+  });
+  const page = await context.newPage();
+  const fail = (message) => {
+    throw new Error(`${width}x${height}: ${message}`);
+  };
+  await page.goto(base, { waitUntil: "networkidle" });
+  const click = async (name) => {
+    const button = page.getByRole("button", { name }).first();
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
+    await page.waitForTimeout(200);
+  };
+  await click(/Black herringbone/);
+  await click(/Black tee/);
+  await click(/Grey wool jumper/);
+  await page.waitForSelector("text=Fleece, coat and hat");
+  const summary = width >= 740 ? page.locator(".rail") : page.locator(".chips");
+  await summary.getByRole("button", { name: /Black tee/ }).click();
+  await page.waitForSelector("text=Top and knit");
+  await click(/Blue tee/);
+  const backToFleece = page.getByRole("button", { name: "Back to where I was" });
+  if (await backToFleece.isDisabled()) fail("continue control was disabled");
+  await backToFleece.click();
+  await page.waitForSelector("text=Fleece, coat and hat");
+  if (!(await summary.getByRole("button", { name: /Grey wool jumper/ }).count())) {
+    fail("knit was cleared after a compatible tee change");
+  }
+
+  await summary.getByRole("button", { name: /Black herringbone/ }).click();
+  await page.waitForSelector("text=Choose trousers", { state: "detached" }).catch(() => {});
+  await click(/Dark green cords/);
+  const onward = page.getByRole("button", { name: /Back to where I was|Continue/ });
+  await onward.click();
+  await page.waitForSelector("text=Fleece, coat and hat");
+
+  await summary.getByRole("button", { name: /Grey wool jumper/ }).click();
+  await click(/Black cardigan/);
+  await page.getByRole("button", { name: "Back to where I was" }).click();
+  await page.waitForSelector("text=Fleece, coat and hat");
+
+  await page.getByRole("button", { name: "None today" }).first().click();
+  await click(/Black Barbour/);
+  await click(/Black beanie/);
+  await page.waitForSelector("text=Shoes and socks");
+  await summary.getByRole("button", { name: /Black Barbour/ }).click();
+  await page.waitForSelector("text=Fleece, coat and hat");
+  await click(/Navy Reiss coat/);
+  await page.getByRole("button", { name: "Back to where I was" }).click();
+  await page.waitForSelector("text=Shoes and socks");
+  if (!(await summary.getByRole("button", { name: /Navy Reiss/ }).count())) {
+    fail("coat edit did not stick");
+  }
+  console.log(`editing ok ${width}x${height}`);
+  await context.close();
+}
+
+await exerciseEditing(1180, 820);
+await exerciseEditing(390, 844);
 
 await browser.close();
 

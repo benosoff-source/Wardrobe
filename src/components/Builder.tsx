@@ -24,11 +24,13 @@ import {
   knitChoices,
   outfitLine,
   popLine,
+  reconcile,
   shoeChoices,
   sockChoices,
   sockGroups,
   teeChoices,
   trousersFor,
+  type OutfitSelection,
 } from "../logic/outfit";
 import { FINALE_LINES, INTRO, LONG_COAT, PICK_LINES, SKIP_COAT, SKIP_FLEECE, SKIP_HAT, SKIP_KNIT, drawLine } from "../logic/quips";
 import { Swatch } from "./Swatch";
@@ -121,6 +123,7 @@ export function Builder() {
   const [fleeceSkipped, setFleeceSkipped] = useState(false);
   const [coatSkipped, setCoatSkipped] = useState(false);
   const [hatSkipped, setHatSkipped] = useState(false);
+  const [highWater, setHighWater] = useState<Step>(1);
   const [quip, setQuip] = useState<string>(INTRO[1][0]);
   const lastQuip = useRef<string>(INTRO[1][0]);
   const carried = useRef<string | null>(null);
@@ -185,6 +188,10 @@ export function Builder() {
   }, [step, trousers, tee, knitDecided, outerDecided, shoe, sock]);
 
   useEffect(() => {
+    setHighWater((current) => (step > current ? step : current));
+  }, [step]);
+
+  useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     if (carried.current) {
@@ -245,181 +252,157 @@ export function Builder() {
     }
   };
 
-  const pickTrousers = (item: Trouser) => {
-    if (item.id !== trouserId) {
-      setTrouserId(item.id);
-      setTeeId(null);
-      setKnitId(null);
-      setFleeceId(null);
-      setCoatId(null);
-      setHatId(null);
-      setShoeId(null);
-      setSockId(null);
-      setKnitSkipped(false);
-      setFleeceSkipped(false);
-      setCoatSkipped(false);
-      setHatSkipped(false);
-    }
-    remark(PICK_LINES, 2);
+  const selection = (): OutfitSelection => ({
+    trousers,
+    tee,
+    knit,
+    knitSkipped,
+    fleece,
+    fleeceSkipped,
+    coat,
+    coatSkipped,
+    hat,
+    hatSkipped,
+    shoe,
+    sock,
+    group,
+  });
+
+  const writeSelection = (next: OutfitSelection) => {
+    setTrouserId(next.trousers?.id ?? null);
+    setTeeId(next.tee?.id ?? null);
+    setKnitId(next.knit?.id ?? null);
+    setKnitSkipped(next.knitSkipped);
+    setFleeceId(next.fleece?.id ?? null);
+    setFleeceSkipped(next.fleeceSkipped);
+    setCoatId(next.coat?.id ?? null);
+    setCoatSkipped(next.coatSkipped);
+    setHatId(next.hat?.id ?? null);
+    setHatSkipped(next.hatSkipped);
+    setShoeId(next.shoe?.id ?? null);
+    setSockId(next.sock?.id ?? null);
   };
 
-  const dropFleeceIfBlocked = (nextTee: Item | null, nextKnit: Item | null) => {
-    if (!trousers || !fleece) return false;
-    const still = fleeceChoices(trousers, nextTee, nextKnit, group).some((piece) => piece.id === fleece.id);
-    if (still) return false;
-    setFleeceId(null);
-    setFleeceSkipped(false);
-    return true;
+  const stepReady = (next: OutfitSelection, which: Step) => {
+    if (which === 1) return !!next.trousers;
+    if (which === 2) return !!next.tee && (next.knit != null || next.knitSkipped);
+    if (which === 3) {
+      return (
+        (next.fleece != null || next.fleeceSkipped) &&
+        (next.coat != null || next.coatSkipped) &&
+        (next.hat != null || next.hatSkipped)
+      );
+    }
+    if (which === 4) return !!next.shoe && !!next.sock;
+    return !!next.shoe && !!next.sock;
+  };
+
+  const pickTrousers = (item: Trouser) => {
+    if (!item || item.id === trouserId) return;
+    const first = !trouserId;
+    const next = reconcile({ ...selection(), trousers: item });
+    writeSelection(next);
+    if (first && highWater <= step) remark(PICK_LINES, 2);
+    else remark(PICK_LINES);
   };
 
   const pickTee = (item: Item) => {
-    if (!trousers) return;
-    const tops = knitChoices(trousers, item, group);
-    const knitStill = knit != null && tops.some((piece) => piece.id === knit.id);
-    const knitForRules = knitStill ? knit : null;
-    const fleeceDropped = dropFleeceIfBlocked(item, knitForRules);
-    if (knit && !knitStill) {
-      setKnitId(null);
-      setKnitSkipped(false);
-      setHatId(null);
-      setHatSkipped(false);
-      setSockId(null);
-    } else if (hat && !hatChoices(trousers, item, knitForRules, fleeceDropped ? null : fleece).some((piece) => piece.id === hat.id)) {
-      setHatId(null);
-      setHatSkipped(false);
-      setSockId(null);
-    } else if (
-      sock &&
-      shoe &&
-      !sockChoices({
-        trousers,
-        tee: item,
-        knit: knitForRules,
-        fleece: fleeceDropped ? null : fleece,
-        hat,
-        shoe,
-        group,
-      }).some((piece) => piece.id === sock.id)
-    ) {
-      setSockId(null);
-    }
-    const ready = knitStill || knitSkipped;
-    setTeeId(item.id);
-    remark(PICK_LINES, !tee && ready ? 3 : undefined);
+    if (!trousers || item.id === tee?.id) return;
+    const wasReady = !!tee && knitDecided;
+    const next = reconcile({ ...selection(), tee: item });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 2) && highWater <= step) remark(PICK_LINES, 3);
+    else remark(PICK_LINES);
   };
 
   const pickKnit = (item: Item) => {
-    if (!trousers) return;
-    const fleeceDropped = dropFleeceIfBlocked(tee, item);
-    if (hat && !hatChoices(trousers, tee, item, fleeceDropped ? null : fleece).some((piece) => piece.id === hat.id)) {
-      setHatId(null);
-      setHatSkipped(false);
-      setSockId(null);
-    } else if (
-      sock &&
-      shoe &&
-      !sockChoices({ trousers, tee, knit: item, fleece: fleeceDropped ? null : fleece, hat, shoe, group }).some(
-        (piece) => piece.id === sock.id,
-      )
-    ) {
-      setSockId(null);
-    }
-    const completing = !!tee && !knitDecided;
-    setKnitId(item.id);
-    setKnitSkipped(false);
-    remark(PICK_LINES, completing ? 3 : undefined);
+    if (!trousers || item.id === knit?.id) return;
+    const wasReady = !!tee && knitDecided;
+    const next = reconcile({ ...selection(), knit: item, knitSkipped: false });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 2) && highWater <= step) remark(PICK_LINES, 3);
+    else remark(PICK_LINES);
   };
 
   const skipKnit = () => {
     if (!trousers) return;
-    const fleeceDropped = dropFleeceIfBlocked(tee, null);
-    if (hat && !hatChoices(trousers, tee, null, fleeceDropped ? null : fleece).some((piece) => piece.id === hat.id)) {
-      setHatId(null);
-      setHatSkipped(false);
-      setSockId(null);
-    } else if (
-      sock &&
-      shoe &&
-      !sockChoices({ trousers, tee, knit: null, fleece: fleeceDropped ? null : fleece, hat, shoe, group }).some(
-        (piece) => piece.id === sock.id,
-      )
-    ) {
-      setSockId(null);
-    }
-    setKnitId(null);
-    setKnitSkipped(true);
-    remark(SKIP_KNIT, tee ? 3 : undefined);
+    const wasReady = !!tee && knitDecided;
+    const next = reconcile({ ...selection(), knit: null, knitSkipped: true });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 2) && highWater <= step) remark(SKIP_KNIT, 3);
+    else remark(SKIP_KNIT);
   };
 
   const pickFleece = (item: Item) => {
-    if (!trousers) return;
-    if (hat && !hatChoices(trousers, tee, knit, item).some((piece) => piece.id === hat.id)) {
-      setHatId(null);
-      setHatSkipped(false);
-      setSockId(null);
-    } else if (sock && shoe && !sockChoices({ trousers, tee, knit, fleece: item, hat, shoe, group }).some((piece) => piece.id === sock.id)) {
-      setSockId(null);
-    }
-    const completing = !fleeceDecided && coatDecided && hatDecided;
-    setFleeceId(item.id);
-    setFleeceSkipped(false);
-    remark(PICK_LINES, completing ? 4 : undefined);
+    if (!trousers || item.id === fleece?.id) return;
+    const wasReady = outerDecided;
+    const next = reconcile({ ...selection(), fleece: item, fleeceSkipped: false });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 3) && highWater <= step) remark(PICK_LINES, 4);
+    else remark(PICK_LINES);
   };
 
   const skipFleece = () => {
-    setFleeceId(null);
-    setFleeceSkipped(true);
-    remark(SKIP_FLEECE, coatDecided && hatDecided ? 4 : undefined);
+    if (!trousers) return;
+    const wasReady = outerDecided;
+    const next = reconcile({ ...selection(), fleece: null, fleeceSkipped: true });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 3) && highWater <= step) remark(SKIP_FLEECE, 4);
+    else remark(SKIP_FLEECE);
   };
 
   const pickCoat = (item: Item) => {
-    const completing = !coatDecided && fleeceDecided && hatDecided;
-    setCoatId(item.id);
-    setCoatSkipped(false);
-    remark(item.id === "coat-reiss" ? LONG_COAT : PICK_LINES, completing ? 4 : undefined);
+    if (item.id === coat?.id) return;
+    const wasReady = outerDecided;
+    const next = reconcile({ ...selection(), coat: COATS.find((piece) => piece.id === item.id) ?? null, coatSkipped: false });
+    writeSelection(next);
+    const pool = item.id === "coat-reiss" ? LONG_COAT : PICK_LINES;
+    if (!wasReady && stepReady(next, 3) && highWater <= step) remark(pool, 4);
+    else remark(pool);
   };
 
   const skipCoat = () => {
-    setCoatId(null);
-    setCoatSkipped(true);
-    remark(SKIP_COAT, fleeceDecided && hatDecided ? 4 : undefined);
+    const wasReady = outerDecided;
+    const next = reconcile({ ...selection(), coat: null, coatSkipped: true });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 3) && highWater <= step) remark(SKIP_COAT, 4);
+    else remark(SKIP_COAT);
   };
 
   const pickHat = (item: Item) => {
-    if (!trousers) return;
-    if (sock && shoe && !sockChoices({ trousers, tee, knit, fleece, hat: item, shoe, group }).some((piece) => piece.id === sock.id)) {
-      setSockId(null);
-    }
-    const completing = !hatDecided && coatDecided && fleeceDecided;
-    setHatId(item.id);
-    setHatSkipped(false);
-    remark(PICK_LINES, completing ? 4 : undefined);
+    if (!trousers || item.id === hat?.id) return;
+    const wasReady = outerDecided;
+    const next = reconcile({ ...selection(), hat: item, hatSkipped: false });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 3) && highWater <= step) remark(PICK_LINES, 4);
+    else remark(PICK_LINES);
   };
 
   const skipHat = () => {
     if (!trousers) return;
-    if (sock && shoe && !sockChoices({ trousers, tee, knit, fleece, hat: null, shoe, group }).some((piece) => piece.id === sock.id)) {
-      setSockId(null);
-    }
-    setHatId(null);
-    setHatSkipped(true);
-    remark(SKIP_HAT, coatDecided && fleeceDecided ? 4 : undefined);
+    const wasReady = outerDecided;
+    const next = reconcile({ ...selection(), hat: null, hatSkipped: true });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 3) && highWater <= step) remark(SKIP_HAT, 4);
+    else remark(SKIP_HAT);
   };
 
   const pickShoe = (item: Item) => {
-    if (!trousers) return;
-    const allowed = sockChoices({ trousers, tee, knit, fleece, hat, shoe: item, group });
-    const sockOk = sock != null && allowed.some((piece) => piece.id === sock.id);
-    if (!sockOk) setSockId(null);
-    const completing = !shoe && sockOk;
-    setShoeId(item.id);
-    remark(PICK_LINES, completing ? 5 : undefined);
+    if (!trousers || item.id === shoe?.id) return;
+    const wasReady = !!shoe && !!sock;
+    const next = reconcile({ ...selection(), shoe: item });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 4) && highWater <= step) remark(PICK_LINES, 5);
+    else remark(PICK_LINES);
   };
 
   const pickSock = (item: Sock) => {
-    const completing = !sock && !!shoe;
-    setSockId(item.id);
-    remark(PICK_LINES, completing ? 5 : undefined);
+    if (item.id === sock?.id) return;
+    const wasReady = !!shoe && !!sock;
+    const next = reconcile({ ...selection(), sock: item });
+    writeSelection(next);
+    if (!wasReady && stepReady(next, 4) && highWater <= step) remark(PICK_LINES, 5);
+    else remark(PICK_LINES);
   };
 
   const reset = () => {
@@ -436,6 +419,7 @@ export function Builder() {
     setFleeceSkipped(false);
     setCoatSkipped(false);
     setHatSkipped(false);
+    setHighWater(1);
   };
 
   const canGo = (n: number) => {
@@ -475,6 +459,38 @@ export function Builder() {
   const shoes = trousers ? shoeChoices(trousers, group) : [];
   const socks = trousers ? sockGroups({ trousers, tee, knit, fleece, hat, shoe, group }) : { suggested: [], more: [] };
   const hasGrey = knits.some((item) => item.id === "knit-grey");
+
+  const progress: Step = !trousers
+    ? 1
+    : !tee || !knitDecided
+      ? 2
+      : !outerDecided
+        ? 3
+        : !shoe || !sock
+          ? 4
+          : 5;
+  const destination: Step | null = progress > step ? progress : null;
+  const continueLabel = destination != null && highWater > step ? "Back to where I was" : "Continue";
+  const continueReason =
+    destination != null || (highWater <= 1 && chosen.length === 0)
+      ? null
+      : step === 1
+        ? "Choose trousers to continue."
+        : step === 2 && !tee
+          ? "Choose a top to continue."
+          : step === 2
+            ? "Choose a knit, or none today."
+            : step === 3 && !fleeceDecided
+              ? "Choose a fleece, or none today."
+              : step === 3 && !coatDecided
+                ? "Choose a coat, or none today."
+                : step === 3
+                  ? "Choose a hat, or none today."
+                  : step === 4 && !shoe
+                    ? "Choose shoes to continue."
+                    : step === 4
+                      ? "Choose socks to continue."
+                      : null;
 
   const worn = [trousers, tee, knit, fleece, coat, hat, shoe, sock].filter((item): item is Item => item != null);
   const finale = step === 5 && trousers && tee && shoe && sock ? worn : null;
@@ -707,12 +723,19 @@ export function Builder() {
             ) : null}
           </div>
 
-          {step > 1 || chosen.length > 0 ? (
+          {step > 1 || chosen.length > 0 || continueReason ? (
             <div className="action-bar">
               {step > 1 ? (
                 <button type="button" className="btn btn-quiet" onClick={back}>
                   Back
                 </button>
+              ) : null}
+              {destination ? (
+                <button type="button" className="btn btn-primary" onClick={() => setStep(destination)}>
+                  {continueLabel}
+                </button>
+              ) : continueReason && step < 5 ? (
+                <p className="continue-reason">{continueReason}</p>
               ) : null}
               {chosen.length > 0 ? (
                 <button type="button" className={step === 5 ? "btn btn-primary" : "btn btn-quiet"} onClick={reset}>

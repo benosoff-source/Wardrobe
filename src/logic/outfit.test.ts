@@ -17,10 +17,12 @@ import {
   fleeceChoices,
   hatChoices,
   knitChoices,
+  reconcile,
   shoeChoices,
   sockChoices,
   teeChoices,
   trousersFor,
+  type OutfitSelection,
 } from "./outfit";
 
 const all = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...COATS, ...HATS, ...SHOES, ...SOCKS];
@@ -266,6 +268,35 @@ describe("colour rules", () => {
     expect(fleeceChoices(herringbone, TEES[0], orange).map((item) => item.id)).not.toContain("fleece-rust");
     const rust = FLEECES.find((item) => item.id === "fleece-rust")!;
     expect(hatChoices(herringbone, TEES[0], grey, rust).every((item) => !item.pop)).toBe(true);
+  });
+
+  it("keeps a later knit when the tee changes, and drops a pop fleece that no longer fits", () => {
+    const base: OutfitSelection = {
+      trousers: herringbone,
+      tee: TEES[0],
+      knit: KNITS.find((item) => item.id === "knit-grey") ?? null,
+      knitSkipped: false,
+      fleece: FLEECES.find((item) => item.id === "fleece-rust") ?? null,
+      fleeceSkipped: false,
+      coat: COATS[0],
+      coatSkipped: false,
+      hat: HATS[0],
+      hatSkipped: false,
+      shoe: SHOES[0],
+      sock: SOCKS.find((item) => item.id === "sock-americano") ?? null,
+      group: "work",
+    };
+    const blue = TEES.find((item) => item.id === "tee-blue")!;
+    const kept = reconcile({ ...base, tee: blue });
+    expect(kept.knit?.id).toBe("knit-grey");
+    expect(kept.fleece?.id).toBe("fleece-rust");
+    expect(kept.coat?.id).toBe("coat-barbour");
+    const green = TEES.find((item) => item.id === "tee-green")!;
+    const dropped = reconcile({ ...base, tee: green });
+    expect(dropped.knit?.id).toBe("knit-grey");
+    expect(dropped.fleece).toBeNull();
+    expect(dropped.fleeceSkipped).toBe(false);
+    expect(dropped.hat?.id).toBe("hat-black-beanie");
   });
 
   it("still offers hats and socks with no knit and no hat", () => {
