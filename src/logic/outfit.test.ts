@@ -100,8 +100,7 @@ describe("colour rules", () => {
   const herringbone = TROUSERS[0];
   const grey = TROUSERS[1];
   const cords = TROUSERS[2];
-  const olive = TROUSERS.find((item) => item.id === "olive-barrel-legs")!;
-  const brown = TROUSERS.find((item) => item.id === "dark-brown-barrel-legs")!;
+  const edwin = TROUSERS.find((item) => item.id === "edwin-jeans")!;
   const navy = TROUSERS.find((item) => item.id === "uniqlo-wide-navy")!;
 
   it("keeps herringbone and grey at work, and the green cords in both", () => {
@@ -148,7 +147,7 @@ describe("colour rules", () => {
     expect(hats).not.toContain("hat-teal");
     expect(hatChoices(cords, TEES[0], KNITS[0]).every((item) => !item.pop)).toBe(true);
     expect(teeChoices(cords, null).some((item) => item.id === "tee-green")).toBe(false);
-    expect(hatChoices(olive, TEES[0], KNITS[0]).some((item) => item.id === "hat-green")).toBe(false);
+    expect(TROUSERS.some((item) => item.id === "olive-barrel-legs" || item.id === "dark-brown-barrel-legs")).toBe(false);
   });
 
   it("suggests Matcha with the green cords and not beside another pop", () => {
@@ -206,7 +205,7 @@ describe("colour rules", () => {
 
   it("leads the white trainers with Milk and Vanilla", () => {
     const socks = sockChoices({
-      trousers: olive,
+      trousers: edwin,
       tee: null,
       knit: null,
       hat: null,
@@ -218,7 +217,7 @@ describe("colour rules", () => {
 
   it("puts Mocha and a fine rib ahead of Milk with the loafers", () => {
     const socks = sockChoices({
-      trousers: brown,
+      trousers: edwin,
       tee: null,
       knit: null,
       hat: null,

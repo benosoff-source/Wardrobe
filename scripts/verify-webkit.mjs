@@ -42,7 +42,7 @@ const DARK = {
   "tee-black": { maxBright: 0.08, maxMedian: 0.4, maxP10: 0.2 },
   "uniqlo-wide-navy": { maxBright: 0.08, maxMedian: 0.45, maxP10: 0.28 },
   "coat-reiss": { maxBright: 0.12, maxMedian: 0.5, maxP10: 0.3 },
-  "dark-brown-barrel-legs": { maxBright: 0.08, maxMedian: 0.5, maxP10: 0.42 },
+  "shoes-boots": { maxBright: 0.08, maxMedian: 0.5, maxP10: 0.42 },
   "shoes-brisbane": { maxBright: 0.1, maxMedian: 0.5, maxP10: 0.4 },
   "sock-ms-thick-black": { maxBright: 0.08, maxMedian: 0.5, maxP10: 0.25 },
   "sock-americano": { maxBright: 0.08, maxMedian: 0.5, maxP10: 0.25 },
