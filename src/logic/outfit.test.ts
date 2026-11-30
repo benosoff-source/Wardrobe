@@ -1,0 +1,241 @@
+import { describe, expect, it } from "vitest";
+import {
+  COATS,
+  FLEECES,
+  HATS,
+  KNITS,
+  SHOES,
+  SOCKS,
+  TEES,
+  TROUSERS,
+  type Item,
+  type PairGroup,
+  type Trouser,
+} from "../data/wardrobe";
+import {
+  coatChoices,
+  hatChoices,
+  knitChoices,
+  shoeChoices,
+  sockChoices,
+  teeChoices,
+  trousersFor,
+} from "./outfit";
+
+const all = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...COATS, ...HATS, ...SHOES, ...SOCKS];
+
+function layers(trousers: Trouser, tee: Item | null): Item[] {
+  const { knits, fleeces } = knitChoices(trousers, tee);
+  return [...knits, ...fleeces];
+}
+
+describe("wardrobe data", () => {
+  it("keeps every id unique", () => {
+    const ids = all.map((item) => item.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("lists the audited socks and nothing that was only a guess", () => {
+    expect(SOCKS).toHaveLength(19);
+    const ids = SOCKS.map((sock) => sock.id);
+    for (const gone of ["sock-argyle", "sock-white-sports", "sock-red", "sock-grey", "sock-black-ms"]) {
+      expect(ids).not.toContain(gone);
+    }
+    expect(SOCKS.filter((sock) => sock.arriving)).toHaveLength(7);
+    expect(SOCKS.find((sock) => sock.id === "sock-orange")?.note).toBe("Two pairs");
+    expect(SOCKS.find((sock) => sock.id === "sock-ms-navy-triangle")?.pop).toBeUndefined();
+    expect(SOCKS.find((sock) => sock.id === "sock-ps-blue-red")?.pop).toBe("red");
+    expect(SOCKS.find((sock) => sock.id === "sock-ps-teal")?.pop).toBe("teal");
+    expect(SOCKS.every((sock) => sock.thickness === "thin" || sock.thickness === "regular" || sock.thickness === "thick")).toBe(
+      true,
+    );
+  });
+});
+
+describe("outfit steps never come up empty", () => {
+  it("offers a real choice for every valid path", () => {
+    for (const group of ["work", "off-duty"] as PairGroup[]) {
+      const pairs = trousersFor(group);
+      expect(pairs.length).toBeGreaterThan(0);
+      for (const trousers of pairs) {
+        const tees = teeChoices(trousers, null);
+        expect(tees.length, trousers.id).toBeGreaterThan(0);
+        expect(layers(trousers, null).length, trousers.id).toBeGreaterThan(0);
+        expect(coatChoices(trousers).length).toBeGreaterThan(0);
+        expect(shoeChoices(trousers).length).toBeGreaterThan(0);
+        for (const tee of tees) {
+          const tops = layers(trousers, tee);
+          expect(tops.length, `${trousers.id} ${tee.id}`).toBeGreaterThan(0);
+          for (const knit of tops) {
+            const hats = hatChoices(trousers, tee, knit);
+            expect(hats.length, `${trousers.id} ${tee.id} ${knit.id}`).toBeGreaterThan(0);
+            for (const hat of hats) {
+              for (const shoe of shoeChoices(trousers)) {
+                const socks = sockChoices({ trousers, tee, knit, hat, shoe, group });
+                expect(socks.length, `${trousers.id} ${tee.id} ${knit.id} ${hat.id} ${shoe.id}`).toBeGreaterThan(0);
+                for (const sock of socks) {
+                  const pops = [tee, knit, hat, sock].filter((item) => item.pop);
+                  if (trousers.greenMain) {
+                    expect(pops.every((item) => item.id === "sock-matcha")).toBe(true);
+                  } else {
+                    expect(pops.length).toBeLessThanOrEqual(1);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("colour rules", () => {
+  const herringbone = TROUSERS[0];
+  const grey = TROUSERS[1];
+  const cords = TROUSERS[2];
+  const olive = TROUSERS.find((item) => item.id === "olive-barrel-legs")!;
+  const brown = TROUSERS.find((item) => item.id === "dark-brown-barrel-legs")!;
+  const navy = TROUSERS.find((item) => item.id === "navy-sweat-wides")!;
+
+  it("keeps herringbone and grey at work, and the green cords in both", () => {
+    expect(trousersFor("work").map((item) => item.id)).toEqual([
+      "black-herringbone",
+      "grey-service-works",
+      "dark-green-cords",
+    ]);
+    const off = trousersFor("off-duty").map((item) => item.id);
+    expect(off).not.toContain("black-herringbone");
+    expect(off).not.toContain("grey-service-works");
+    expect(off).toContain("dark-green-cords");
+  });
+
+  it("leads with the grey wool jumper wherever it is not grey on grey", () => {
+    for (const trousers of TROUSERS) {
+      const knits = knitChoices(trousers, null).knits;
+      if (trousers.noGreyJumper) expect(knits.some((item) => item.id === "knit-grey")).toBe(false);
+      else expect(knits[0]?.id).toBe("knit-grey");
+    }
+  });
+
+  it("puts darker tees first at work", () => {
+    const tees = teeChoices(herringbone, null).map((item) => item.id);
+    expect(tees.indexOf("tee-black")).toBeLessThan(tees.indexOf("tee-white"));
+    expect(tees.indexOf("tee-black")).toBeLessThan(tees.indexOf("tee-cream"));
+  });
+
+  it("does not stack pops", () => {
+    const yellow = KNITS.find((item) => item.id === "knit-yellow")!;
+    const hats = hatChoices(herringbone, TEES[0], yellow).map((item) => item.id);
+    expect(hats).not.toContain("hat-orange");
+    expect(hats).not.toContain("hat-yankees");
+    expect(hats).not.toContain("hat-yankees-beige");
+    expect(hats).not.toContain("hat-green");
+    expect(hats).not.toContain("hat-teal");
+    expect(hatChoices(cords, TEES[0], KNITS[0]).every((item) => !item.pop)).toBe(true);
+    expect(teeChoices(cords, null).some((item) => item.id === "tee-green")).toBe(false);
+    expect(hatChoices(olive, TEES[0], KNITS[0]).some((item) => item.id === "hat-green")).toBe(false);
+  });
+
+  it("suggests Matcha with the green cords and not beside another pop", () => {
+    const withCords = sockChoices({
+      trousers: cords,
+      tee: TEES[0],
+      knit: KNITS[0],
+      hat: HATS[0],
+      shoe: SHOES[3],
+      group: "work",
+    }).map((sock) => sock.id);
+    expect(withCords).toContain("sock-matcha");
+    expect(withCords).not.toContain("sock-orange");
+    expect(withCords).not.toContain("sock-mint");
+
+    const orange = KNITS.find((item) => item.id === "knit-orange")!;
+    const besideOrange = sockChoices({
+      trousers: herringbone,
+      tee: TEES[0],
+      knit: orange,
+      hat: HATS[0],
+      shoe: SHOES[0],
+      group: "off-duty",
+    }).map((sock) => sock.id);
+    expect(besideOrange).not.toContain("sock-matcha");
+    expect(besideOrange).not.toContain("sock-orange");
+  });
+
+  it("keeps work socks dark, with Earl Grey for the grey trousers", () => {
+    const work = sockChoices({
+      trousers: herringbone,
+      tee: TEES[0],
+      knit: KNITS[0],
+      hat: HATS[0],
+      shoe: SHOES[0],
+      group: "work",
+    }).map((sock) => sock.id);
+    expect(work).not.toContain("sock-milk");
+    expect(work).not.toContain("sock-vanilla");
+    expect(work).not.toContain("sock-orange");
+    expect(work).toContain("sock-americano");
+    expect(work).toContain("sock-ms-thick-black");
+    expect(work).toContain("sock-navy");
+
+    const greySocks = sockChoices({
+      trousers: grey,
+      tee: TEES[0],
+      knit: KNITS[1],
+      hat: HATS[0],
+      shoe: SHOES[0],
+      group: "work",
+    }).map((sock) => sock.id);
+    expect(greySocks).toContain("sock-earl-grey");
+  });
+
+  it("leads the white trainers with Milk and Vanilla", () => {
+    const socks = sockChoices({
+      trousers: olive,
+      tee: null,
+      knit: null,
+      hat: null,
+      shoe: SHOES[2],
+      group: "off-duty",
+    });
+    expect(socks.slice(0, 2).map((sock) => sock.id).sort()).toEqual(["sock-milk", "sock-vanilla"]);
+  });
+
+  it("puts Mocha and a fine rib ahead of Milk with the loafers", () => {
+    const socks = sockChoices({
+      trousers: brown,
+      tee: null,
+      knit: null,
+      hat: null,
+      shoe: SHOES[3],
+      group: "off-duty",
+    });
+    const ids = socks.map((sock) => sock.id);
+    expect(ids.indexOf("sock-mocha")).toBeLessThan(ids.indexOf("sock-milk"));
+    expect(ids.indexOf("sock-navy")).toBeLessThan(ids.indexOf("sock-milk"));
+  });
+
+  it("treats red socks and the Yankees logo as the same pop", () => {
+    const yankees = HATS.find((item) => item.id === "hat-yankees")!;
+    const ids = sockChoices({
+      trousers: navy,
+      tee: TEES[0],
+      knit: KNITS[0],
+      hat: yankees,
+      shoe: SHOES[3],
+      group: "off-duty",
+    }).map((sock) => sock.id);
+    expect(ids).not.toContain("sock-ps-blue-red");
+    expect(ids).not.toContain("sock-burgundy-blue");
+    expect(ids).not.toContain("sock-rust-red");
+    expect(ids).toContain("sock-navy");
+  });
+
+  it("drops the Brisbane loafers for lounge pairs but still offers shoes", () => {
+    const vuori = TROUSERS.find((item) => item.id === "vuori-joggers")!;
+    const ids = shoeChoices(vuori).map((item) => item.id);
+    expect(ids).not.toContain("shoes-brisbane");
+    expect(ids.length).toBeGreaterThan(0);
+  });
+});
