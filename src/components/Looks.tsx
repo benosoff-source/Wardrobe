@@ -2,7 +2,8 @@ import { useState } from "react";
 import { downloadIcs } from "../life/calendar";
 import { diaryNudge, type DiaryEntry, type SavedLook } from "../life/looks";
 import { monthMatrix } from "../life/calendar";
-import { addDays, isoDate } from "../life/plan";
+import { londonToday } from "../life/london";
+import { addDays } from "../life/plan";
 import { displayName } from "../logic/outfit";
 import type { Item } from "../data/wardrobe";
 import { Figure, type FigureLook } from "./Figure";
@@ -36,7 +37,7 @@ export function Saves({
   const [date, setDate] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const today = isoDate(new Date());
+  const today = londonToday();
   const note = diary.find((entry) => entry.date === today);
   const nudge = diaryNudge(note?.kind);
 
@@ -199,7 +200,7 @@ function OutfitDiary({
   onLoad: (look: SavedLook) => void;
 }) {
   const [cursor, setCursor] = useState(() => new Date());
-  const [selected, setSelected] = useState(isoDate(new Date()));
+  const [selected, setSelected] = useState(londonToday());
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const weeks = monthMatrix(year, month);

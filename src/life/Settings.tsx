@@ -6,7 +6,7 @@ const STEPS = [
   "Resource owner is your own account. Repository access: only life-data. If the repository is missing, create the private repo benosoff-source/life-data first.",
   "Permissions: Contents, read and write. Leave everything else at no access.",
   "Generate the token and paste it below. It is stored only in this browser, sent only to GitHub, and never written into the public app.",
-  "Grace does the same with her own token, after she is a collaborator on life-data. Recipes and plans are shared. Wardrobes are not.",
+  "A collaborator on life-data uses their own token the same way. Recipes and plans are shared. This wardrobe is Ben's.",
 ];
 
 export function Settings() {
@@ -68,6 +68,7 @@ export function Settings() {
       <p className="sync-line" role="status">
         {message || life.detail}
       </p>
+      <p className="version-stamp">Version {__APP_VERSION__}</p>
     </section>
   );
 }

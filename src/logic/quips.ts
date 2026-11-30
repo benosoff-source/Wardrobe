@@ -15,7 +15,7 @@ export const INTRO = {
   3: [
     "Fleece, coat, hat. All allowed to stay at home.",
     "Outer layers, strictly optional.",
-    "A fleece over the jumper, a coat if the day insists.",
+    "A fleece or a jacket over the jumper, a coat if the day insists.",
   ],
   4: [
     "Shoes and socks. The honest end of the outfit.",

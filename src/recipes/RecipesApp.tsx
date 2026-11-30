@@ -66,7 +66,7 @@ export function RecipesApp() {
           Import
         </button>
       </div>
-      <p className="sync-line">{life.detail} Shared with Grace.</p>
+      <p className="sync-line">{life.detail}</p>
       {screen.name === "library" ? <Library onOpen={(id) => setScreen({ name: "recipe", id })} onCreate={() => setScreen({ name: "edit", id: null })} /> : null}
       {screen.name === "recipe" && recipe ? (
         <RecipeView

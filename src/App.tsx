@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Budget } from "./budget/Budget";
 import {
   COATS,
   FLEECES,
+  JACKETS,
   HATS,
   KNITS,
   SHOES,
@@ -14,12 +15,16 @@ import { Builder } from "./components/Builder";
 import { Guide } from "./components/Guide";
 import { Swatch } from "./components/Swatch";
 import { LifeProvider, useLife } from "./life/Life";
+import { londonToday, lookForDay } from "./life/london";
+import type { SavedLook } from "./life/looks";
+import { TodayOutfit } from "./components/TodayOutfit";
+import { UpdateToast } from "./update/UpdateToast";
 import { Settings } from "./life/Settings";
 import { RecipesApp } from "./recipes/RecipesApp";
 import { useTheme } from "./useTheme";
 
 function SwatchProof() {
-  const items = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...COATS, ...HATS, ...SHOES, ...SOCKS];
+  const items = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...JACKETS, ...COATS, ...HATS, ...SHOES, ...SOCKS];
   return (
     <div className="proof">
       {items.map((item) => (
@@ -47,19 +52,38 @@ function Home() {
   const { theme, toggle } = useTheme();
   const life = useLife();
   const [section, setSection] = useState<Section>("outfits");
+  const [day, setDay] = useState(londonToday);
+  const [dismissedDay, setDismissedDay] = useState<string | null>(null);
+  const [incoming, setIncoming] = useState<SavedLook | null>(null);
+  const [freshKey, setFreshKey] = useState(0);
+  const todayLook = useMemo(() => lookForDay(life.looks, life.profile, day), [life.looks, life.profile, day]);
+  const showToday = Boolean(life.ready && todayLook && dismissedDay !== day);
+
+  useEffect(() => {
+    const syncDay = () => {
+      if (document.visibilityState === "hidden") return;
+      const next = londonToday();
+      setDay((current) => {
+        if (current !== next) {
+          setDismissedDay(null);
+          setIncoming(null);
+          setSection("outfits");
+        }
+        return next;
+      });
+    };
+    document.addEventListener("visibilitychange", syncDay);
+    window.addEventListener("focus", syncDay);
+    return () => {
+      document.removeEventListener("visibilitychange", syncDay);
+      window.removeEventListener("focus", syncDay);
+    };
+  }, []);
 
   return (
     <>
       <header className="header">
         <p className="brand">Home</p>
-        <div className="who" role="group" aria-label="Person">
-          <button type="button" aria-pressed={life.profile === "ben"} onClick={() => life.setProfile("ben")}>
-            Ben
-          </button>
-          <button type="button" aria-pressed={life.profile === "grace"} onClick={() => life.setProfile("grace")}>
-            Grace
-          </button>
-        </div>
         <button type="button" className="theme-btn" aria-label="Settings" onClick={() => setSection("settings")}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
@@ -85,10 +109,28 @@ function Home() {
         </button>
       </header>
       <main className="frame">
-        {section === "outfits" ? <Outfits theme={theme} grace={life.profile === "grace"} /> : null}
-        {section === "recipes" ? <RecipesApp /> : null}
-        {section === "budget" ? <Budget /> : null}
-        {section === "settings" ? <Settings /> : null}
+        {!life.ready ? null : showToday && section === "outfits" && todayLook ? (
+          <TodayOutfit
+            look={todayLook}
+            onChange={() => {
+              setIncoming(todayLook);
+              setDismissedDay(day);
+            }}
+            onFresh={() => {
+              setIncoming(null);
+              setFreshKey((value) => value + 1);
+              setDismissedDay(day);
+            }}
+          />
+        ) : section === "outfits" ? (
+          <Outfits theme={theme} incoming={incoming} freshKey={freshKey} />
+        ) : section === "recipes" ? (
+          <RecipesApp />
+        ) : section === "budget" ? (
+          <Budget />
+        ) : (
+          <Settings />
+        )}
       </main>
       <nav className="dock" aria-label="Sections">
         {(
@@ -103,21 +145,13 @@ function Home() {
           </button>
         ))}
       </nav>
+      <UpdateToast />
     </>
   );
 }
 
-function Outfits({ theme, grace }: { theme: "light" | "dark"; grace: boolean }) {
+function Outfits({ theme, incoming, freshKey }: { theme: "light" | "dark"; incoming: SavedLook | null; freshKey: number }) {
   const [tab, setTab] = useState<"build" | "guide">("build");
-  if (grace) {
-    return (
-      <section className="life-soon">
-        <p className="eyebrow">Grace</p>
-        <h2 className="step-title">Wardrobe</h2>
-        <p className="lede">Grace's wardrobe is empty for now. The clothes can wait. Recipes are shared, and already next door.</p>
-      </section>
-    );
-  }
   return (
     <>
       <nav className="tabs outfits-tabs" aria-label="Outfits">
@@ -128,7 +162,7 @@ function Outfits({ theme, grace }: { theme: "light" | "dark"; grace: boolean }) 
           Colours
         </button>
       </nav>
-      {tab === "build" ? <Builder /> : <Guide theme={theme} />}
+      {tab === "build" ? <Builder incoming={incoming} freshKey={freshKey} /> : <Guide theme={theme} />}
     </>
   );
 }

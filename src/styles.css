@@ -115,6 +115,8 @@ button {
   box-shadow: 0 1px 2px rgba(40, 28, 12, 0.08);
 }
 
+.header .theme-btn:first-of-type { margin-left: auto; }
+
 .theme-btn {
   appearance: none;
   width: 40px;
@@ -1088,6 +1090,34 @@ h3 {
 .timer { min-height: 44px; font-variant-numeric: tabular-nums; color: var(--ink); }
 
 .life-soon { padding-top: 28px; }
+
+.today-outfit { padding-top: 12px; }
+.today-outfit .step-title em { font-style: italic; font-weight: 500; }
+.today-fresh { min-height: 44px; padding: 0 8px; }
+
+.update-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 50;
+  border: 0;
+  border-radius: 999px;
+  min-height: 48px;
+  padding: 0 18px;
+  background: var(--fill);
+  color: var(--on-fill);
+  font-weight: 620;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.version-stamp {
+  margin: 18px 0 0;
+  color: var(--faint);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
 
 .stage-figure { max-width: 200px; margin: 0 auto 8px; }
 .figure { margin: 0 auto 8px; }

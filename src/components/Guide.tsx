@@ -37,7 +37,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         <li>
           <span>02</span>
           <h3>Top</h3>
-          <p>The 30%. Tee, then a knit if you want one. A fleece can go over the jumper, with a coat or instead of one.</p>
+          <p>The 30%. Tee, then a knit if you want one. A fleece or a jacket goes over the jumper, and a coat can go over that.</p>
         </li>
         <li>
           <span>03</span>
@@ -74,7 +74,8 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
       <h3 className="guide-h">Coats</h3>
       <p className="lede">
         The navy Reiss is long, below the hip. It suits work and the loafers, and it also looks right over the joggers and
-        wide sweats. The Barbour, sheepskin and blouson are waist length, and sit neatly over a fleece.
+        wide sweats. The Barbour and the sheepskin are waist-length coats. The olive Uniqlo blouson is a jacket, worn
+        instead of a fleece, and it can sit under a coat.
       </p>
 
       <h3 className="guide-h">Shoes and socks</h3>

@@ -258,7 +258,9 @@ describe("colour rules", () => {
 
   it("marks only the Reiss as long, and still offers it with the joggers", () => {
     expect(COATS.find((coat) => coat.id === "coat-reiss")?.length).toBe("long");
+    expect(COATS.map((coat) => coat.id)).not.toContain("coat-blouson");
     expect(COATS.filter((coat) => coat.id !== "coat-reiss").every((coat) => coat.length === "waist")).toBe(true);
+    expect(fleeceChoices(herringbone, null, null).some((item) => item.id === "jacket-blouson")).toBe(true);
     const vuori = TROUSERS.find((item) => item.id === "vuori-joggers")!;
     const jumper = KNITS.find((item) => item.id === "knit-grey")!;
     const coats = coatChoices(vuori, { knit: jumper, group: "off-duty" });

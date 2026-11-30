@@ -12,16 +12,15 @@ import {
   type ShoppingList,
 } from "./types";
 import { LOOKS_STORAGE_KEY, emptyLooks, parseDiary, parseLooks, type DiaryEntry, type LooksFile, type SavedLook } from "./looks";
+import { wardrobeOwner } from "./owner";
 import { mondayOf } from "./plan";
 
 const TOKEN_KEY = "life-github-token";
-const PROFILE_KEY = "life-profile";
 
 type Status = "local" | "syncing" | "synced" | "offline" | "error";
 
 type LifeValue = {
   profile: Profile;
-  setProfile: (profile: Profile) => void;
   connected: boolean;
   status: Status;
   detail: string;
@@ -32,6 +31,7 @@ type LifeValue = {
   images: Record<string, string>;
   looks: SavedLook[];
   diary: DiaryEntry[];
+  ready: boolean;
   saveLooks: (looks: SavedLook[]) => Promise<void>;
   connect: (token: string) => Promise<void>;
   disconnect: () => void;
@@ -45,14 +45,6 @@ type LifeValue = {
 };
 
 const LifeContext = createContext<LifeValue | null>(null);
-
-function readProfile(): Profile {
-  try {
-    return localStorage.getItem(PROFILE_KEY) === "grace" ? "grace" : "ben";
-  } catch {
-    return "ben";
-  }
-}
 
 function parseJson<T>(text: string, fallback: T): T {
   try {
@@ -69,10 +61,11 @@ function isRecipe(value: Recipe): boolean {
 export function LifeProvider({ children }: { children: ReactNode }) {
   const tokenRef = useRef<string | null>(null);
   const [connected, setConnected] = useState(false);
-  const [profile, setProfileState] = useState<Profile>(readProfile);
+  const [profile] = useState<Profile>(wardrobeOwner);
   const [status, setStatus] = useState<Status>("local");
   const [detail, setDetail] = useState("On this phone, until a token is saved.");
   const [files, setFiles] = useState<StoredFile[]>([]);
+  const [ready, setReady] = useState(false);
   const filesRef = useRef<StoredFile[]>([]);
 
   const remember = useCallback((next: StoredFile[]) => {
@@ -109,8 +102,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           }
         }
         remember(live);
+        setReady(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancel) setReady(true);
+      });
     try {
       tokenRef.current = localStorage.getItem(TOKEN_KEY);
       setConnected(Boolean(tokenRef.current));
@@ -304,14 +300,6 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LifeValue>(
     () => ({
       profile,
-      setProfile: (next) => {
-        setProfileState(next);
-        try {
-          localStorage.setItem(PROFILE_KEY, next);
-        } catch {
-          /* Profile still applies for this visit. */
-        }
-      },
       connected,
       status,
       detail,
@@ -322,6 +310,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       images,
       looks,
       diary,
+      ready,
       saveLooks: async (next) => {
         const doc: LooksFile = { schema: 1, updatedAt: new Date().toISOString(), looks: next };
         const text = `${JSON.stringify(doc, null, 2)}\n`;
@@ -426,7 +415,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [connected, detail, diary, files, images, looks, parties, plan, profile, recipes, remember, shopping, status, sync, write],
+    [connected, detail, diary, files, images, looks, parties, plan, profile, ready, recipes, remember, shopping, status, sync, write],
   );
 
   return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;

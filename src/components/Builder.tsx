@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   COATS,
-  FLEECES,
+  MID_LAYERS,
   HATS,
   KNITS,
   SHOES,
@@ -53,8 +53,8 @@ import { Figure, type FigureLook } from "./Figure";
 import { Saves } from "./Looks";
 import { useLife } from "../life/Life";
 import type { SavedLook } from "../life/looks";
-import { isoDate } from "../life/plan";
 import { Swatch } from "./Swatch";
+import { resolveLook } from "./TodayOutfit";
 
 type Step = 1 | 2 | 3 | 4 | 5;
 
@@ -140,10 +140,11 @@ function find<T extends Item>(list: T[], id: string | null): T | null {
   return list.find((item) => item.id === id) ?? null;
 }
 
-export function Builder() {
+export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | null; freshKey?: number }) {
   const life = useLife();
   const stageRef = useRef<HTMLDivElement>(null);
   const touched = useRef(false);
+  const seenIncoming = useRef<string | null>(null);
   const [group, setGroup] = useState<PairGroup>("work");
   const [step, setStep] = useState<Step>(1);
   const [trouserId, setTrouserId] = useState<string | null>(null);
@@ -167,7 +168,7 @@ export function Builder() {
   const trousers = find(TROUSERS, trouserId);
   const tee = find(TEES, teeId);
   const knit = find(KNITS, knitId);
-  const fleece = find(FLEECES, fleeceId);
+  const fleece = find(MID_LAYERS, fleeceId);
   const coat = find(COATS, coatId);
   const hat = find(HATS, hatId);
   const shoe = find(SHOES, shoeId);
@@ -346,9 +347,10 @@ export function Builder() {
     setTeeId(look.teeId);
     setKnitId(look.knitSkipped ? null : look.knitId);
     setKnitSkipped(look.knitSkipped);
-    setFleeceId(look.fleeceSkipped ? null : look.fleeceId);
+    const legacyJacket = look.coatId === "coat-blouson";
+    setFleeceId(look.fleeceSkipped ? null : legacyJacket ? "jacket-blouson" : look.fleeceId);
     setFleeceSkipped(look.fleeceSkipped);
-    setCoatId(look.coatSkipped ? null : look.coatId);
+    setCoatId(look.coatSkipped || legacyJacket ? null : look.coatId);
     setCoatSkipped(look.coatSkipped);
     setHatId(look.hatSkipped ? null : look.hatId);
     setHatSkipped(look.hatSkipped);
@@ -359,12 +361,31 @@ export function Builder() {
   };
 
   useEffect(() => {
-    if (touched.current) return;
-    const today = isoDate(new Date());
-    const due = life.looks.find((look) => look.profile === life.profile && look.kind === "dated" && look.date === today);
-    if (!due) return;
-    applyLook(due);
-  }, [life.looks, life.profile]);
+    if (!incoming) return;
+    const token = `${incoming.id}:${incoming.updatedAt}`;
+    if (seenIncoming.current === token) return;
+    seenIncoming.current = token;
+    applyLook(incoming);
+  }, [incoming]);
+
+  useEffect(() => {
+    if (freshKey === 0) return;
+    touched.current = true;
+    setStep(1);
+    setTrouserId(null);
+    setTeeId(null);
+    setKnitId(null);
+    setKnitSkipped(false);
+    setFleeceId(null);
+    setFleeceSkipped(false);
+    setCoatId(null);
+    setCoatSkipped(false);
+    setHatId(null);
+    setHatSkipped(false);
+    setShoeId(null);
+    setSockId(null);
+    setHighWater(1);
+  }, [freshKey]);
 
   const pickTrousers = (item: Trouser) => {
     if (!item || item.id === trouserId) return;
@@ -515,7 +536,7 @@ export function Builder() {
     { label: "Trousers", item: trousers, skipped: false, step: 1 },
     { label: "Top", item: tee, skipped: false, step: 2 },
     { label: "Knit", item: knit, skipped: knitSkipped, step: 2 },
-    { label: "Fleece", item: fleece, skipped: fleeceSkipped, step: 3 },
+    { label: "Fleece or jacket", item: fleece, skipped: fleeceSkipped, step: 3 },
     { label: "Coat", item: coat, skipped: coatSkipped, step: 3 },
     { label: "Hat", item: hat, skipped: hatSkipped, step: 3 },
     { label: "Shoes", item: shoe, skipped: false, step: 4 },
@@ -541,7 +562,7 @@ export function Builder() {
   const finale = step === 5 && gaps.length === 0 && trousers && tee && shoe && sock ? finalePieces : null;
   const leftOff = skippedLine([
     knitSkipped ? "No knit" : "",
-    fleeceSkipped ? "No fleece" : "",
+    fleeceSkipped ? "No fleece or jacket" : "",
     coatSkipped ? "No coat" : "",
     hatSkipped ? "No hat" : "",
   ]);
@@ -557,31 +578,7 @@ export function Builder() {
     sock,
   };
 
-  const describeLook = (look: SavedLook) => {
-    const wornTrousers = find(TROUSERS, look.trouserId);
-    const wornTee = find(TEES, look.teeId);
-    const wornKnit = look.knitSkipped ? null : find(KNITS, look.knitId);
-    const wornFleece = look.fleeceSkipped ? null : find(FLEECES, look.fleeceId);
-    const wornCoat = look.coatSkipped ? null : find(COATS, look.coatId);
-    const wornHat = look.hatSkipped ? null : find(HATS, look.hatId);
-    const wornShoe = find(SHOES, look.shoeId);
-    const wornSock = find(SOCKS, look.sockId);
-    const items = [wornTrousers, wornTee, wornKnit, wornFleece, wornCoat, wornHat, wornShoe, wornSock].filter((item): item is Item => item != null);
-    return {
-      line: items.length ? outfitLine(items) : "Nothing chosen yet.",
-      items,
-      figure: {
-        trousers: wornTrousers,
-        tee: wornTee,
-        knit: wornKnit,
-        fleece: wornFleece,
-        coat: wornCoat,
-        hat: wornHat,
-        shoe: wornShoe,
-        sock: wornSock,
-      },
-    };
-  };
+  const describeLook = (look: SavedLook) => resolveLook(look);
 
   const draftLook = (): SavedLook => ({
     id: "",
@@ -729,11 +726,11 @@ export function Builder() {
 
             {step === 3 ? (
               <>
-                <h2 className="step-title">Fleece, coat and hat</h2>
+                <h2 className="step-title">Fleece or jacket, coat and hat</h2>
                 <p className="quip">{quip}</p>
-                <p className="lede">All optional. A fleece goes over a jumper, with a coat or instead of one.</p>
+                <p className="lede">All optional. One fleece or one jacket, over a knit and under a coat.</p>
                 <section>
-                  <h3>Fleece</h3>
+                  <h3>Fleece or jacket</h3>
                   <NoneToday selected={fleeceSkipped && !fleece} onSelect={skipFleece} />
                   <div className="tiles">
                     {fleeces.map((item) => (
@@ -744,7 +741,7 @@ export function Builder() {
                 <div className="pair outer-pair">
                   <section>
                     <h3>Coat</h3>
-                    <p className="lede">The Reiss is long, below the hip. The others stop at the waist.</p>
+                    <p className="lede">The Reiss is long, below the hip. The Barbour and the sheepskin stop at the waist.</p>
                     <NoneToday selected={coatSkipped && !coat} onSelect={skipCoat} />
                     <div className="tiles">
                       {coats.map((item) => (

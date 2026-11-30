@@ -61,6 +61,8 @@ export type Item = {
   arriving?: boolean;
   /** Fleece worn in place of a knit. */
   fleece?: boolean;
+  /** A jacket, worn instead of a fleece. One mid layer only. */
+  jacket?: boolean;
 };
 
 export type CoatLength = "long" | "waist";
@@ -229,11 +231,25 @@ export const FLEECES: Item[] = [
   { id: "fleece-rust", name: "Rust Carhartt fleece", color: "#B85C38", colorName: "Rust", texture: "fleece", pop: "rust", fleece: true },
 ];
 
+/** Jackets share the fleece slot. Copy an entry here to add another. */
+export const JACKETS: Item[] = [
+  {
+    id: "jacket-blouson",
+    name: "Olive Uniqlo blouson",
+    color: "#6B6B3A",
+    colorName: "Olive",
+    texture: "weave",
+    jacket: true,
+  },
+];
+
+/** One choice: a fleece or a jacket, never both. */
+export const MID_LAYERS: Item[] = [...FLEECES, ...JACKETS];
+
 export const COATS: Coat[] = [
   { id: "coat-barbour", name: "Black Barbour", color: "#111111", colorName: "Black", texture: "wax", length: "waist" },
   { id: "coat-reiss", name: "Navy Reiss coat", color: "#1F2A44", colorName: "Navy", texture: "sheen", length: "long" },
   { id: "coat-sheepskin", name: "Sheepskin bomber", color: "#6B4A32", colorName: "Brown", texture: "sheepskin", length: "waist" },
-  { id: "coat-blouson", name: "Olive Uniqlo blouson", color: "#6B6B3A", colorName: "Olive", texture: "weave", length: "waist" },
 ];
 
 export const HATS: Item[] = [

@@ -144,12 +144,9 @@ async function run(width, height) {
   await page.waitForSelector("text=Sunday lunch");
   if (!(await page.getByText("Toast it for 2 minutes").count())) await fail("the day did not open its tasks");
 
-  await page.getByRole("button", { name: "Grace", exact: true }).click();
   await page.getByRole("button", { name: "Outfits" }).click();
-  await page.waitForSelector("text=Grace's wardrobe is empty");
-  if (await page.getByRole("button", { name: /Black herringbone/ }).count()) await fail("Grace can see Ben's clothes");
-  await page.getByRole("button", { name: "Ben", exact: true }).click();
   await page.waitForSelector("text=Black herringbone");
+  if (await page.getByRole("button", { name: "Grace", exact: true }).count()) await fail("Grace is still a profile in the header");
 
   console.log("life ok", width, height);
   await context.close();
