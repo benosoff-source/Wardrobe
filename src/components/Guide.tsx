@@ -14,7 +14,7 @@ const NEUTRALS: Array<[string, string]> = [
 const POPS: Array<[string, string]> = [
   ["Orange", "Orange jumper, orange cap, orange socks."],
   ["Rust", "Carhartt fleece, rust-red socks."],
-  ["Yellow", "Uniqlo jumper, mustard jumper, the yellow in the Passenger knit."],
+  ["Yellow", "Only the yellow in the blue Passenger knit. The jumper is the mustard one."],
   ["Green", "Green trousers as the main, or a green tee, cap, or mint sock as the pop."],
   ["Teal", "Beanie, turquoise socks, Paul Smith teal. A colour, not a navy neutral."],
   ["Red", "The Yankees logo, Paul Smith blue/red, burgundy socks. One red is enough."],

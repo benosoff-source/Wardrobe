@@ -203,7 +203,6 @@ export const KNITS: Item[] = [
     occasionalWork: true,
   },
   { id: "knit-orange", name: "Orange jumper", color: "#D2691E", colorName: "Orange", texture: "knit", pop: "orange", favourite: true },
-  { id: "knit-yellow", name: "Yellow Uniqlo jumper", color: "#E3C44B", colorName: "Yellow", texture: "knit", pop: "yellow" },
   { id: "knit-mustard", name: "Mustard jumper", color: "#C5A035", colorName: "Mustard", texture: "knit", pop: "mustard" },
   {
     id: "knit-passenger",

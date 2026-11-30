@@ -131,7 +131,9 @@ describe("colour rules", () => {
   });
 
   it("does not stack pops", () => {
-    const yellow = KNITS.find((item) => item.id === "knit-yellow")!;
+    expect(KNITS.some((item) => item.id === "knit-yellow")).toBe(false);
+    expect(KNITS.some((item) => item.id === "knit-mustard")).toBe(true);
+    const yellow = KNITS.find((item) => item.id === "knit-passenger")!;
     const hats = hatChoices(herringbone, TEES[0], yellow).map((item) => item.id);
     expect(hats).not.toContain("hat-orange");
     expect(hats).not.toContain("hat-yankees");
