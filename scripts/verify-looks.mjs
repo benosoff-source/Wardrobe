@@ -93,7 +93,8 @@ async function run(width, height) {
   await click(/Black Vivos/);
   await page.locator("[data-item='sock-navy']").click();
   await page.waitForSelector("text=Ready to wear");
-  if (!(await page.getByText("Navy fine-rib").count())) await fail("sock card is still only Navy");
+  if (!(await page.getByText("Navy M&S").count())) await fail("sock card is not Navy M&S");
+  if (await page.getByText("fine-rib").count()) await fail("a sock name still invents fine-rib");
   if (!(await page.getByText("No coat.").count())) await fail("skipped coat line is not capitalised");
   const shape = await page.locator("[data-figure]").first().getAttribute("data-figure");
   if (shape !== "slim") await fail(`expected slim trousers, saw ${shape}`);
@@ -106,8 +107,8 @@ async function run(width, height) {
   await page.getByRole("button", { name: "Save look" }).click();
   await page.getByRole("button", { name: /Tuesday/ }).click();
   await page.getByRole("button", { name: "Duplicate" }).click();
-  if (!(await page.getByRole("button", { name: /Copy of Tuesday/ }).count())) await fail("duplicate was not kept");
-  await page.getByRole("button", { name: /Copy of Tuesday/ }).click();
+  if (!(await page.getByText("Copy of Tuesday").count())) await fail("duplicate was not kept");
+  await page.getByText("Copy of Tuesday").click();
   await page.getByRole("button", { name: "Delete" }).click();
 
   await page.getByRole("button", { name: "Save this look" }).click();

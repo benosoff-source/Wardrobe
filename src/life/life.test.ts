@@ -145,7 +145,7 @@ describe("calendar", () => {
     expect(ics).toContain("Roast for 60 minutes.");
     expect(monthMatrix(2026, 11)[0]).toHaveLength(7);
     const morning = icsDocument([
-      { uid: "look@life-data", date: "2026-12-01", start: "07:00", end: "07:30", summary: "Tuesday", description: "Navy fine-rib" },
+      { uid: "look@life-data", date: "2026-12-01", start: "07:00", end: "07:30", summary: "Tuesday", description: "Navy M&S" },
     ]).replace(/\r\n /g, "");
     expect(morning).toContain("DTSTART;TZID=Europe/London:20261201T070000");
     expect(parseDiary("")).toEqual([]);

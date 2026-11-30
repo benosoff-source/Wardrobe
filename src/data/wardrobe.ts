@@ -285,7 +285,7 @@ export const SHOES: Item[] = [
 /**
  * Socks Ben actually has.
  * M&S regular-weight triangle pairs are neutral (the pattern is dark).
- * Thin socks are fine-rib dress socks. Thick socks are the 3AM Latte ribs
+ * Thin socks are the dress pairs. Thick socks are the 3AM Latte ribs
  * and the Paul Smith pairs. Orange is two identical pairs, so one tile.
  * Add the next colour by copying any object below.
  */
@@ -378,9 +378,9 @@ export const SOCKS: Sock[] = [
   },
   {
     id: "sock-navy",
-    name: "Navy",
+    name: "Navy M&S",
     color: "#141c3a",
-    colorName: "Navy",
+    colorName: "Dark navy",
     texture: "fine-rib",
     thickness: "thin",
   },

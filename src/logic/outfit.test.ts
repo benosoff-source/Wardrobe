@@ -323,7 +323,10 @@ describe("colour rules", () => {
 
   it("names a plain navy sock as more than the colour", () => {
     const navy = SOCKS.find((sock) => sock.id === "sock-navy")!;
-    expect(sockDisplayName(navy)).toBe("Navy fine-rib");
+    expect(navy.name).toBe("Navy M&S");
+    expect(sockDisplayName(navy)).toBe("Navy M&S");
+    expect(sockDisplayName(SOCKS.find((sock) => sock.id === "sock-turquoise")!)).toBe("Turquoise");
+    expect(sockDisplayName(SOCKS.find((sock) => sock.id === "sock-orange")!)).toBe("Orange");
     expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")!)).toBe("wide");
     expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")!)).toBe("barrel");
     expect(trouserShape(TROUSERS.find((item) => item.id === "vuori-joggers")!)).toBe("jogger");

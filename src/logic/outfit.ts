@@ -649,11 +649,9 @@ export function coatLengthLabel(coat: Coat): string {
   return coat.length === "long" ? "Long, below the hip" : "Waist length";
 }
 
-/** A one-word colour such as "Navy" needs the cloth, or the card reads as a swatch label. */
+/** The name on the card is the name in the wardrobe. Cloth texture is only for the drawing. */
 export function sockDisplayName(sock: Sock): string {
-  if (sock.name !== sock.colorName) return sock.name;
-  const cloth = sock.texture === "fine-rib" ? "fine-rib" : sock.texture === "rib" ? "ribbed" : sock.thickness;
-  return `${sock.name} ${cloth}`;
+  return sock.name;
 }
 
 export function displayName(item: Item): string {
