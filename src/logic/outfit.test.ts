@@ -141,7 +141,8 @@ describe("colour rules", () => {
     const hats = hatChoices(herringbone, TEES[0], yellow).map((item) => item.id);
     expect(hats).not.toContain("hat-orange");
     expect(hats).not.toContain("hat-yankees");
-    expect(hats).not.toContain("hat-yankees-beige");
+    expect(HATS.some((item) => item.id === "hat-yankees-beige")).toBe(false);
+    expect(HATS.find((item) => item.id === "hat-yankees")?.name).toBe("Yankees cap");
     expect(hats).not.toContain("hat-green");
     expect(hats).not.toContain("hat-teal");
     expect(hatChoices(cords, TEES[0], KNITS[0]).every((item) => !item.pop)).toBe(true);
