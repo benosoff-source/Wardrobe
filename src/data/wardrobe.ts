@@ -310,6 +310,15 @@ export const SOCKS: Sock[] = [
     thickness: "regular",
   },
   {
+    id: "sock-ms-dark-green",
+    name: "M&S dark green",
+    color: "#2F4A35",
+    colorName: "Dark green",
+    texture: "fine-rib",
+    thickness: "regular",
+    note: "Everyday",
+  },
+  {
     id: "sock-ms-black-triangle",
     name: "M&S black triangle",
     color: "#141414",

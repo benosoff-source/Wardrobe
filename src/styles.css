@@ -617,6 +617,45 @@ h3 {
   font-size: 14px;
 }
 
+.gap-list {
+  display: grid;
+  gap: 8px;
+}
+
+.gap {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--brass);
+}
+
+.gap:active { transform: scale(0.985); }
+
+.gap-kicker {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.gap-label {
+  font-family: var(--serif);
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
 .rail-card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -692,7 +731,15 @@ h3 {
 }
 
 .rail-name.mute { color: var(--faint); font-weight: 500; }
-.rail-row.is-empty { cursor: default; }
+
+.rail-row.is-needed {
+  box-shadow: inset 3px 0 0 var(--brass);
+}
+
+.rail-row.is-needed .rail-ghost {
+  border-style: solid;
+  border-color: var(--brass);
+}
 
 .guide { padding-bottom: 24px; }
 

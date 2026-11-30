@@ -18,21 +18,35 @@ import {
 } from "../data/wardrobe";
 import {
   STEP_LABELS,
-  coatChoices,
-  fleeceChoices,
-  hatChoices,
-  knitChoices,
   outfitLine,
   popLine,
   reconcile,
-  shoeChoices,
   sockChoices,
-  sockGroups,
-  teeChoices,
+  suggestedCoats,
+  suggestedFleeces,
+  suggestedHats,
+  suggestedKnits,
+  suggestedShoes,
+  suggestedSocks,
+  suggestedTees,
+  trouserChoices,
   trousersFor,
   type OutfitSelection,
+  type Worn,
 } from "../logic/outfit";
-import { FINALE_LINES, INTRO, LONG_COAT, PICK_LINES, SKIP_COAT, SKIP_FLEECE, SKIP_HAT, SKIP_KNIT, drawLine } from "../logic/quips";
+import {
+  FINALE_LINES,
+  INTRO,
+  JUMPER_FIRST,
+  LONG_COAT,
+  PICK_LINES,
+  SKIP_COAT,
+  SKIP_FLEECE,
+  SKIP_HAT,
+  SKIP_KNIT,
+  STILL_NEEDED,
+  drawLine,
+} from "../logic/quips";
 import { Swatch } from "./Swatch";
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -140,6 +154,7 @@ export function Builder() {
   const [quip, setQuip] = useState<string>(INTRO[1][0]);
   const lastQuip = useRef<string>(INTRO[1][0]);
   const carried = useRef<string | null>(null);
+  const visit = useRef({ noTrousers: true, missing: true });
 
   const trousers = find(TROUSERS, trouserId);
   const tee = find(TEES, teeId);
@@ -191,18 +206,17 @@ export function Builder() {
   const coatDecided = !!coat || coatSkipped;
   const hatDecided = !!hat || hatSkipped;
   const outerDecided = fleeceDecided && coatDecided && hatDecided;
-
-  useEffect(() => {
-    if (step > 1 && !trousers) setStep(1);
-    else if (step > 2 && !tee) setStep(2);
-    else if (step > 2 && !knitDecided) setStep(2);
-    else if (step > 3 && !outerDecided) setStep(3);
-    else if (step > 4 && (!shoe || !sock)) setStep(4);
-  }, [step, trousers, tee, knitDecided, outerDecided, shoe, sock]);
+  const gaps: Array<{ label: string; step: Step; where: string }> = [];
+  if (!trousers) gaps.push({ label: "Trousers", step: 1, where: "Required" });
+  if (!tee) gaps.push({ label: "Top", step: 2, where: "Required" });
+  if (!shoe) gaps.push({ label: "Shoes", step: 4, where: "Required" });
+  if (!sock) gaps.push({ label: "Socks", step: 4, where: "Required" });
 
   useEffect(() => {
     setHighWater((current) => (step > current ? step : current));
   }, [step]);
+
+  visit.current = { noTrousers: !trousers, missing: gaps.length > 0 };
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -214,7 +228,13 @@ export function Builder() {
       return;
     }
     if (step === 5) {
-      const line = drawLine(FINALE_LINES, lastQuip.current);
+      const line = drawLine(visit.current.missing ? STILL_NEEDED : FINALE_LINES, lastQuip.current);
+      lastQuip.current = line;
+      setQuip(line);
+      return;
+    }
+    if (step === 2 && visit.current.noTrousers) {
+      const line = drawLine(JUMPER_FIRST, lastQuip.current);
       lastQuip.current = line;
       setQuip(line);
       return;
@@ -320,7 +340,7 @@ export function Builder() {
   };
 
   const pickTee = (item: Item) => {
-    if (!trousers || item.id === tee?.id) return;
+    if (item.id === tee?.id) return;
     const wasReady = !!tee && knitDecided;
     const next = reconcile({ ...selection(), tee: item });
     writeSelection(next);
@@ -329,7 +349,7 @@ export function Builder() {
   };
 
   const pickKnit = (item: Item) => {
-    if (!trousers || item.id === knit?.id) return;
+    if (item.id === knit?.id) return;
     const wasReady = !!tee && knitDecided;
     const next = reconcile({ ...selection(), knit: item, knitSkipped: false });
     writeSelection(next);
@@ -338,7 +358,6 @@ export function Builder() {
   };
 
   const skipKnit = () => {
-    if (!trousers) return;
     const wasReady = !!tee && knitDecided;
     const next = reconcile({ ...selection(), knit: null, knitSkipped: true });
     writeSelection(next);
@@ -347,7 +366,7 @@ export function Builder() {
   };
 
   const pickFleece = (item: Item) => {
-    if (!trousers || item.id === fleece?.id) return;
+    if (item.id === fleece?.id) return;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), fleece: item, fleeceSkipped: false });
     writeSelection(next);
@@ -356,7 +375,6 @@ export function Builder() {
   };
 
   const skipFleece = () => {
-    if (!trousers) return;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), fleece: null, fleeceSkipped: true });
     writeSelection(next);
@@ -383,7 +401,7 @@ export function Builder() {
   };
 
   const pickHat = (item: Item) => {
-    if (!trousers || item.id === hat?.id) return;
+    if (item.id === hat?.id) return;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), hat: item, hatSkipped: false });
     writeSelection(next);
@@ -392,7 +410,6 @@ export function Builder() {
   };
 
   const skipHat = () => {
-    if (!trousers) return;
     const wasReady = outerDecided;
     const next = reconcile({ ...selection(), hat: null, hatSkipped: true });
     writeSelection(next);
@@ -401,7 +418,7 @@ export function Builder() {
   };
 
   const pickShoe = (item: Item) => {
-    if (!trousers || item.id === shoe?.id) return;
+    if (item.id === shoe?.id) return;
     const wasReady = !!shoe && !!sock;
     const next = reconcile({ ...selection(), shoe: item });
     writeSelection(next);
@@ -435,14 +452,6 @@ export function Builder() {
     setHighWater(1);
   };
 
-  const canGo = (n: number) => {
-    if (n === 1) return true;
-    if (n === 2) return !!trousers;
-    if (n === 3) return !!trousers && !!tee && knitDecided;
-    if (n === 4) return !!trousers && !!tee && knitDecided && outerDecided;
-    return !!trousers && !!tee && knitDecided && outerDecided && !!shoe && !!sock;
-  };
-
   const chosen: Array<{ item: Item; step: Step }> = [];
   if (trousers) chosen.push({ item: trousers, step: 1 });
   if (tee) chosen.push({ item: tee, step: 2 });
@@ -464,49 +473,23 @@ export function Builder() {
     { label: "Socks", item: sock, skipped: false, step: 4 },
   ];
 
-  const tees = trousers ? teeChoices(trousers, knit, group) : [];
-  const knits = trousers ? knitChoices(trousers, tee, group) : [];
-  const fleeces = trousers ? fleeceChoices(trousers, tee, knit, group) : [];
-  const coats = trousers ? coatChoices(trousers, { knit, fleece, shoe, group }) : [];
-  const hats = trousers ? hatChoices(trousers, tee, knit, fleece) : [];
-  const shoes = trousers ? shoeChoices(trousers, group) : [];
-  const socks = trousers ? sockGroups({ trousers, tee, knit, fleece, hat, shoe, group }) : { suggested: [], more: [] };
+  const worn: Worn = { trousers, tee, knit, fleece, coat, hat, shoe, sock, group };
+  const trouserOptions = trouserChoices(group, worn);
+  const tees = suggestedTees(worn);
+  const knits = suggestedKnits(worn);
+  const fleeces = suggestedFleeces(worn);
+  const coats = suggestedCoats(worn);
+  const hats = suggestedHats(worn);
+  const shoes = suggestedShoes(worn);
+  const socks = suggestedSocks(worn);
   const hasGrey = knits.some((item) => item.id === "knit-grey");
 
-  const progress: Step = !trousers
-    ? 1
-    : !tee || !knitDecided
-      ? 2
-      : !outerDecided
-        ? 3
-        : !shoe || !sock
-          ? 4
-          : 5;
-  const destination: Step | null = progress > step ? progress : null;
-  const continueLabel = destination != null && highWater > step ? "Back to where I was" : "Continue";
-  const continueReason =
-    destination != null || (highWater <= 1 && chosen.length === 0)
-      ? null
-      : step === 1
-        ? "Choose trousers to continue."
-        : step === 2 && !tee
-          ? "Choose a top to continue."
-          : step === 2
-            ? "Choose a knit, or none today."
-            : step === 3 && !fleeceDecided
-              ? "Choose a fleece, or none today."
-              : step === 3 && !coatDecided
-                ? "Choose a coat, or none today."
-                : step === 3
-                  ? "Choose a hat, or none today."
-                  : step === 4 && !shoe
-                    ? "Choose shoes to continue."
-                    : step === 4
-                      ? "Choose socks to continue."
-                      : null;
+  const forward: Step | null = step < 5 ? ((step + 1) as Step) : null;
+  const returnTo: Step | null = highWater > step ? highWater : null;
+  const sameHop = forward != null && returnTo === forward;
 
-  const worn = [trousers, tee, knit, fleece, coat, hat, shoe, sock].filter((item): item is Item => item != null);
-  const finale = step === 5 && trousers && tee && shoe && sock ? worn : null;
+  const finalePieces = [trousers, tee, knit, fleece, coat, hat, shoe, sock].filter((item): item is Item => item != null);
+  const finale = step === 5 && gaps.length === 0 && trousers && tee && shoe && sock ? finalePieces : null;
   const leftOff = [
     knitSkipped ? "No knit" : null,
     fleeceSkipped ? "no fleece" : null,
@@ -519,19 +502,17 @@ export function Builder() {
       <div className="stepper" aria-label="Steps">
         {STEP_LABELS.map((label, index) => {
           const n = index + 1;
-          const done = step > n;
           const now = step === n;
-          const enabled = canGo(n);
+          const done =
+            !now &&
+            (n === 1 ? !!trousers : n === 2 ? !!tee && knitDecided : n === 3 ? outerDecided : !!shoe && !!sock);
           return (
             <button
               key={label}
               type="button"
-              className={done ? "step is-done" : now ? "step is-now" : "step"}
+              className={now ? "step is-now" : done ? "step is-done" : "step"}
               aria-current={now ? "step" : undefined}
-              disabled={!enabled}
-              onClick={() => {
-                if (enabled) setStep(n as Step);
-              }}
+              onClick={() => setStep(n as Step)}
             >
               <span className="step-track">
                 <span className="step-index">{done ? "✓" : n}</span>
@@ -579,14 +560,14 @@ export function Builder() {
                   ))}
                 </div>
                 <div className="tiles">
-                  {trousersFor(group).map((item) => (
+                  {trouserOptions.map((item) => (
                     <Tile key={item.id} item={item} selected={trouserId === item.id} group={group} onSelect={() => pickTrousers(item)} />
                   ))}
                 </div>
               </>
             ) : null}
 
-            {step === 2 && trousers ? (
+            {step === 2 ? (
               <>
                 <h2 className="step-title">Top and knit</h2>
                 <p className="quip">{quip}</p>
@@ -596,7 +577,9 @@ export function Builder() {
                     <p className="lede">
                       {group === "work"
                         ? "Darker first. White or cream only occasionally."
-                        : `With the ${trousers.name.toLowerCase()}.`}
+                        : trousers
+                          ? `With the ${trousers.name.toLowerCase()}.`
+                          : "The tee can wait. The jumper can go first."}
                     </p>
                     <div className="tiles">
                       {tees.map((item) => (
@@ -609,10 +592,12 @@ export function Builder() {
                     <p className="lede">
                       {tee
                         ? `On a ${tee.colorName.toLowerCase()} tee. Or none.`
-                        : "Optional. Pick a tee to refine these, or choose the knit first."}
+                        : trousers
+                          ? "Optional. Pick a tee to refine these, or choose the knit first."
+                          : "Start here if the jumper is the piece you want."}
                       {hasGrey
                         ? " The grey wool jumper is a favourite."
-                        : trousers.noGreyJumper
+                        : trousers?.noGreyJumper
                           ? " The grey wool jumper stays out: grey on grey goes flat."
                           : ""}
                     </p>
@@ -627,7 +612,7 @@ export function Builder() {
               </>
             ) : null}
 
-            {step === 3 && trousers ? (
+            {step === 3 ? (
               <>
                 <h2 className="step-title">Fleece, coat and hat</h2>
                 <p className="quip">{quip}</p>
@@ -665,7 +650,7 @@ export function Builder() {
               </>
             ) : null}
 
-            {step === 4 && trousers ? (
+            {step === 4 ? (
               <>
                 <h2 className="step-title">Shoes and socks</h2>
                 <p className="quip">{quip}</p>
@@ -673,7 +658,7 @@ export function Builder() {
                   <section>
                     <h3>Shoes</h3>
                     <p className="lede">
-                      {trousers.lounge
+                      {trousers?.lounge
                         ? "Vivos, or the white Galaxys once they land."
                         : "The loafers and the Galaxys can go in once they land."}
                     </p>
@@ -714,6 +699,25 @@ export function Builder() {
               </>
             ) : null}
 
+            {step === 5 && gaps.length > 0 ? (
+              <article className="finale">
+                <p className="eyebrow">Before you go out</p>
+                <h2>
+                  Still <em>to choose</em>
+                </h2>
+                <p className="quip">{quip}</p>
+                <p className="lede">These are required. Everything else can stay at home.</p>
+                <div className="gap-list">
+                  {gaps.map((gap) => (
+                    <button key={gap.label} type="button" className="gap" onClick={() => setStep(gap.step)}>
+                      <span className="gap-kicker">{gap.where}</span>
+                      <span className="gap-label">{gap.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </article>
+            ) : null}
+
             {finale ? (
               <article className="finale">
                 <p className="eyebrow">Ready to wear</p>
@@ -722,33 +726,36 @@ export function Builder() {
                 </h2>
                 <p className="quip">{quip}</p>
                 <div className="finale-grid">
-                  {finale.map((item, index) => (
+                  {finalePieces.map((item, index) => (
                     <div className="cell" key={item.id} style={{ animationDelay: `${40 + index * 45}ms` }}>
                       <Swatch item={item} labeled />
                       <p>{pieceName(item)}</p>
                     </div>
                   ))}
                 </div>
-                <p className="finale-line">{outfitLine(finale)}</p>
+                <p className="finale-line">{outfitLine(finalePieces)}</p>
                 {leftOff.length > 0 ? <p className="finale-pop">{leftOff.join(", ")}.</p> : null}
                 <p className="finale-pop">{trousers ? popLine(trousers, finale) : ""}</p>
               </article>
             ) : null}
           </div>
 
-          {step > 1 || chosen.length > 0 || continueReason ? (
+          {step > 1 || forward || chosen.length > 0 ? (
             <div className="action-bar">
               {step > 1 ? (
                 <button type="button" className="btn btn-quiet" onClick={back}>
                   Back
                 </button>
               ) : null}
-              {destination ? (
-                <button type="button" className="btn btn-primary" onClick={() => setStep(destination)}>
-                  {continueLabel}
+              {returnTo && (sameHop || returnTo !== forward) ? (
+                <button type="button" className="btn btn-primary" onClick={() => setStep(returnTo)}>
+                  Back to where I was
                 </button>
-              ) : continueReason && step < 5 ? (
-                <p className="continue-reason">{continueReason}</p>
+              ) : null}
+              {forward && !sameHop ? (
+                <button type="button" className={returnTo ? "btn btn-quiet" : "btn btn-primary"} onClick={() => setStep(forward)}>
+                  Next
+                </button>
               ) : null}
               {chosen.length > 0 ? (
                 <button type="button" className={step === 5 ? "btn btn-primary" : "btn btn-quiet"} onClick={reset}>
@@ -785,13 +792,25 @@ export function Builder() {
                         </span>
                       </button>
                     ) : (
-                    <div className="rail-row is-empty">
+                    <button
+                      type="button"
+                      className={
+                        step === 5 && (slot.label === "Trousers" || slot.label === "Top" || slot.label === "Shoes" || slot.label === "Socks")
+                          ? "rail-row is-empty is-needed"
+                          : "rail-row is-empty"
+                      }
+                      onClick={() => setStep(slot.step)}
+                    >
                       <span className="rail-ghost" />
                       <span>
                         <span className="rail-kicker">{slot.label}</span>
-                        <span className="rail-name mute">Not yet</span>
+                        <span className={step === 5 && (slot.label === "Trousers" || slot.label === "Top" || slot.label === "Shoes" || slot.label === "Socks") ? "rail-name" : "rail-name mute"}>
+                          {step === 5 && (slot.label === "Trousers" || slot.label === "Top" || slot.label === "Shoes" || slot.label === "Socks")
+                            ? "Still to choose"
+                            : "Not yet"}
+                        </span>
                       </span>
-                    </div>
+                    </button>
                     )
                   )}
                 </li>

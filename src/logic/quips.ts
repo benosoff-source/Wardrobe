@@ -24,6 +24,16 @@ export const INTRO = {
   ],
 } as const;
 
+export const JUMPER_FIRST = [
+  "Start with the jumper. The trousers can catch up.",
+  "The piece you actually want can go first.",
+];
+
+export const STILL_NEEDED = [
+  "Almost. A few pieces are still in the drawer.",
+  "Not quite. The blanks are the required ones.",
+];
+
 export const PICK_LINES = [
   "That'll do nicely.",
   "Noted, and underlined.",
@@ -83,6 +93,8 @@ export function allQuips(): string[] {
     ...INTRO[2],
     ...INTRO[3],
     ...INTRO[4],
+    ...JUMPER_FIRST,
+    ...STILL_NEEDED,
     ...PICK_LINES,
     ...SKIP_KNIT,
     ...SKIP_FLEECE,

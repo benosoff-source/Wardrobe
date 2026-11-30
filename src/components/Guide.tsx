@@ -80,8 +80,9 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
       <h3 className="guide-h">Shoes and socks</h3>
       <p className="lede">
         Thin socks with the chocolate loafers, toning with the trousers. Mocha or Americano when it’s dark. Milk or Vanilla
-        with the white trainers, and the thick Latte ribs for casual days. At work, stay darker. A bright or patterned sock
-        is the pop, unless it’s the M&S triangle pairs, which are quiet enough to sit beside one.
+        with the white trainers, and the thick Latte ribs for casual days. Plain dark green M&S socks are everyday, and
+        sit happily with the green cords. At work, stay darker. A bright or patterned sock is the pop, unless it’s the
+        M&S triangle pairs, which are quiet enough to sit beside one.
       </p>
 
       <h3 className="guide-h">Worth adding</h3>
