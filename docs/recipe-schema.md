@@ -1,0 +1,84 @@
+# Recipe files in `benosoff-source/life-data`
+
+The public app never stores personal recipes. It reads and writes this private repository through the GitHub contents API. An outside process, including a coding agent, can add a recipe by committing one JSON file. No app release is required.
+
+Grace is a collaborator on the same repository. Recipes, the meal plan, shopping lists and dinner parties are shared. Wardrobes are not: the app keeps Ben's clothes in the public Outfits code, and Grace's wardrobe is empty until it is added there.
+
+## Layout
+
+```
+README.md
+mealplan.json
+shopping.json
+recipes/<id>.json
+recipes/images/<id>.jpg
+parties/<id>.json
+```
+
+`<id>` is a lowercase slug of the recipe name (`roast-chicken`). If that file already exists, use `roast-chicken-2`.
+
+## `recipes/<id>.json`
+
+```json
+{
+  "schema": 1,
+  "id": "roast-chicken",
+  "name": "Roast chicken",
+  "servings": 4,
+  "prepMinutes": 20,
+  "cookMinutes": 75,
+  "categories": ["Dinner"],
+  "tags": ["sunday"],
+  "rating": 4,
+  "favourite": false,
+  "notes": "",
+  "sourceUrl": "",
+  "ingredients": [
+    { "id": "ing-1", "quantity": 1.5, "unit": "kg", "item": "chicken", "aisle": "Meat & fish" }
+  ],
+  "steps": [
+    { "id": "step-1", "text": "Heat the oven to 200°C. Roast for 75 minutes." }
+  ],
+  "makeAhead": [
+    { "id": "ahead-1", "dayOffset": -1, "text": "Salt the chicken and leave it uncovered." }
+  ],
+  "imagePath": "recipes/images/roast-chicken.jpg",
+  "imageUrl": "",
+  "createdAt": "2026-11-30T12:00:00.000Z",
+  "updatedAt": "2026-11-30T12:00:00.000Z"
+}
+```
+
+- `schema` is `1`.
+- `quantity` is a number, or `null` when the ingredient is "to taste".
+- `unit` is metric where it can be: `g`, `kg`, `ml`, `l`, `tsp`, `tbsp`. Leave it empty for a count ("2 onions").
+- `dayOffset` is days relative to a dinner party. `0` is the day, `-1` the day before, `-3` three days before.
+- `imagePath` points at a file committed beside the recipe. `imageUrl` is optional, for a picture that already lives on the web.
+- Photos committed under `recipes/images/` should be JPEG or PNG. The app displays `imagePath` from the device cache, then `imageUrl`.
+
+## Other files
+
+`mealplan.json` maps ISO dates to meals. A meal value is a recipe id.
+
+```json
+{
+  "schema": 1,
+  "weekOf": "2026-11-30",
+  "days": { "2026-11-30": { "dinner": "roast-chicken" } }
+}
+```
+
+`shopping.json` is the ticked list. The app rebuilds it from the current week and keeps ticks when the ingredient and unit still match.
+
+`parties/<id>.json` holds the date, `serveTime` (`HH:MM`), guests, menu (`recipeId` and `servings`), notes, generated tasks and a shopping list. Tasks can be edited after they are generated.
+
+## Adding a recipe from outside the app
+
+1. Commit `recipes/<id>.json` with the fields above.
+2. If there is a photo, commit it at `imagePath`.
+3. Use a new id. The app de-duplicates imports by name plus `sourceUrl`, but a committed file with the same path replaces the old one.
+4. The phone picks the file up on the next sync. Until then, anything edited on the phone stays in the on-device cache and is merged if both sides changed.
+
+The app writes with the GitHub contents API. If the file's SHA has moved, it fetches the remote JSON, merges lists by `id`, keeps the newer `updatedAt` for plain fields, and writes once more.
+
+The month calendar is not its own file. It is drawn from `mealplan.json` and from each party's date plus `tasks[].dayOffset`. Add to calendar downloads an `.ics` whose times use `Europe/London`.

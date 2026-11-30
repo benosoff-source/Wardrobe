@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: "Outfits",
         short_name: "Outfits",
-        description: "Build an outfit from Ben's wardrobe.",
+        description: "Outfits, recipes, and the rest of the house.",
         lang: "en-GB",
         theme_color: "#1b2433",
         background_color: "#efe6d8",

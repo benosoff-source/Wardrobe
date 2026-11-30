@@ -1,0 +1,397 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { fileCache, type StoredFile } from "./db";
+import { dataUrlToBase64, ghDelete, ghGet, ghGetDataUrl, ghList, ghPut, ghWriteJson, GitHubError } from "./github";
+import { LIFE_README } from "./seed";
+import {
+  emptyPlan,
+  emptyShopping,
+  type MealPlan,
+  type Party,
+  type Profile,
+  type Recipe,
+  type ShoppingList,
+} from "./types";
+import { mondayOf } from "./plan";
+
+const TOKEN_KEY = "life-github-token";
+const PROFILE_KEY = "life-profile";
+
+type Status = "local" | "syncing" | "synced" | "offline" | "error";
+
+type LifeValue = {
+  profile: Profile;
+  setProfile: (profile: Profile) => void;
+  connected: boolean;
+  status: Status;
+  detail: string;
+  recipes: Recipe[];
+  plan: MealPlan;
+  shopping: ShoppingList;
+  parties: Party[];
+  images: Record<string, string>;
+  connect: (token: string) => Promise<void>;
+  disconnect: () => void;
+  saveRecipe: (recipe: Recipe, photoDataUrl?: string) => Promise<void>;
+  deleteRecipe: (id: string) => Promise<void>;
+  savePlan: (plan: MealPlan) => Promise<void>;
+  saveShopping: (list: ShoppingList) => Promise<void>;
+  saveParty: (party: Party) => Promise<void>;
+  deleteParty: (id: string) => Promise<void>;
+  importRecipes: (recipes: Recipe[], photos: Array<{ path: string; dataUrl: string }>) => Promise<void>;
+};
+
+const LifeContext = createContext<LifeValue | null>(null);
+
+function readProfile(): Profile {
+  try {
+    return localStorage.getItem(PROFILE_KEY) === "grace" ? "grace" : "ben";
+  } catch {
+    return "ben";
+  }
+}
+
+function parseJson<T>(text: string, fallback: T): T {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function isRecipe(value: Recipe): boolean {
+  return Boolean(value && value.id && value.name && Array.isArray(value.ingredients) && Array.isArray(value.steps));
+}
+
+export function LifeProvider({ children }: { children: ReactNode }) {
+  const tokenRef = useRef<string | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [profile, setProfileState] = useState<Profile>(readProfile);
+  const [status, setStatus] = useState<Status>("local");
+  const [detail, setDetail] = useState("On this phone, until a token is saved.");
+  const [files, setFiles] = useState<StoredFile[]>([]);
+  const filesRef = useRef<StoredFile[]>([]);
+
+  const remember = useCallback((next: StoredFile[]) => {
+    filesRef.current = next;
+    setFiles(next);
+  }, []);
+
+  const upsert = useCallback(
+    (file: StoredFile) => {
+      const next = filesRef.current.filter((item) => item.path !== file.path);
+      next.push(file);
+      remember(next);
+    },
+    [remember],
+  );
+
+  useEffect(() => {
+    let cancel = false;
+    fileCache
+      .all()
+      .then((stored) => {
+        if (!cancel) remember(stored.filter((file) => !file.deleted));
+      })
+      .catch(() => undefined);
+    try {
+      tokenRef.current = localStorage.getItem(TOKEN_KEY);
+      setConnected(Boolean(tokenRef.current));
+    } catch {
+      tokenRef.current = null;
+    }
+    return () => {
+      cancel = true;
+    };
+  }, [remember]);
+
+  const pushFile = useCallback(
+    async (file: StoredFile, message: string, image = false) => {
+      const token = tokenRef.current;
+      if (!token) return;
+      if (file.deleted) {
+        return;
+      }
+      if (image) {
+        try {
+          const sha = await ghPut(token, file.path, dataUrlToBase64(file.text), file.sha, message, true);
+          const saved = { ...file, sha, pending: false };
+          await fileCache.put(saved);
+          upsert(saved);
+        } catch (error) {
+          if (error instanceof GitHubError && error.status === 409) {
+            const remote = await ghGet(token, file.path);
+            const sha = await ghPut(token, file.path, dataUrlToBase64(file.text), remote?.sha ?? null, message, true);
+            const saved = { ...file, sha, pending: false };
+            await fileCache.put(saved);
+            upsert(saved);
+            return;
+          }
+          throw error;
+        }
+        return;
+      }
+      const local = parseJson(file.text, {});
+      const written = await ghWriteJson(token, file.path, local, file.sha, message);
+      const saved = { ...file, sha: written.sha, text: `${JSON.stringify(written.json, null, 2)}\n`, pending: false };
+      await fileCache.put(saved);
+      upsert(saved);
+    },
+    [upsert],
+  );
+
+  const sync = useCallback(async () => {
+    const token = tokenRef.current;
+    if (!token) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setStatus("offline");
+      setDetail("Offline. Changes stay on this phone and sync later.");
+      return;
+    }
+    setStatus("syncing");
+    setDetail("Syncing with life-data.");
+    try {
+      const readme = await ghGet(token, "README.md");
+      if (!readme) {
+        const sha = await ghPut(token, "README.md", LIFE_README, null, "Describe the life-data layout");
+        const file = { path: "README.md", sha, text: LIFE_README, pending: false };
+        await fileCache.put(file);
+        upsert(file);
+      }
+      const pending = filesRef.current.filter((file) => file.pending && !file.deleted);
+      for (const file of pending) {
+        await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
+      }
+      const paths = ["mealplan.json", "shopping.json"];
+      const recipeEntries = await ghList(token, "recipes");
+      const partyEntries = await ghList(token, "parties");
+      for (const entry of [...recipeEntries, ...partyEntries]) {
+        if (entry.type === "file") paths.push(entry.path);
+      }
+      for (const path of paths) {
+        const local = filesRef.current.find((file) => file.path === path);
+        if (local?.pending) continue;
+        const remote = await ghGet(token, path);
+        if (!remote) continue;
+        if (local?.sha === remote.sha) continue;
+        const file = { path, sha: remote.sha, text: remote.text, pending: false };
+        await fileCache.put(file);
+        upsert(file);
+      }
+      const imageEntries = recipeEntries.filter((entry) => entry.path.startsWith("recipes/images/"));
+      for (const entry of imageEntries) {
+        const local = filesRef.current.find((file) => file.path === entry.path);
+        if (local?.text.startsWith("data:")) continue;
+        const mime = entry.path.endsWith(".png") ? "image/png" : "image/jpeg";
+        const remote = await ghGetDataUrl(token, entry.path, mime);
+        if (!remote) continue;
+        const file = { path: entry.path, sha: remote.sha, text: remote.text, pending: false };
+        await fileCache.put(file);
+        upsert(file);
+      }
+      setStatus("synced");
+      setDetail("Synced with life-data.");
+    } catch (error) {
+      const message = error instanceof GitHubError ? error.message : "Couldn't reach life-data. This phone still has its copy.";
+      setStatus(error instanceof GitHubError ? "error" : "offline");
+      setDetail(message);
+    }
+  }, [pushFile, upsert]);
+
+  useEffect(() => {
+    if (!connected) return;
+    const timer = window.setTimeout(() => {
+      void sync();
+    }, 0);
+    const onOnline = () => void sync();
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [connected, sync]);
+
+  const write = useCallback(
+    async (path: string, text: string, message: string, image = false) => {
+      const previous = filesRef.current.find((file) => file.path === path);
+      const file: StoredFile = { path, sha: previous?.sha ?? null, text, pending: true };
+      await fileCache.put(file).catch(() => undefined);
+      upsert(file);
+      if (!tokenRef.current) {
+        setStatus("local");
+        setDetail("Saved on this phone. Add a token in Settings to sync.");
+        return;
+      }
+      try {
+        await pushFile(file, message, image);
+        setStatus("synced");
+        setDetail("Synced with life-data.");
+      } catch (error) {
+        setStatus(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
+        setDetail(error instanceof GitHubError ? error.message : "Saved on this phone. It will sync later.");
+      }
+    },
+    [pushFile, upsert],
+  );
+
+  const recipes = useMemo(
+    () =>
+      files
+        .filter((file) => file.path.startsWith("recipes/") && file.path.endsWith(".json") && !file.deleted)
+        .map((file) => parseJson<Recipe | null>(file.text, null))
+        .filter((recipe): recipe is Recipe => !!recipe && isRecipe(recipe))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [files],
+  );
+
+  const plan = useMemo(() => {
+    const file = files.find((item) => item.path === "mealplan.json");
+    return file ? parseJson<MealPlan>(file.text, emptyPlan(mondayOf())) : emptyPlan(mondayOf());
+  }, [files]);
+
+  const shopping = useMemo(() => {
+    const file = files.find((item) => item.path === "shopping.json");
+    return file ? parseJson<ShoppingList>(file.text, emptyShopping()) : emptyShopping();
+  }, [files]);
+
+  const parties = useMemo(
+    () =>
+      files
+        .filter((file) => file.path.startsWith("parties/") && file.path.endsWith(".json"))
+        .map((file) => parseJson<Party | null>(file.text, null))
+        .filter((party): party is Party => !!party && Boolean(party.id))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    [files],
+  );
+
+  const images = useMemo(() => {
+    const found: Record<string, string> = {};
+    for (const file of files) {
+      if (file.text.startsWith("data:")) found[file.path] = file.text;
+    }
+    return found;
+  }, [files]);
+
+  const value = useMemo<LifeValue>(
+    () => ({
+      profile,
+      setProfile: (next) => {
+        setProfileState(next);
+        try {
+          localStorage.setItem(PROFILE_KEY, next);
+        } catch {
+          /* Profile still applies for this visit. */
+        }
+      },
+      connected,
+      status,
+      detail,
+      recipes,
+      plan,
+      shopping,
+      parties,
+      images,
+      connect: async (token) => {
+        const trimmed = token.trim();
+        if (!trimmed) return;
+        tokenRef.current = trimmed;
+        try {
+          localStorage.setItem(TOKEN_KEY, trimmed);
+        } catch {
+          throw new Error("This browser wouldn't store the token.");
+        }
+        setConnected(true);
+        await sync();
+      },
+      disconnect: () => {
+        tokenRef.current = null;
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+        } catch {
+          /* Already gone. */
+        }
+        setConnected(false);
+        setStatus("local");
+        setDetail("Token removed from this phone. The copy here remains.");
+      },
+      saveRecipe: async (recipe, photoDataUrl) => {
+        const next: Recipe = {
+          ...recipe,
+          schema: 1,
+          updatedAt: new Date().toISOString(),
+          createdAt: recipe.createdAt || new Date().toISOString(),
+        };
+        if (photoDataUrl) next.imagePath = `recipes/images/${next.id}.jpg`;
+        await write(`recipes/${next.id}.json`, `${JSON.stringify(next, null, 2)}\n`, `Save ${next.name}`);
+        if (photoDataUrl && next.imagePath) await write(next.imagePath, photoDataUrl, `Photo for ${next.name}`, true);
+      },
+      deleteRecipe: async (id) => {
+        const path = `recipes/${id}.json`;
+        const previous = filesRef.current.find((file) => file.path === path);
+        remember(filesRef.current.filter((file) => file.path !== path));
+        await fileCache.remove(path).catch(() => undefined);
+        const token = tokenRef.current;
+        if (token && previous?.sha) {
+          try {
+            await ghDelete(token, path, previous.sha, `Remove ${id}`);
+            setDetail("Removed from this phone and from life-data.");
+            return;
+          } catch (error) {
+            setDetail(error instanceof GitHubError ? error.message : "Removed on this phone. life-data still has the file.");
+            return;
+          }
+        }
+        setDetail("Removed on this phone.");
+      },
+      savePlan: async (next) => {
+        await write("mealplan.json", `${JSON.stringify({ ...next, schema: 1 }, null, 2)}\n`, "Update the meal plan");
+      },
+      saveShopping: async (next) => {
+        await write(
+          "shopping.json",
+          `${JSON.stringify({ ...next, schema: 1, updatedAt: new Date().toISOString() }, null, 2)}\n`,
+          "Update the shopping list",
+        );
+      },
+      saveParty: async (party) => {
+        const next = { ...party, schema: 1 as const, updatedAt: new Date().toISOString() };
+        await write(`parties/${next.id}.json`, `${JSON.stringify(next, null, 2)}\n`, `Save ${next.name}`);
+      },
+      deleteParty: async (id) => {
+        const path = `parties/${id}.json`;
+        remember(filesRef.current.filter((file) => file.path !== path));
+        await fileCache.remove(path).catch(() => undefined);
+      },
+      importRecipes: async (incoming, photos) => {
+        const taken = new Set(recipes.map((recipe) => recipe.id));
+        const photoFor = new Map(photos.map((photo) => [photo.path, photo.dataUrl]));
+        for (const recipe of incoming) {
+          let id = recipe.id;
+          if (taken.has(id)) {
+            let n = 2;
+            while (taken.has(`${recipe.id}-${n}`)) n += 1;
+            id = `${recipe.id}-${n}`;
+          }
+          taken.add(id);
+          const imagePath = recipe.imagePath ? `recipes/images/${id}.jpg` : undefined;
+          await write(
+            `recipes/${id}.json`,
+            `${JSON.stringify({ ...recipe, id, imagePath }, null, 2)}\n`,
+            `Import ${recipe.name}`,
+          );
+          if (recipe.imagePath && imagePath && photoFor.has(recipe.imagePath)) {
+            await write(imagePath, photoFor.get(recipe.imagePath) ?? "", "Import a recipe photo", true);
+          }
+        }
+      },
+    }),
+    [connected, detail, files, images, parties, plan, profile, recipes, remember, shopping, status, sync, write],
+  );
+
+  return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;
+}
+
+export function useLife(): LifeValue {
+  const value = useContext(LifeContext);
+  if (!value) throw new Error("useLife must be used inside LifeProvider");
+  return value;
+}

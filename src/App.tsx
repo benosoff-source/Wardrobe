@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Budget } from "./budget/Budget";
 import {
   COATS,
   FLEECES,
@@ -12,6 +13,9 @@ import {
 import { Builder } from "./components/Builder";
 import { Guide } from "./components/Guide";
 import { Swatch } from "./components/Swatch";
+import { LifeProvider, useLife } from "./life/Life";
+import { Settings } from "./life/Settings";
+import { RecipesApp } from "./recipes/RecipesApp";
 import { useTheme } from "./useTheme";
 
 function SwatchProof() {
@@ -27,25 +31,41 @@ function SwatchProof() {
   );
 }
 
-export function App() {
-  const { theme, toggle } = useTheme();
-  const [tab, setTab] = useState<"build" | "guide">("build");
-  const proof = new URLSearchParams(window.location.search).has("swatches");
+type Section = "outfits" | "recipes" | "budget" | "settings";
 
+export function App() {
+  const proof = new URLSearchParams(window.location.search).has("swatches");
   if (proof) return <SwatchProof />;
+  return (
+    <LifeProvider>
+      <Home />
+    </LifeProvider>
+  );
+}
+
+function Home() {
+  const { theme, toggle } = useTheme();
+  const life = useLife();
+  const [section, setSection] = useState<Section>("outfits");
 
   return (
     <>
       <header className="header">
-        <p className="brand">Outfits</p>
-        <nav className="tabs" aria-label="Sections">
-          <button type="button" aria-pressed={tab === "build"} onClick={() => setTab("build")}>
-            Build
+        <p className="brand">Home</p>
+        <div className="who" role="group" aria-label="Person">
+          <button type="button" aria-pressed={life.profile === "ben"} onClick={() => life.setProfile("ben")}>
+            Ben
           </button>
-          <button type="button" aria-pressed={tab === "guide"} onClick={() => setTab("guide")}>
-            Colours
+          <button type="button" aria-pressed={life.profile === "grace"} onClick={() => life.setProfile("grace")}>
+            Grace
           </button>
-        </nav>
+        </div>
+        <button type="button" className="theme-btn" aria-label="Settings" onClick={() => setSection("settings")}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
+            <path d="M12 3.5 V6 M12 18 V20.5 M3.5 12 H6 M18 12 H20.5 M6 6 L7.7 7.7 M16.3 16.3 L18 18 M18 6 L16.3 7.7 M7.7 16.3 L6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </button>
         <button
           type="button"
           className="theme-btn"
@@ -64,7 +84,51 @@ export function App() {
           )}
         </button>
       </header>
-      <main className="frame">{tab === "build" ? <Builder /> : <Guide theme={theme} />}</main>
+      <main className="frame">
+        {section === "outfits" ? <Outfits theme={theme} grace={life.profile === "grace"} /> : null}
+        {section === "recipes" ? <RecipesApp /> : null}
+        {section === "budget" ? <Budget /> : null}
+        {section === "settings" ? <Settings /> : null}
+      </main>
+      <nav className="dock" aria-label="Sections">
+        {(
+          [
+            ["outfits", "Outfits"],
+            ["recipes", "Recipes"],
+            ["budget", "Budget"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+function Outfits({ theme, grace }: { theme: "light" | "dark"; grace: boolean }) {
+  const [tab, setTab] = useState<"build" | "guide">("build");
+  if (grace) {
+    return (
+      <section className="life-soon">
+        <p className="eyebrow">Grace</p>
+        <h2 className="step-title">Wardrobe</h2>
+        <p className="lede">Grace's wardrobe is empty for now. The clothes can wait. Recipes are shared, and already next door.</p>
+      </section>
+    );
+  }
+  return (
+    <>
+      <nav className="tabs outfits-tabs" aria-label="Outfits">
+        <button type="button" aria-pressed={tab === "build"} onClick={() => setTab("build")}>
+          Build
+        </button>
+        <button type="button" aria-pressed={tab === "guide"} onClick={() => setTab("guide")}>
+          Colours
+        </button>
+      </nav>
+      {tab === "build" ? <Builder /> : <Guide theme={theme} />}
     </>
   );
 }

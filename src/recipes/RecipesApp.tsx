@@ -1,0 +1,1076 @@
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useLife } from "../life/Life";
+import { importPaprika, recipeFromPasted, recipesFromHtml, uniqueId } from "../life/importRecipe";
+import { formatMeasure, guessAisle, timersIn, tidyMeasure } from "../life/measure";
+import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
+import {
+  addDays,
+  buildSchedule,
+  dayLabel,
+  describeItem,
+  isoDate,
+  mondayOf,
+  shopFromParty,
+  shopFromPlan,
+  weekDates,
+} from "../life/plan";
+import {
+  newId,
+  type MealSlot,
+  type Party,
+  type Recipe,
+  type ShopItem,
+} from "../life/types";
+
+type Screen =
+  | { name: "library" }
+  | { name: "recipe"; id: string }
+  | { name: "edit"; id: string | null }
+  | { name: "cook"; id: string }
+  | { name: "import" }
+  | { name: "plan" }
+  | { name: "calendar" }
+  | { name: "shop" }
+  | { name: "parties" }
+  | { name: "party"; id: string };
+
+const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export function RecipesApp() {
+  const life = useLife();
+  const [screen, setScreen] = useState<Screen>({ name: "library" });
+  const recipe = screen.name === "recipe" || screen.name === "edit" || screen.name === "cook"
+    ? life.recipes.find((item) => item.id === ("id" in screen ? screen.id : "")) ?? null
+    : null;
+
+  return (
+    <div className="recipes">
+      <div className="recipe-nav">
+        <button type="button" aria-pressed={screen.name === "library"} onClick={() => setScreen({ name: "library" })}>
+          Library
+        </button>
+        <button type="button" aria-pressed={screen.name === "plan"} onClick={() => setScreen({ name: "plan" })}>
+          Plan
+        </button>
+        <button type="button" aria-pressed={screen.name === "calendar"} onClick={() => setScreen({ name: "calendar" })}>
+          Calendar
+        </button>
+        <button type="button" aria-pressed={screen.name === "shop"} onClick={() => setScreen({ name: "shop" })}>
+          Shop
+        </button>
+        <button type="button" aria-pressed={screen.name === "parties" || screen.name === "party"} onClick={() => setScreen({ name: "parties" })}>
+          Parties
+        </button>
+        <button type="button" aria-pressed={screen.name === "import"} onClick={() => setScreen({ name: "import" })}>
+          Import
+        </button>
+      </div>
+      <p className="sync-line">{life.detail} Shared with Grace.</p>
+      {screen.name === "library" ? <Library onOpen={(id) => setScreen({ name: "recipe", id })} onCreate={() => setScreen({ name: "edit", id: null })} /> : null}
+      {screen.name === "recipe" && recipe ? (
+        <RecipeView
+          recipe={recipe}
+          image={recipe.imagePath ? life.images[recipe.imagePath] : undefined}
+          onCook={() => setScreen({ name: "cook", id: recipe.id })}
+          onEdit={() => setScreen({ name: "edit", id: recipe.id })}
+          onBack={() => setScreen({ name: "library" })}
+        />
+      ) : null}
+      {screen.name === "edit" ? (
+        <Editor
+          initial={recipe}
+          onCancel={() => setScreen(recipe ? { name: "recipe", id: recipe.id } : { name: "library" })}
+          onSave={async (next, photo) => {
+            await life.saveRecipe(next, photo);
+            setScreen({ name: "recipe", id: next.id });
+          }}
+        />
+      ) : null}
+      {screen.name === "cook" && recipe ? <Cook recipe={recipe} onClose={() => setScreen({ name: "recipe", id: recipe.id })} /> : null}
+      {screen.name === "import" ? <Importer onDone={(id) => setScreen(id ? { name: "recipe", id } : { name: "library" })} /> : null}
+      {screen.name === "plan" ? <Planner onOpen={(id) => setScreen({ name: "recipe", id })} /> : null}
+      {screen.name === "calendar" ? <MonthCalendar onOpen={(id) => setScreen({ name: "recipe", id })} /> : null}
+      {screen.name === "shop" ? <ShopList /> : null}
+      {screen.name === "parties" ? <PartyList onOpen={(id) => setScreen({ name: "party", id })} /> : null}
+      {screen.name === "party" ? <PartyDetail id={screen.id} onBack={() => setScreen({ name: "parties" })} /> : null}
+    </div>
+  );
+}
+
+function stars(rating: number): string {
+  return `${"★".repeat(rating)}${"☆".repeat(Math.max(0, 5 - rating))}`;
+}
+
+function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate: () => void }) {
+  const { recipes, images } = useLife();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("All");
+  const [favourites, setFavourites] = useState(false);
+  const categories = ["All", ...new Set(recipes.flatMap((recipe) => recipe.categories))];
+  const shown = recipes.filter((recipe) => {
+    if (favourites && !recipe.favourite) return false;
+    if (category !== "All" && !recipe.categories.includes(category)) return false;
+    const haystack = `${recipe.name} ${recipe.tags.join(" ")} ${recipe.categories.join(" ")} ${recipe.ingredients.map((item) => item.item).join(" ")}`.toLowerCase();
+    return haystack.includes(query.trim().toLowerCase());
+  });
+
+  return (
+    <section>
+      <div className="library-head">
+        <h2 className="step-title">Recipes</h2>
+        <button type="button" className="btn btn-primary" onClick={onCreate}>
+          New recipe
+        </button>
+      </div>
+      <label className="field">
+        <span className="sr">Search recipes</span>
+        <input value={query} placeholder="Search recipes" onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      <div className="chip-row">
+        {categories.map((item) => (
+          <button key={item} type="button" className="filter-chip" aria-pressed={category === item} onClick={() => setCategory(item)}>
+            {item}
+          </button>
+        ))}
+        <button type="button" className="filter-chip" aria-pressed={favourites} onClick={() => setFavourites((value) => !value)}>
+          Favourites
+        </button>
+      </div>
+      {shown.length === 0 ? (
+        <p className="lede">The kitchen is quiet. Add a recipe, or import the lot from Paprika.</p>
+      ) : (
+        <div className="recipe-grid">
+          {shown.map((recipe) => {
+            const photo = (recipe.imagePath && images[recipe.imagePath]) || recipe.imageUrl;
+            return (
+              <button key={recipe.id} type="button" className="recipe-card" onClick={() => onOpen(recipe.id)}>
+                {photo ? <img src={photo} alt="" /> : <span className="recipe-fallback">{recipe.name.slice(0, 1)}</span>}
+                <span className="recipe-card-body">
+                  <span className="tile-name">{recipe.name}</span>
+                  <span className="tile-note">
+                    {recipe.favourite ? "Favourite · " : ""}
+                    {recipe.rating ? stars(recipe.rating) : "Unrated"}
+                    {recipe.categories[0] ? ` · ${recipe.categories[0]}` : ""}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RecipeView({
+  recipe,
+  image,
+  onCook,
+  onEdit,
+  onBack,
+}: {
+  recipe: Recipe;
+  image?: string;
+  onCook: () => void;
+  onEdit: () => void;
+  onBack: () => void;
+}) {
+  const life = useLife();
+  const [servings, setServings] = useState(recipe.servings || 1);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
+  const photo = image || recipe.imageUrl;
+
+  return (
+    <article className="recipe-view">
+      <button type="button" className="btn btn-quiet" onClick={onBack}>
+        Library
+      </button>
+      {photo ? <img className="recipe-hero" src={photo} alt="" /> : null}
+      <h2 className="step-title">{recipe.name}</h2>
+      <p className="lede">
+        {stars(recipe.rating)}
+        {recipe.categories.length ? ` · ${recipe.categories.join(", ")}` : ""}
+        {recipe.tags.length ? ` · ${recipe.tags.join(", ")}` : ""}
+      </p>
+      <div className="servings">
+        <button type="button" onClick={() => setServings((value) => Math.max(1, value - 1))} aria-label="Fewer servings">
+          −
+        </button>
+        <span>
+          {servings} {servings === 1 ? "serving" : "servings"}
+        </span>
+        <button type="button" onClick={() => setServings((value) => value + 1)} aria-label="More servings">
+          +
+        </button>
+      </div>
+      <div className="action-bar">
+        <button type="button" className="btn btn-primary" onClick={onCook}>
+          Cook
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={onEdit}>
+          Edit
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={() => void life.saveRecipe({ ...recipe, favourite: !recipe.favourite })}
+        >
+          {recipe.favourite ? "Unfavourite" : "Favourite"}
+        </button>
+      </div>
+      <h3>Ingredients</h3>
+      <ul className="tick-list">
+        {recipe.ingredients.map((ingredient) => {
+          const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
+          const done = ticked.includes(ingredient.id);
+          return (
+            <li key={ingredient.id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={done}
+                  onChange={() => setTicked((current) => (done ? current.filter((id) => id !== ingredient.id) : [...current, ingredient.id]))}
+                />
+                <span>
+                  {formatMeasure(scaled.quantity, scaled.unit)} {ingredient.item}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <h3>Method</h3>
+      <ol className="method">
+        {recipe.steps.map((step) => (
+          <li key={step.id}>{step.text}</li>
+        ))}
+      </ol>
+      {recipe.notes ? <p className="lede">{recipe.notes}</p> : null}
+      {recipe.sourceUrl ? (
+        <p className="lede">
+          <a href={recipe.sourceUrl}>Source</a>
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+function Editor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: Recipe | null;
+  onSave: (recipe: Recipe, photo?: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { recipes } = useLife();
+  const [name, setName] = useState(initial?.name ?? "");
+  const [servings, setServings] = useState(String(initial?.servings ?? 2));
+  const [categories, setCategories] = useState((initial?.categories ?? []).join(", "));
+  const [tags, setTags] = useState((initial?.tags ?? []).join(", "));
+  const [rating, setRating] = useState(initial?.rating ?? 0);
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl ?? "");
+  const [prep, setPrep] = useState(initial?.prepMinutes?.toString() ?? "");
+  const [cook, setCook] = useState(initial?.cookMinutes?.toString() ?? "");
+  const [ingredients, setIngredients] = useState(
+    initial?.ingredients.length ? initial.ingredients : [{ id: newId("ing"), quantity: null, unit: "", item: "", aisle: "Other" }],
+  );
+  const [steps, setSteps] = useState(initial?.steps.length ? initial.steps : [{ id: newId("step"), text: "" }]);
+  const [ahead, setAhead] = useState(initial?.makeAhead ?? []);
+  const [photo, setPhoto] = useState<string | undefined>();
+
+  const save = () => {
+    const taken = new Set(recipes.map((recipe) => recipe.id));
+    if (initial) taken.delete(initial.id);
+    const id = initial?.id ?? uniqueId(name || "recipe", taken);
+    const now = new Date().toISOString();
+    const recipe: Recipe = {
+      schema: 1,
+      id,
+      name: name.trim() || "Untitled",
+      servings: Math.max(1, Number(servings) || 1),
+      prepMinutes: prep ? Number(prep) : null,
+      cookMinutes: cook ? Number(cook) : null,
+      categories: splitList(categories),
+      tags: splitList(tags),
+      rating,
+      favourite: initial?.favourite ?? false,
+      notes,
+      sourceUrl,
+      ingredients: ingredients
+        .filter((item) => item.item.trim())
+        .map((item) => ({ ...item, aisle: item.aisle && item.aisle !== "Other" ? item.aisle : guessAisle(item.item) })),
+      steps: steps.filter((step) => step.text.trim()),
+      makeAhead: ahead.filter((item) => item.text.trim()),
+      imagePath: initial?.imagePath,
+      imageUrl: initial?.imageUrl,
+      createdAt: initial?.createdAt ?? now,
+      updatedAt: now,
+    };
+    void onSave(recipe, photo);
+  };
+
+  return (
+    <form
+      className="editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <h2 className="step-title">{initial ? "Edit recipe" : "New recipe"}</h2>
+      <label className="field">
+        <span>Name</span>
+        <input value={name} onChange={(event) => setName(event.target.value)} required />
+      </label>
+      <div className="editor-row">
+        <label className="field">
+          <span>Servings</span>
+          <input inputMode="decimal" value={servings} onChange={(event) => setServings(event.target.value)} />
+        </label>
+        <label className="field">
+          <span>Prep minutes</span>
+          <input inputMode="numeric" value={prep} onChange={(event) => setPrep(event.target.value)} />
+        </label>
+        <label className="field">
+          <span>Cook minutes</span>
+          <input inputMode="numeric" value={cook} onChange={(event) => setCook(event.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>Categories</span>
+        <input value={categories} placeholder="Dinner, pudding" onChange={(event) => setCategories(event.target.value)} />
+      </label>
+      <label className="field">
+        <span>Tags</span>
+        <input value={tags} placeholder="sunday, quick" onChange={(event) => setTags(event.target.value)} />
+      </label>
+      <div className="chip-row" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((value) => (
+          <button key={value} type="button" className="filter-chip" aria-pressed={rating === value} onClick={() => setRating(value)}>
+            {value} star{value === 1 ? "" : "s"}
+          </button>
+        ))}
+      </div>
+      <h3>Ingredients</h3>
+      {ingredients.map((ingredient, index) => (
+        <div className="editor-row" key={ingredient.id}>
+          <label className="field">
+            <span className="sr">Quantity</span>
+            <input
+              aria-label="Quantity"
+              value={ingredient.quantity ?? ""}
+              onChange={(event) => updateIngredient(setIngredients, index, { quantity: event.target.value === "" ? null : Number(event.target.value) })}
+            />
+          </label>
+          <label className="field">
+            <span className="sr">Unit</span>
+            <input aria-label="Unit" value={ingredient.unit} placeholder="g" onChange={(event) => updateIngredient(setIngredients, index, { unit: event.target.value })} />
+          </label>
+          <label className="field grow">
+            <span className="sr">Ingredient</span>
+            <input aria-label="Ingredient" value={ingredient.item} placeholder="tomatoes" onChange={(event) => updateIngredient(setIngredients, index, { item: event.target.value })} />
+          </label>
+        </div>
+      ))}
+      <button type="button" className="btn btn-quiet" onClick={() => setIngredients((current) => [...current, { id: newId("ing"), quantity: null, unit: "", item: "", aisle: "Other" }])}>
+        Add ingredient
+      </button>
+      <h3>Steps</h3>
+      {steps.map((step, index) => (
+        <label className="field" key={step.id}>
+          <span>Step {index + 1}</span>
+          <textarea value={step.text} onChange={(event) => setSteps((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, text: event.target.value } : item)))} />
+        </label>
+      ))}
+      <button type="button" className="btn btn-quiet" onClick={() => setSteps((current) => [...current, { id: newId("step"), text: "" }])}>
+        Add step
+      </button>
+      <h3>Make-ahead</h3>
+      <p className="lede">Used by the dinner-party schedule. Day offset is how many days before the party.</p>
+      {ahead.map((hint, index) => (
+        <div className="editor-row" key={hint.id}>
+          <label className="field">
+            <span className="sr">Days before</span>
+            <input
+              aria-label="Days before"
+              inputMode="numeric"
+              value={hint.dayOffset}
+              onChange={(event) =>
+                setAhead((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, dayOffset: Number(event.target.value) } : item)))
+              }
+            />
+          </label>
+          <label className="field grow">
+            <span className="sr">Make-ahead note</span>
+            <input
+              aria-label="Make-ahead note"
+              value={hint.text}
+              onChange={(event) => setAhead((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, text: event.target.value } : item)))}
+            />
+          </label>
+        </div>
+      ))}
+      <button type="button" className="btn btn-quiet" onClick={() => setAhead((current) => [...current, { id: newId("ahead"), dayOffset: -1, text: "" }])}>
+        Add make-ahead
+      </button>
+      <label className="field">
+        <span>Notes</span>
+        <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
+      </label>
+      <label className="field">
+        <span>Source URL</span>
+        <input value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} />
+      </label>
+      <label className="field">
+        <span>Photo</span>
+        <input
+          type="file"
+          accept="image/*"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => setPhoto(String(reader.result));
+            reader.readAsDataURL(file);
+          }}
+        />
+      </label>
+      <div className="action-bar">
+        <button type="submit" className="btn btn-primary">
+          Save recipe
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function updateIngredient(
+  setIngredients: Dispatch<SetStateAction<Recipe["ingredients"]>>,
+  index: number,
+  patch: Partial<Recipe["ingredients"][number]>,
+) {
+  setIngredients((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)));
+}
+
+function splitList(value: string): string[] {
+  return value.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+function Cook({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [awake, setAwake] = useState<"on" | "off" | "unknown">("unknown");
+  const step = recipe.steps[index];
+  const timers = step ? timersIn(step.text) : [];
+
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    let cancel = false;
+    const request = async () => {
+      const wakeLock = navigator.wakeLock;
+      if (!wakeLock) {
+        setAwake("off");
+        return;
+      }
+      try {
+        lock = await wakeLock.request("screen");
+        if (!cancel) setAwake("on");
+      } catch {
+        if (!cancel) setAwake("off");
+      }
+    };
+    void request();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void request();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancel = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      void lock?.release();
+    };
+  }, []);
+
+  return (
+    <div className="cook" role="dialog" aria-label="Cook mode">
+      <p className="eyebrow">
+        Step {index + 1} of {Math.max(recipe.steps.length, 1)}
+        {awake === "on" ? " · Screen stays on" : awake === "off" ? " · This browser may dim the screen" : ""}
+      </p>
+      <h2>{step?.text ?? "No steps yet."}</h2>
+      <div className="chip-row">
+        {timers.map((timer) => (
+          <Timer key={`${timer.label}-${timer.seconds}`} label={timer.label} seconds={timer.seconds} />
+        ))}
+      </div>
+      <div className="action-bar">
+        <button type="button" className="btn btn-quiet" onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index === 0}>
+          Previous
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setIndex((value) => Math.min(recipe.steps.length - 1, value + 1))}
+          disabled={index >= recipe.steps.length - 1}
+        >
+          Next step
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Timer({ label, seconds }: { label: string; seconds: number }) {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (left == null || left <= 0) return;
+    const id = window.setTimeout(() => setLeft((value) => (value == null ? value : value - 1)), 1000);
+    return () => window.clearTimeout(id);
+  }, [left]);
+  const shown = left == null ? label : left <= 0 ? "Done" : formatClock(left);
+  return (
+    <button type="button" className="timer" onClick={() => setLeft(left == null ? seconds : seconds)}>
+      {shown}
+    </button>
+  );
+}
+
+function formatClock(total: number): string {
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function Importer({ onDone }: { onDone: (id: string | null) => void }) {
+  const life = useLife();
+  const [url, setUrl] = useState("");
+  const [paste, setPaste] = useState("");
+  const [notice, setNotice] = useState("");
+  const [fallback, setFallback] = useState(false);
+  const [summary, setSummary] = useState("");
+
+  const fromUrl = async () => {
+    setNotice("");
+    setFallback(false);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("The page refused the request.");
+      const html = await response.text();
+      const found = recipesFromHtml(html);
+      if (found.length === 0) {
+        setFallback(true);
+        setPaste(html.slice(0, 20000));
+        setNotice("The page loaded, but it had no schema.org recipe. Paste or tidy the text below.");
+        return;
+      }
+      const id = uniqueId(found[0].name, new Set(life.recipes.map((recipe) => recipe.id)));
+      await life.saveRecipe({ ...found[0], id });
+      onDone(id);
+    } catch {
+      setFallback(true);
+      setNotice("The site blocked the fetch, usually because of CORS. Paste the page text or HTML below and I'll look for a recipe in it.");
+    }
+  };
+
+  const fromPaste = async () => {
+    const recipe = recipeFromPasted(paste);
+    if (!recipe) {
+      setNotice("Nothing in that paste looked like a recipe.");
+      return;
+    }
+    const id = uniqueId(recipe.name, new Set(life.recipes.map((item) => item.id)));
+    await life.saveRecipe({ ...recipe, id });
+    onDone(id);
+  };
+
+  const fromPaprika = async (file: File) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = importPaprika(bytes, life.recipes);
+    await life.importRecipes(
+      result.imported,
+      result.photos.map((photo) => ({ path: photo.id, dataUrl: photo.dataUrl })),
+    );
+    setSummary(
+      `Imported ${result.imported.length}. Skipped ${result.skipped} already here by name and source. ${result.failed} couldn't be read. ${result.photos.length} photos kept.`,
+    );
+  };
+
+  return (
+    <section>
+      <h2 className="step-title">Import</h2>
+      <label className="field">
+        <span>Recipe URL</span>
+        <input value={url} placeholder="https://" onChange={(event) => setUrl(event.target.value)} />
+      </label>
+      <button type="button" className="btn btn-primary" onClick={() => void fromUrl()} disabled={!url.trim()}>
+        Fetch recipe
+      </button>
+      {notice ? (
+        <p className="fallback-note" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {fallback || paste ? (
+        <label className="field">
+          <span>Pasted page</span>
+          <textarea value={paste} onChange={(event) => setPaste(event.target.value)} rows={8} />
+        </label>
+      ) : null}
+      {fallback ? (
+        <button type="button" className="btn btn-quiet" onClick={() => void fromPaste()}>
+          Use pasted text
+        </button>
+      ) : null}
+      <h3>Paprika</h3>
+      <p className="lede">Export a .paprikarecipes file. Photos come with it. Duplicates are name plus source.</p>
+      <label className="field">
+        <span>Paprika file</span>
+        <input
+          type="file"
+          accept=".paprikarecipes,.zip,application/zip"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void fromPaprika(file);
+          }}
+        />
+      </label>
+      {summary ? (
+        <p className="fallback-note" role="status">
+          {summary}
+        </p>
+      ) : null}
+      <button type="button" className="btn btn-quiet" onClick={() => onDone(null)}>
+        Back to library
+      </button>
+    </section>
+  );
+}
+
+function MonthCalendar({ onOpen }: { onOpen: (id: string) => void }) {
+  const life = useLife();
+  const today = isoDate(new Date());
+  const [cursor, setCursor] = useState(() => new Date());
+  const [selected, setSelected] = useState(today);
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const weeks = monthMatrix(year, month);
+  const agenda = agendaFor(selected, life.plan, life.recipes, life.parties);
+  const title = cursor.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+  return (
+    <section>
+      <div className="library-head">
+        <h2 className="step-title">{title}</h2>
+        <div className="action-bar">
+          <button type="button" className="btn btn-quiet" onClick={() => setCursor(new Date(year, month - 1, 1))}>
+            Previous month
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setCursor(new Date(year, month + 1, 1))}>
+            Next month
+          </button>
+        </div>
+      </div>
+      <div className="month-names">
+        {DAY_NAMES.map((name) => (
+          <span key={name}>{name}</span>
+        ))}
+      </div>
+      <div className="month">
+        {weeks.flat().map((date) => {
+          const day = agendaFor(date, life.plan, life.recipes, life.parties);
+          const outside = Number(date.slice(5, 7)) - 1 !== month;
+          const marks = [
+            ...day.meals.map((meal) => meal.name),
+            ...day.parties.filter((item) => item.offset === 0).map((item) => item.party.name),
+            ...day.parties.filter((item) => item.offset !== 0).map((item) => `${item.party.name} prep`),
+          ];
+          return (
+            <button
+              key={date}
+              type="button"
+              className={selected === date ? "month-day is-selected" : outside ? "month-day is-outside" : "month-day"}
+              aria-label={date}
+              aria-pressed={selected === date}
+              onClick={() => setSelected(date)}
+            >
+              <span className={date === today ? "month-num is-today" : "month-num"}>{Number(date.slice(8))}</span>
+              {marks.slice(0, 2).map((mark) => (
+                <span key={mark} className="month-mark">
+                  {mark}
+                </span>
+              ))}
+            </button>
+          );
+        })}
+      </div>
+      <article className="day-card">
+        <h3>{selected}</h3>
+        {agenda.meals.length === 0 && agenda.parties.length === 0 ? <p className="lede">Nothing planned.</p> : null}
+        {agenda.meals.map((meal) => (
+          <button key={meal.slot} type="button" className="party-row" onClick={() => onOpen(meal.recipeId)}>
+            <span>{meal.label}</span>
+            <span>{meal.name}</span>
+          </button>
+        ))}
+        {agenda.parties.map((item) => (
+          <section key={`${item.party.id}-${item.offset}`}>
+            <div className="library-head">
+              <h3>
+                {item.offset === 0 ? item.party.name : `${item.party.name}: prep`}
+              </h3>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() =>
+                  downloadIcs(
+                    `${item.party.id}-${item.offset}.ics`,
+                    eventsForParty(item.party).filter((event) => event.date === selected),
+                  )
+                }
+              >
+                Add to calendar
+              </button>
+            </div>
+            <ul className="tick-list">
+              {item.tasks.length === 0 ? <li className="lede">The party itself.</li> : null}
+              {item.tasks.map((task) => (
+                <li key={task.id}>
+                  {task.time ? `${task.time} · ` : ""}
+                  {task.text}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </article>
+    </section>
+  );
+}
+
+function Planner({ onOpen }: { onOpen: (id: string) => void }) {
+  const life = useLife();
+  const [week, setWeek] = useState(life.plan.weekOf || mondayOf());
+  const [picking, setPicking] = useState<{ date: string; slot: MealSlot } | null>(null);
+  const days = weekDates(week);
+  const plan = life.plan.weekOf === week ? life.plan : { ...life.plan, weekOf: week };
+
+  const assign = (date: string, slot: MealSlot, id: string | null) => {
+    const days = { ...plan.days, [date]: { ...plan.days[date], [slot]: id } };
+    void life.savePlan({ schema: 1, weekOf: week, days });
+    setPicking(null);
+  };
+
+  return (
+    <section>
+      <div className="library-head">
+        <h2 className="step-title">This week</h2>
+        <div className="action-bar">
+          <button type="button" className="btn btn-quiet" onClick={() => setWeek(addDays(week, -7))}>
+            Previous week
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setWeek(addDays(week, 7))}>
+            Next week
+          </button>
+        </div>
+      </div>
+      <div className="week">
+        {days.map((date, index) => (
+          <section key={date} className="week-day">
+            <h3>
+              {DAY_NAMES[index]} <span>{date.slice(5)}</span>
+            </h3>
+            {SLOTS.map((slot) => {
+              const id = plan.days[date]?.[slot];
+              const recipe = life.recipes.find((item) => item.id === id);
+              return (
+                <div key={slot} className="meal-slot">
+                  <button type="button" onClick={() => setPicking({ date, slot })}>
+                    <span className="rail-kicker">{slot}</span>
+                    <span>{recipe?.name ?? "Choose"}</span>
+                  </button>
+                  {recipe ? (
+                    <button type="button" className="text-link" onClick={() => onOpen(recipe.id)}>
+                      Open
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </section>
+        ))}
+      </div>
+      {picking ? (
+        <div className="picker" role="dialog" aria-label="Choose a recipe">
+          <h3>Choose</h3>
+          <button type="button" className="btn btn-quiet" onClick={() => assign(picking.date, picking.slot, null)}>
+            Clear
+          </button>
+          <ul className="tick-list">
+            {life.recipes.map((recipe) => (
+              <li key={recipe.id}>
+                <button type="button" onClick={() => assign(picking.date, picking.slot, recipe.id)}>
+                  {recipe.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function ShopList() {
+  const life = useLife();
+  const groups = useMemo(() => {
+    const map = new Map<string, ShopItem[]>();
+    for (const item of life.shopping.items) {
+      const list = map.get(item.aisle) ?? [];
+      list.push(item);
+      map.set(item.aisle, list);
+    }
+    return [...map.entries()];
+  }, [life.shopping.items]);
+
+  const rebuild = () => {
+    const items = shopFromPlan(life.plan, life.recipes, life.shopping.items);
+    void life.saveShopping({ schema: 1, items, updatedAt: new Date().toISOString() });
+  };
+
+  const toggle = (id: string) => {
+    const items = life.shopping.items.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item));
+    void life.saveShopping({ ...life.shopping, items });
+  };
+
+  return (
+    <section>
+      <div className="library-head">
+        <h2 className="step-title">Shopping</h2>
+        <button type="button" className="btn btn-primary" onClick={rebuild}>
+          From this week
+        </button>
+      </div>
+      <p className="lede">Same ingredient and unit are added together, then grouped by aisle.</p>
+      {groups.length === 0 ? <p className="lede">Nothing on the list. Plan a few meals first.</p> : null}
+      {groups.map(([aisle, items]) => (
+        <section key={aisle}>
+          <h3>{aisle}</h3>
+          <ul className="tick-list">
+            {items.map((item) => (
+              <li key={item.id}>
+                <label>
+                  <input type="checkbox" checked={item.checked} onChange={() => toggle(item.id)} />
+                  <span>
+                    {describeItem(item)}
+                    <small>{item.from.join(", ")}</small>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </section>
+  );
+}
+
+function PartyList({ onOpen }: { onOpen: (id: string) => void }) {
+  const life = useLife();
+  const [name, setName] = useState("");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("19:30");
+  const [guests, setGuests] = useState("");
+  const [menu, setMenu] = useState<string[]>([]);
+
+  const create = () => {
+    const id = uniqueId(name || "dinner", new Set(life.parties.map((party) => party.id)));
+    const chosen = life.recipes.filter((recipe) => menu.includes(recipe.id));
+    const party: Party = {
+      schema: 1,
+      id,
+      name: name.trim() || "Dinner",
+      date: date || mondayOf(),
+      serveTime: time || "19:30",
+      guests: guests.split(",").map((guest) => guest.trim()).filter(Boolean),
+      menu: chosen.map((recipe) => ({ recipeId: recipe.id, servings: recipe.servings })),
+      notes: "",
+      tasks: buildSchedule(chosen, time || "19:30"),
+      shopping: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    party.shopping = shopFromParty(party, life.recipes);
+    void life.saveParty(party);
+    onOpen(id);
+  };
+
+  return (
+    <section>
+      <h2 className="step-title">Dinner parties</h2>
+      {life.parties.map((party) => (
+        <button key={party.id} type="button" className="party-row" onClick={() => onOpen(party.id)}>
+          <span>{party.name}</span>
+          <span className="tile-note">
+            {party.date} · {party.guests.length} guests
+          </span>
+        </button>
+      ))}
+      <h3>New party</h3>
+      <label className="field">
+        <span>Name</span>
+        <input value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <div className="editor-row">
+        <label className="field">
+          <span>Date</span>
+          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+        </label>
+        <label className="field">
+          <span>Serve</span>
+          <input value={time} onChange={(event) => setTime(event.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>Guests</span>
+        <input value={guests} placeholder="Grace, Sam" onChange={(event) => setGuests(event.target.value)} />
+      </label>
+      <ul className="tick-list">
+        {life.recipes.map((recipe) => (
+          <li key={recipe.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={menu.includes(recipe.id)}
+                onChange={() => setMenu((current) => (current.includes(recipe.id) ? current.filter((id) => id !== recipe.id) : [...current, recipe.id]))}
+              />
+              <span>{recipe.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="btn btn-primary" onClick={create}>
+        Build the schedule
+      </button>
+    </section>
+  );
+}
+
+function PartyDetail({ id, onBack }: { id: string; onBack: () => void }) {
+  const life = useLife();
+  const party = life.parties.find((item) => item.id === id);
+  const [notes, setNotes] = useState(party?.notes ?? "");
+  if (!party) return <p className="lede">That party has gone missing.</p>;
+
+  const save = (next: Party) => void life.saveParty(next);
+  const offsets = [...new Set(party.tasks.map((task) => task.dayOffset))].sort((a, b) => a - b);
+
+  return (
+    <article>
+      <button type="button" className="btn btn-quiet" onClick={onBack}>
+        Parties
+      </button>
+      <h2 className="step-title">{party.name}</h2>
+      <p className="lede">
+        {party.date} · serve {party.serveTime}
+        {party.guests.length ? ` · ${party.guests.join(", ")}` : ""}
+      </p>
+      <button type="button" className="btn btn-quiet" onClick={() => downloadIcs(`${party.id}.ics`, eventsForParty(party))}>
+        Add all days
+      </button>
+      {offsets.map((offset) => (
+        <section key={offset}>
+          <div className="library-head">
+            <h3>
+              {dayLabel(offset)} <span className="tile-note">{addDays(party.date, offset)}</span>
+            </h3>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() =>
+                downloadIcs(
+                  `${party.id}-${offset}.ics`,
+                  eventsForParty(party).filter((event) => event.date === addDays(party.date, offset)),
+                )
+              }
+            >
+              Add to calendar
+            </button>
+          </div>
+          <ul className="tick-list">
+            {party.tasks
+              .filter((task) => task.dayOffset === offset)
+              .map((task) => (
+                <li key={task.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={task.done}
+                      onChange={() =>
+                        save({
+                          ...party,
+                          tasks: party.tasks.map((item) => (item.id === task.id ? { ...item, done: !item.done } : item)),
+                        })
+                      }
+                    />
+                    <span>
+                      {task.time ? `${task.time} · ` : ""}
+                      <input
+                        className="inline-edit"
+                        defaultValue={task.text}
+                        aria-label="Task"
+                        onBlur={(event) => {
+                          if (event.target.value === task.text) return;
+                          save({
+                            ...party,
+                            tasks: party.tasks.map((item) => (item.id === task.id ? { ...item, text: event.target.value } : item)),
+                          });
+                        }}
+                      />
+                    </span>
+                  </label>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+      <h3>Shopping</h3>
+      <ul className="tick-list">
+        {party.shopping.map((item) => (
+          <li key={item.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={item.checked}
+                onChange={() =>
+                  save({
+                    ...party,
+                    shopping: party.shopping.map((entry) => (entry.id === item.id ? { ...entry, checked: !entry.checked } : entry)),
+                  })
+                }
+              />
+              <span>{describeItem(item)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <label className="field">
+        <span>Notes</span>
+        <textarea
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          onBlur={() => save({ ...party, notes })}
+        />
+      </label>
+    </article>
+  );
+}

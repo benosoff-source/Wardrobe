@@ -1,0 +1,19 @@
+/** Written to the private repo the first time a device connects and README.md is missing. */
+export const LIFE_README = `# life-data
+
+Private kitchen and household files for the Home app. The app code stays in the public Wardrobe repository. This repository is the only place personal recipes, plans and lists are stored.
+
+Ben and Grace share everything here except wardrobes. Each person uses their own fine-grained GitHub token, limited to this repository, with Contents set to read and write. The token lives in the browser on that device. It is not committed.
+
+## Files
+
+- \`recipes/<id>.json\` one recipe
+- \`recipes/images/<id>.jpg\` optional photo
+- \`mealplan.json\` the shared week
+- \`shopping.json\` the shared list
+- \`parties/<id>.json\` a dinner party
+
+The field-by-field schema, including \`makeAhead.dayOffset\`, is in the public repo at \`docs/recipe-schema.md\`. A recipe added by committing a JSON file is picked up on the next sync. If the phone has also edited that file, the app refetches, merges lists by id, and keeps the newer plain fields.
+
+\`schema\` is \`1\`.
+`;
