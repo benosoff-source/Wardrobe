@@ -47,42 +47,68 @@ function png(size, paint) {
   ]);
 }
 
-function insideRound(x, y, x0, y0, x1, y1, r) {
-  if (x < x0 || y < y0 || x >= x1 || y >= y1) return false;
-  const cx = x < x0 + r ? x0 + r : x > x1 - r ? x1 - r : x;
-  const cy = y < y0 + r ? y0 + r : y > y1 - r ? y1 - r : y;
-  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+const INK = [27, 36, 51];
+const IVORY = [239, 230, 216];
+const OUTER = [
+  [198, 165, 106],
+  [184, 92, 56],
+  [47, 79, 58],
+  [31, 106, 106],
+];
+const INNER = [
+  [247, 243, 234],
+  [205, 191, 166],
+  [138, 129, 116],
+  [58, 70, 90],
+];
+const BRASS = [141, 112, 68];
+
+function sample(px, py, size, pad) {
+  const cx = (size - 1) / 2;
+  const cy = (size - 1) / 2;
+  const dx = px - cx;
+  const dy = py - cy;
+  const dist = Math.hypot(dx, dy);
+  const reach = (size / 2) * (1 - pad * 2);
+  if (dist > reach) return INK;
+  const unit = dist / reach;
+  if (unit < 0.28) return IVORY;
+  if (unit < 0.34) return BRASS;
+  let angle = Math.atan2(dy, dx) - -Math.PI / 2;
+  if (angle < 0) angle += Math.PI * 2;
+  const count = unit > 0.62 ? 4 : 4;
+  const slice = (Math.PI * 2) / count;
+  const gap = Math.min(0.09, slice * 0.14);
+  const index = Math.floor(angle / slice) % count;
+  const into = angle - index * slice;
+  if (into < gap / 2 || into > slice - gap / 2) return INK;
+  return unit > 0.62 ? OUTER[index] : INNER[index];
 }
 
-function paint(x, y, size, marginScale) {
-  const bg = [27, 25, 21, 255];
-  const margin = size * marginScale;
-  const gap = size * 0.04;
-  const barH = (size - margin * 2 - gap * 2) / 3;
-  const colors = [
-    [17, 17, 17],
-    [216, 199, 163],
-    [210, 105, 30],
-  ];
-  let color = bg;
-  for (let i = 0; i < 3; i++) {
-    const y0 = margin + i * (barH + gap);
-    const x0 = margin;
-    const x1 = size - margin;
-    const y1 = y0 + barH;
-    if (insideRound(x + 0.5, y + 0.5, x0, y0, x1, y1, barH * 0.28)) color = [...colors[i], 255];
+function paint(x, y, size, pad) {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  const n = 4;
+  for (let sy = 0; sy < 2; sy++) {
+    for (let sx = 0; sx < 2; sx++) {
+      const color = sample(x + (sx + 0.5) / 2, y + (sy + 0.5) / 2, size, pad);
+      r += color[0];
+      g += color[1];
+      b += color[2];
+    }
   }
-  return color;
+  return [(r / n) | 0, (g / n) | 0, (b / n) | 0, 255];
 }
 
 const out = path.resolve("public");
 fs.mkdirSync(out, { recursive: true });
 const files = [
-  ["favicon-32.png", 32, 0.16],
-  ["apple-touch-icon.png", 180, 0.16],
-  ["pwa-192.png", 192, 0.16],
-  ["pwa-512.png", 512, 0.16],
-  ["pwa-maskable-512.png", 512, 0.22],
+  ["favicon-32.png", 32, 0.04],
+  ["apple-touch-icon.png", 180, 0.04],
+  ["pwa-192.png", 192, 0.04],
+  ["pwa-512.png", 512, 0.04],
+  ["pwa-maskable-512.png", 512, 0.12],
 ];
 for (const [name, size, margin] of files) {
   fs.writeFileSync(path.join(out, name), png(size, (x, y, s) => paint(x, y, s, margin)));
