@@ -117,9 +117,8 @@ describe("colour rules", () => {
     expect(off).not.toContain("other-blue-jeans");
     expect(off).not.toContain("uniqlo-trackies");
     expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
-    for (const id of ["uniqlo-wide-navy", "uniqlo-wide-grey"]) {
-      expect(TROUSERS.find((item) => item.id === id)?.arriving).toBe(true);
-    }
+    expect(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")?.arriving).toBeUndefined();
+    expect(TROUSERS.find((item) => item.id === "uniqlo-wide-grey")?.arriving).toBe(true);
   });
 
   it("leads with the grey wool jumper wherever it is not grey on grey", () => {
