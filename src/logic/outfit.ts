@@ -26,22 +26,34 @@ export function trousersFor(group: PairGroup): Trouser[] {
   );
 }
 
+/** Dark green and olive trousers are a neutral base. They are not the outfit's pop. */
+export function isGreenBase(trousers: Trouser | null | undefined): boolean {
+  if (!trousers) return false;
+  return Boolean(trousers.greenMain || trousers.id === "uniqlo-jersey-barrel-olive" || /olive|dark green/i.test(trousers.colorName));
+}
+
+function coversTheTee(item: Item): boolean {
+  return item.id.startsWith("knit-") || Boolean(item.fleece || item.jacket);
+}
+
 export function popsOf(trousers: Trouser | null, items: Array<Item | null | undefined>): PopKind[] {
+  const covered = items.some((item) => item != null && coversTheTee(item));
   const pops: PopKind[] = [];
-  if (trousers?.greenMain) pops.push("green");
   for (const item of items) {
-    if (item?.pop) pops.push(item.pop);
+    if (!item?.pop) continue;
+    if (covered && item.id.startsWith("tee-")) continue;
+    pops.push(item.pop);
   }
+  void trousers;
   return pops;
 }
 
-/** One pop in the whole outfit. Green cords already are that pop. */
+/** One pop in the whole outfit. A green or olive pair does not use that pop. */
 export function blocked(trousers: Trouser, chosen: Item[], candidate: Item): boolean {
   if (candidate.id === "knit-grey" && trousers.noGreyJumper) return true;
-  if (trousers.skipGreenCap && candidate.id === "hat-green") return true;
-  if (trousers.greenMain && candidate.id === "tee-green") return true;
-  if (trousers.skipGreenCap && candidate.id === "tee-green") return true;
-  if (trousers.greenMain && candidate.pop) return true;
+  if ((trousers.skipGreenCap || isGreenBase(trousers)) && candidate.id === "hat-green") return true;
+  if ((trousers.greenMain || trousers.skipGreenCap) && candidate.id === "tee-green") return true;
+  if (isGreenBase(trousers) && candidate.pop === "teal") return true;
   const pops = popsOf(trousers, chosen);
   if (candidate.pop && pops.length > 0) return true;
   return false;
@@ -128,8 +140,20 @@ export function coatScore(trousers: Trouser | null, coat: Coat, look: CoatLook =
   return score;
 }
 
+/**
+ * Against a green or olive base, opposites (orange, red-orange, red) score highest.
+ * Neighbours such as yellow sit lower. Teal is kept out in blocked().
+ */
+function greenWheelScore(hat: Item): number {
+  if (hat.pop === "orange" || hat.pop === "rust") return 9;
+  if (hat.pop === "red" || hat.id === "hat-yankees") return 8;
+  if (hat.pop === "yellow" || hat.pop === "mustard") return 3;
+  if (!hat.pop) return 4;
+  return 1;
+}
+
 export function hatScore(trousers: Trouser | null, hat: Item): number {
-  if (trousers?.greenMain && (hat.id === "hat-offwhite" || hat.id === "hat-black-beanie")) return 5;
+  if (isGreenBase(trousers)) return greenWheelScore(hat);
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-green") return 5;
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-yankees") return 4;
   if ((trousers?.id === "uniqlo-wide-navy" || trousers?.id === "vuori-joggers") && hat.id === "hat-teal") return 5;
@@ -269,7 +293,7 @@ function popBlocks(trousers: Trouser | null, chosen: Array<Item | null | undefin
     if (pops.includes("green") && !trousers?.greenMain) return true;
     return false;
   }
-  if (trousers?.greenMain) return true;
+  if (isGreenBase(trousers) && candidate.pop === "teal") return true;
   return pops.length > 0;
 }
 
@@ -521,6 +545,7 @@ function matchaAllowed(look: SockLook, pops: PopKind[]): boolean {
 }
 
 export function sockAllowed(look: SockLook, sock: Sock): boolean {
+  if (isGreenBase(look.trousers) && sock.pop === "teal") return false;
   const pops = popsOf(look.trousers, [look.tee, look.knit, look.fleece, look.hat]);
   if (sock.id === "sock-matcha") {
     if (!matchaAllowed(look, pops)) return false;

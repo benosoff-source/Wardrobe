@@ -79,7 +79,7 @@ export type Trouser = Item & {
   /** Pleated brown barrel-legs are off duty and also fine for work-adjacent smart casual. */
   alsoWork?: boolean;
   caption: string;
-  /** These trousers already use the green pop. */
+  /** Dark green or olive: a neutral base, used when scoring a pop against green. */
   greenMain?: boolean;
   /** No green cap, and no green tee, on this pair. */
   skipGreenCap?: boolean;
