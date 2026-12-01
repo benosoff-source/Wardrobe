@@ -26,21 +26,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Keep Ben's site exactly as 1.0.3+19295e3
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          rm -rf dist /tmp/ben-pages
-          mkdir -p dist /tmp/ben-pages
-          gh run download 46599117104 --repo benosoff-source/Wardrobe --name github-pages --dir /tmp/ben-pages
-          if [ -f /tmp/ben-pages/artifact.tar ]; then
-            tar -xf /tmp/ben-pages/artifact.tar -C dist
-          else
-            cp -a /tmp/ben-pages/. dist/
-          fi
-          test -f dist/index.html
-          test -f dist/sw.js
-          grep -q "1.0.3+19295e3" dist/assets/index-*.js
+      - run: npm run build
       - run: npm run build:danielle
       - name: Danielle's bundle has none of Ben's clothes
         run: |
@@ -48,9 +34,9 @@ jobs:
             echo "Danielle's build includes Ben's data"
             exit 1
           fi
+          test -f dist/index.html
           test -f dist/danielle/index.html
           test -f dist/danielle/sw.js
-          grep -q "1.0.3+19295e3" dist/assets/index-*.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useLife } from "../life/Life";
-import { importPaprika, recipeFromPasted, recipesFromHtml, uniqueId } from "../life/importRecipe";
-import { formatMeasure, guessAisle, timersIn, tidyMeasure } from "../life/measure";
+import { expandImportFiles, importPaprika, importPaprikaHtml, recipeFromPasted, recipesFromHtml, uniqueId, type NamedFile } from "../life/importRecipe";
+import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
 import {
   addDays,
@@ -223,6 +223,13 @@ function RecipeView({
       <h3>Ingredients</h3>
       <ul className="tick-list">
         {recipe.ingredients.map((ingredient) => {
+          if (isIngredientHeading(ingredient)) {
+            return (
+              <li key={ingredient.id} className="ingredient-heading">
+                <span>{ingredient.item}</span>
+              </li>
+            );
+          }
           const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
           const done = ticked.includes(ingredient.id);
           return (
@@ -553,6 +560,7 @@ function formatClock(total: number): string {
 
 function Importer({ onDone }: { onDone: (id: string | null) => void }) {
   const life = useLife();
+  const htmlInput = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [paste, setPaste] = useState("");
   const [notice, setNotice] = useState("");
@@ -605,6 +613,20 @@ function Importer({ onDone }: { onDone: (id: string | null) => void }) {
     );
   };
 
+  const fromHtml = async (list: FileList) => {
+    const named: NamedFile[] = [];
+    for (const file of list) {
+      named.push(...expandImportFiles(file.name, new Uint8Array(await file.arrayBuffer())));
+    }
+    const result = importPaprikaHtml(named, life.recipes);
+    await life.importRecipes(
+      result.imported,
+      result.photos.map((photo) => ({ path: photo.id, dataUrl: photo.dataUrl })),
+    );
+    const unread = result.failed ? ` ${result.failed} couldn't be read.` : "";
+    setSummary(`Imported ${result.imported.length}, skipped ${result.skipped} duplicates.${unread}`);
+  };
+
   return (
     <section>
       <h2 className="step-title">Import</h2>
@@ -644,6 +666,24 @@ function Importer({ onDone }: { onDone: (id: string | null) => void }) {
           }}
         />
       </label>
+      <h3>Paprika HTML</h3>
+      <p className="lede">Export as HTML. Choose the HTML files, a zip of the folder including Images, or the HTML and the photos together.</p>
+      <button type="button" className="btn btn-primary" onClick={() => htmlInput.current?.click()}>
+        Choose Paprika HTML
+      </button>
+      <input
+        ref={htmlInput}
+        className="visually-hidden"
+        type="file"
+        multiple
+        accept=".html,.htm,.zip,application/zip,image/jpeg,image/png,image/gif,image/webp"
+        aria-label="Paprika HTML files"
+        onChange={(event) => {
+          const list = event.target.files;
+          if (list && list.length > 0) void fromHtml(list);
+          event.target.value = "";
+        }}
+      />
       {summary ? (
         <p className="fallback-note" role="status">
           {summary}

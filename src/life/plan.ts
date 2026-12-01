@@ -1,4 +1,4 @@
-import { formatMeasure, guessAisle, tidyMeasure } from "./measure";
+import { formatMeasure, guessAisle, isIngredientHeading, tidyMeasure } from "./measure";
 import {
   newId,
   type Ingredient,
@@ -136,6 +136,7 @@ export function mergeIngredients(
   const merged = new Map<string, ShopItem>();
   for (const group of groups) {
     for (const ingredient of group.ingredients) {
+      if (isIngredientHeading(ingredient)) continue;
       const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, group.factor);
       const draft: ShopItem = {
         id: newId("shop"),

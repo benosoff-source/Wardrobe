@@ -58,6 +58,11 @@ export function parseQuantity(raw: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+/** A Paprika group heading, such as "For the pastry:", kept in the ingredient list. */
+export function isIngredientHeading(ingredient: Pick<Ingredient, "quantity" | "unit" | "item">): boolean {
+  return ingredient.quantity == null && ingredient.unit === "" && ingredient.item.trim().endsWith(":");
+}
+
 export function parseIngredientLine(line: string): Ingredient {
   const trimmed = line.trim().replace(/^[-*•]\s*/, "");
   const match = trimmed.match(/^(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)\s*([a-zA-Z]+)?(?:\s+(.+))?$/);

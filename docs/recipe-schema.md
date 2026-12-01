@@ -53,6 +53,7 @@ calendar.json
 
 - `schema` is `1`.
 - `quantity` is a number, or `null` when the ingredient is "to taste".
+- A group heading from a Paprika import, such as "For the pastry:", is an ingredient with no quantity, an empty unit, and a name ending in a colon. It is not a shopping item.
 - `unit` is metric where it can be: `g`, `kg`, `ml`, `l`, `tsp`, `tbsp`. Leave it empty for a count ("2 onions").
 - `dayOffset` is days relative to a dinner party. `0` is the day, `-1` the day before, `-3` three days before.
 - `imagePath` points at a file committed beside the recipe. `imageUrl` is optional, for a picture that already lives on the web.

@@ -403,7 +403,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             id = `${recipe.id}-${n}`;
           }
           taken.add(id);
-          const imagePath = recipe.imagePath ? `recipes/images/${id}.jpg` : undefined;
+          const ext = recipe.imagePath?.match(/\.(jpe?g|png|gif|webp)$/i)?.[0]?.toLowerCase().replace("jpeg", "jpg") ?? ".jpg";
+          const imagePath = recipe.imagePath ? `recipes/images/${id}${ext}` : undefined;
           await write(
             `recipes/${id}.json`,
             `${JSON.stringify({ ...recipe, id, imagePath }, null, 2)}\n`,

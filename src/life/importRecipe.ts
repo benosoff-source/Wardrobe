@@ -276,6 +276,330 @@ export function importPaprika(bytes: Uint8Array, existing: Recipe[]): PaprikaSum
   return summary;
 }
 
+export type NamedFile = { name: string; bytes: Uint8Array };
+
+type HtmlTag = {
+  name: string;
+  attrs: Record<string, string>;
+  start: number;
+  openEnd: number;
+  selfClosing: boolean;
+};
+
+const VOID_TAGS = new Set(["img", "br", "meta", "link", "hr", "input"]);
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)));
+}
+
+function visibleText(html: string): string {
+  return decodeEntities(html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " "))
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+function nextTag(html: string, from: number): HtmlTag | null {
+  const match = /<([a-zA-Z][\w:-]*)([^>]*)>/g;
+  match.lastIndex = from;
+  const found = match.exec(html);
+  if (!found || found.index < from) return null;
+  const attrs: Record<string, string> = {};
+  const attrRe = /([:@\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  for (const attr of found[2].matchAll(attrRe)) {
+    attrs[attr[1].toLowerCase()] = decodeEntities(attr[2] ?? attr[3] ?? attr[4] ?? "");
+  }
+  const name = found[1].toLowerCase();
+  return {
+    name,
+    attrs,
+    start: found.index,
+    openEnd: found.index + found[0].length,
+    selfClosing: found[0].endsWith("/>") || VOID_TAGS.has(name),
+  };
+}
+
+function readElement(html: string, tag: HtmlTag): { html: string; next: number } {
+  if (tag.selfClosing) return { html: "", next: tag.openEnd };
+  let depth = 1;
+  let cursor = tag.openEnd;
+  while (cursor < html.length && depth > 0) {
+    const next = nextTag(html, cursor);
+    if (!next) return { html: html.slice(tag.openEnd), next: html.length };
+    const between = html.slice(cursor, next.start);
+    const closeAt = between.search(new RegExp(`</${tag.name}\\s*>`, "i"));
+    if (closeAt !== -1 && (next.start > cursor + closeAt)) {
+      const abs = cursor + closeAt;
+      depth -= 1;
+      if (depth === 0) return { html: html.slice(tag.openEnd, abs), next: html.indexOf(">", abs) + 1 };
+      cursor = html.indexOf(">", abs) + 1;
+      continue;
+    }
+    if (next.name === tag.name && !next.selfClosing) depth += 1;
+    cursor = next.openEnd;
+  }
+  return { html: html.slice(tag.openEnd), next: html.length };
+}
+
+function eachElement(html: string, pred: (tag: HtmlTag) => boolean): string[] {
+  const found: string[] = [];
+  let cursor = 0;
+  while (cursor < html.length) {
+    const tag = nextTag(html, cursor);
+    if (!tag) break;
+    if (pred(tag)) {
+      const inner = readElement(html, tag);
+      found.push(inner.html);
+      cursor = Math.max(inner.next, tag.openEnd);
+      continue;
+    }
+    cursor = tag.openEnd;
+  }
+  return found;
+}
+
+function hasClass(tag: HtmlTag, name: string): boolean {
+  return (tag.attrs.class ?? "").split(/\s+/).includes(name);
+}
+
+function propValues(html: string, prop: string): string[] {
+  const values: string[] = [];
+  let cursor = 0;
+  while (cursor < html.length) {
+    const tag = nextTag(html, cursor);
+    if (!tag) break;
+    if ((tag.attrs.itemprop ?? "").toLowerCase() === prop.toLowerCase()) {
+      if (tag.name === "a") {
+        values.push(tag.attrs.href || visibleText(readElement(html, tag).html));
+      } else if (tag.selfClosing) {
+        values.push(tag.attrs.src || tag.attrs.content || tag.attrs.href || "");
+      } else {
+        values.push(visibleText(readElement(html, tag).html));
+      }
+      cursor = readElement(html, tag).next;
+      continue;
+    }
+    cursor = tag.openEnd;
+  }
+  return values.map((value) => value.trim()).filter(Boolean);
+}
+
+function classInner(html: string, className: string): string {
+  return eachElement(html, (tag) => hasClass(tag, className))[0] ?? "";
+}
+
+function parseRating(text: string): number {
+  const stars = text.match(/★/g);
+  if (stars?.length) return Math.max(0, Math.min(5, stars.length));
+  const num = Number((text.match(/\d+(?:[.,]\d+)?/)?.[0] ?? "").replace(",", "."));
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(5, Math.round(num)));
+}
+
+function headingText(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.endsWith(":") && !/^\d/.test(trimmed);
+}
+
+function ingredientLines(box: string): string[] {
+  const lines: string[] = [];
+  let cursor = 0;
+  while (cursor < box.length) {
+    const tag = nextTag(box, cursor);
+    if (!tag) break;
+    const heading = tag.name === "h3" && hasClass(tag, "subhead");
+    const line = tag.name === "p" && (hasClass(tag, "line") || tag.attrs.itemprop === "recipeIngredient");
+    if (heading || line) {
+      const inner = readElement(box, tag);
+      let text = visibleText(inner.html);
+      if (heading && text && !text.endsWith(":")) text = `${text}:`;
+      if (text) lines.push(text);
+      cursor = Math.max(inner.next, tag.openEnd);
+      continue;
+    }
+    cursor = tag.openEnd;
+  }
+  if (lines.length > 0) return lines;
+  return propValues(box, "recipeIngredient");
+}
+
+function directionLines(box: string): string[] {
+  const lines = propValues(box, "recipeInstructions");
+  if (lines.length > 0) return lines;
+  return eachElement(box, (tag) => tag.name === "p")
+    .map(visibleText)
+    .filter(Boolean);
+}
+
+function boxBody(scope: string, className: string): string {
+  const box = classInner(scope, className);
+  if (!box) return "";
+  return visibleText(box.replace(/<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, " "));
+}
+
+function imageSource(scope: string): string {
+  let cursor = 0;
+  while (cursor < scope.length) {
+    const tag = nextTag(scope, cursor);
+    if (!tag) break;
+    if (tag.name === "img" && (tag.attrs.itemprop === "image" || hasClass(tag, "photo"))) return tag.attrs.src ?? "";
+    cursor = tag.openEnd;
+  }
+  return "";
+}
+
+function bytesToDataUrl(bytes: Uint8Array, filename: string): string {
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "jpg";
+  const mime = ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "webp" ? "image/webp" : "image/jpeg";
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+function normalPath(value: string): string {
+  return decodeURIComponent(value.split("?")[0] ?? value)
+    .replace(/\\/g, "/")
+    .replace(/^\.?\//, "")
+    .replace(/\/+/g, "/")
+    .toLowerCase();
+}
+
+function findPhoto(htmlPath: string, src: string, files: NamedFile[]): Uint8Array | null {
+  if (!src) return null;
+  if (src.startsWith("data:")) {
+    const payload = src.slice(src.indexOf(",") + 1).replace(/\s/g, "");
+    const binary = atob(payload);
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  }
+  const images = files.filter((file) => /\.(jpe?g|png|gif|webp)$/i.test(file.name));
+  const clean = normalPath(src);
+  const dir = normalPath(htmlPath).split("/").slice(0, -1).join("/");
+  const joined = dir ? `${dir}/${clean}` : clean;
+  const base = clean.split("/").pop() ?? "";
+  const byPath = new Map(images.map((file) => [normalPath(file.name), file.bytes]));
+  const direct = byPath.get(joined) ?? byPath.get(clean);
+  if (direct) return direct;
+  const tail = [...byPath.entries()].find(([path]) => path.endsWith(`/${clean}`) || path.endsWith(clean));
+  if (tail) return tail[1];
+  const sameName = images.filter((file) => normalPath(file.name).split("/").pop() === base);
+  return sameName.length === 1 ? sameName[0].bytes : null;
+}
+
+function recipeFromPaprikaHtml(html: string, htmlPath: string, files: NamedFile[]): { recipe: Recipe; photo?: { id: string; dataUrl: string } } | null {
+  const scope = classInner(html, "recipe") || html;
+  const name = visibleText(eachElement(scope, (tag) => tag.name === "h1")[0] ?? "") || propValues(scope, "name")[0] || "";
+  if (!name) return null;
+  const info = classInner(scope, "infobox") || scope;
+  const author = propValues(info, "author")[0] ?? "";
+  const url = propValues(info, "url")[0] ?? "";
+  const prep = propValues(info, "prepTime")[0] ?? "";
+  const cook = propValues(info, "cookTime")[0] ?? "";
+  const total = propValues(info, "totalTime")[0] ?? "";
+  const difficulty = propValues(info, "difficulty")[0] ?? "";
+  const yieldText = propValues(info, "recipeYield")[0] ?? "";
+  const categories = propValues(scope, "recipeCategory").flatMap((item) => item.split(",").map((part) => part.trim()).filter(Boolean));
+  const ratingBox = classInner(scope, "rating");
+  const rating = parseRating(propValues(ratingBox || scope, "ratingValue")[0] ?? ratingBox);
+  const lines = ingredientLines(classInner(scope, "ingredients") || classInner(scope, "ingredientsbox") || scope);
+  const steps = directionLines(classInner(scope, "directions") || classInner(scope, "directionsbox") || "");
+  const notes = boxBody(scope, "notes");
+  const nutrition = boxBody(scope, "nutrition");
+  const extra = [
+    author && url ? `Source: ${author}` : "",
+    difficulty ? `Difficulty: ${difficulty}` : "",
+    total ? `Total time: ${total}` : "",
+    nutrition ? `Nutrition: ${nutrition}` : "",
+  ].filter(Boolean);
+  const recipe = recipeFromFields({
+    name,
+    ingredients: lines.join("\n"),
+    directions: steps.join("\n"),
+    notes: [notes, ...extra].filter(Boolean).join("\n\n"),
+    servings: yieldText.match(/\d+/)?.[0] ?? 2,
+    prep,
+    cook,
+    categories,
+    rating,
+    sourceUrl: url || author,
+  });
+  lines.forEach((line, index) => {
+    if (!headingText(line)) return;
+    const ingredient = recipe.ingredients[index];
+    if (ingredient) ingredient.aisle = "";
+  });
+  const src = imageSource(scope);
+  const bytes = findPhoto(htmlPath, src, files);
+  if (bytes && src) {
+    const ext = src.startsWith("data:image/png") || /\.png($|\?)/i.test(src) ? "png" : src.startsWith("data:image/webp") || /\.webp($|\?)/i.test(src) ? "webp" : src.startsWith("data:image/gif") || /\.gif($|\?)/i.test(src) ? "gif" : "jpg";
+    recipe.imagePath = `recipes/images/${recipe.id}.${ext}`;
+    return { recipe, photo: { id: recipe.imagePath, dataUrl: src.startsWith("data:") ? src : bytesToDataUrl(bytes, src) } };
+  }
+  return { recipe };
+}
+
+function knownSources(existing: Recipe[]): Set<string> {
+  return new Set(existing.map((recipe) => normaliseKey(recipe.name, recipe.sourceUrl)));
+}
+
+export function importPaprikaHtml(files: NamedFile[], existing: Recipe[]): PaprikaSummary {
+  const known = knownSources(existing);
+  const summary: PaprikaSummary = { imported: [], photos: [], skipped: 0, failed: 0 };
+  const htmlFiles = files.filter((file) => /\.html?$/i.test(file.name) && !file.name.includes("__MACOSX"));
+  for (const file of htmlFiles) {
+    let text = "";
+    try {
+      text = strFromU8(file.bytes);
+    } catch {
+      summary.failed += 1;
+      continue;
+    }
+    const scopes = eachElement(text, (tag) => tag.name === "div" && hasClass(tag, "recipe"));
+    const documents = scopes.length > 0 ? scopes.map((scope) => `<div class="recipe">${scope}</div>`) : [text];
+    for (const document of documents) {
+      const parsed = recipeFromPaprikaHtml(document, file.name, files);
+      if (!parsed) {
+        summary.failed += 1;
+        continue;
+      }
+      const source = parsed.recipe.sourceUrl;
+      const author = parsed.recipe.notes.match(/^Source: (.+)$/m)?.[1] ?? "";
+      const keys = [source, author].map((item) => item.trim()).filter(Boolean);
+      if (keys.some((item) => known.has(normaliseKey(parsed.recipe.name, item)))) {
+        summary.skipped += 1;
+        continue;
+      }
+      known.add(normaliseKey(parsed.recipe.name, source));
+      if (author) known.add(normaliseKey(parsed.recipe.name, author));
+      summary.imported.push(parsed.recipe);
+      if (parsed.photo) summary.photos.push(parsed.photo);
+    }
+  }
+  return summary;
+}
+
+export function expandImportFiles(name: string, bytes: Uint8Array): NamedFile[] {
+  if (/\.zip$/i.test(name)) {
+    try {
+      return Object.entries(unzipSync(bytes))
+        .filter(([path]) => !path.endsWith("/") && !path.includes("__MACOSX"))
+        .map(([path, data]) => ({ name: path, bytes: data }));
+    } catch {
+      return [];
+    }
+  }
+  return [{ name, bytes }];
+}
+
 export function uniqueId(name: string, taken: Set<string>): string {
   const base = slugify(name);
   if (!taken.has(base)) return base;
