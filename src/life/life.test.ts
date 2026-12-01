@@ -2,7 +2,18 @@ import { zipSync, gzipSync, strToU8 } from "fflate";
 import { describe, expect, it } from "vitest";
 import { eventsForParty, icsDocument, monthMatrix } from "./calendar";
 import { parseDiary } from "./looks";
-import { blankRecipe, expandImportFiles, importPaprika, importPaprikaHtml, normaliseKey, recipesFromHtml } from "./importRecipe";
+import {
+  blankRecipe,
+  draftFromPage,
+  draftFromYouTube,
+  expandImportFiles,
+  importPaprika,
+  importPaprikaHtml,
+  normaliseKey,
+  readRecipePage,
+  recipeFromText,
+  recipesFromHtml,
+} from "./importRecipe";
 import { formatMeasure, parseIngredientLine, tidyMeasure, timersIn } from "./measure";
 import { mergeDoc } from "./merge";
 import { buildSchedule, mergeIngredients, shopFromPlan } from "./plan";
@@ -139,6 +150,79 @@ describe("imports", () => {
       [],
     );
     expect(beside.photos).toHaveLength(1);
+  });
+
+  it("splits a made-up recipe text into ingredients and steps", () => {
+    const recipe = recipeFromText(`Lemon tart
+
+Ingredients
+150 g plain flour
+80 g butter
+For the filling:
+3 eggs
+
+Method
+Heat the oven to 180°C.
+Bake for 25 minutes.
+
+Notes
+Best warm.
+Serves 6
+Prep: 20 min`);
+    expect(recipe?.name).toBe("Lemon tart");
+    expect(recipe?.ingredients.map((item) => item.item)).toEqual(["plain flour", "butter", "For the filling:", "eggs"]);
+    expect(recipe?.steps.map((step) => step.text)).toEqual(["Heat the oven to 180°C.", "Bake for 25 minutes."]);
+    expect(recipe?.notes).toBe("Best warm.");
+    expect(recipe?.servings).toBe(6);
+    expect(recipe?.prepMinutes).toBe(20);
+  });
+
+  it("reads schema.org JSON-LD from a made-up page and keeps the page as the source", () => {
+    const html = `<script type="application/ld+json">{"@type":"Recipe","name":"Orange cordial","recipeYield":"4","image":"https://example.com/cordial.jpg","recipeIngredient":["2 oranges","50 g sugar"],"recipeInstructions":["Simmer for 10 minutes."]}</script>`;
+    const recipe = draftFromPage(html, "https://example.com/cordial");
+    expect(recipe?.name).toBe("Orange cordial");
+    expect(recipe?.sourceUrl).toBe("https://example.com/cordial");
+    expect(recipe?.imageUrl).toBe("https://example.com/cordial.jpg");
+    expect(recipe?.ingredients).toHaveLength(2);
+    expect(recipe?.steps[0]?.text).toBe("Simmer for 10 minutes.");
+  });
+
+  it("builds a video draft from the title, thumbnail and description", async () => {
+    const description = `Ingredients\n2 slices bread\nButter\n\nMethod\nToast it for 2 minutes.`;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const href = String(input);
+      if (href.includes("oembed")) {
+        return new Response(JSON.stringify({ title: "Perfect toast", thumbnail_url: "https://img.example/toast.jpg" }));
+      }
+      if (href.startsWith("https://www.youtube.com/watch")) return new Response("", { status: 403 });
+      if (href.startsWith("https://r.jina.ai/") && href.includes("X") === false) {
+        return new Response(description);
+      }
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    const recipe = await draftFromYouTube("https://www.youtube.com/watch?v=abcdefghijk", fetchImpl);
+    expect(recipe.name).toBe("Perfect toast");
+    expect(recipe.sourceUrl).toBe("https://www.youtube.com/watch?v=abcdefghijk");
+    expect(recipe.imageUrl).toBe("https://img.example/toast.jpg");
+    expect(recipe.ingredients.map((item) => item.item)).toContain("slices bread");
+    expect(recipe.steps[0]?.text).toBe("Toast it for 2 minutes.");
+  });
+
+  it("tries the page itself, then the backup reader", async () => {
+    const calls: string[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const href = String(input);
+      calls.push(href);
+      if (href === "https://recipes.example/tart") return new Response("", { status: 403 });
+      if (href.startsWith("https://r.jina.ai/")) return new Response("<p>Lemon tart</p>");
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    const text = await readRecipePage("https://recipes.example/tart", fetchImpl);
+    expect(text).toContain("Lemon tart");
+    expect(calls[0]).toBe("https://recipes.example/tart");
+    expect(calls.some((url) => url.startsWith("https://r.jina.ai/"))).toBe(true);
+    const blocked = (async () => new Response("", { status: 500 })) as typeof fetch;
+    await expect(readRecipePage("https://recipes.example/tart", blocked)).rejects.toThrow(/backup reader failed/);
   });
 });
 

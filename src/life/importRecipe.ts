@@ -169,22 +169,181 @@ export function recipesFromHtml(html: string): Recipe[] {
   return recipes;
 }
 
+const STEP_START =
+  /^(heat|bake|mix|stir|add|pour|cook|roast|fry|chop|slice|place|put|whisk|boil|simmer|preheat|serve|leave|rest|cover|season|fold|roll|grease|line|transfer|remove|set|bring|combine|spread|cut|wash|drain|toss|grill|steam|knead|prove|chill|cool|melt|brown|saute|sauté)\b/i;
+
+function cleanImportLines(text: string): string[] {
+  return text
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter((line) => line && !/^(https?:\/\/\S+)$/i.test(line) && !/^\d{1,2}:\d{2}(?::\d{2})?\b/.test(line));
+}
+
+function headingKind(line: string): "ingredients" | "steps" | "notes" | null {
+  const bare = line.replace(/:$/, "").trim();
+  if (/^(ingredients?|you(?:'|’)ll need)$/i.test(bare)) return "ingredients";
+  if (/^(method|directions?|instructions?|steps?|how to(?: make)?)$/i.test(bare)) return "steps";
+  if (/^(notes?|tips?)$/i.test(bare)) return "notes";
+  return null;
+}
+
+function looksLikeIngredient(line: string): boolean {
+  if (headingText(line)) return true;
+  if (STEP_START.test(line)) return false;
+  if (/^(\d|[¼½¾⅓⅔⅛])/.test(line)) return true;
+  return line.length < 48 && !/[.!?]$/.test(line);
+}
+
+/**
+ * One parser for pasted text, a video description, and words read from a photo.
+ * Headings win when they are present. Otherwise a quantity line is an ingredient and a sentence is a step.
+ */
+export function recipeFromText(
+  text: string,
+  extras: { name?: string; sourceUrl?: string; imageUrl?: string; notes?: string } = {},
+): Recipe | null {
+  const lines = cleanImportLines(text);
+  let name = extras.name?.trim() ?? "";
+  let servings = "";
+  let prep = "";
+  let cook = "";
+  const buckets: Record<"ingredients" | "steps" | "notes" | "body", string[]> = {
+    ingredients: [],
+    steps: [],
+    notes: [],
+    body: [],
+  };
+  let section: "ingredients" | "steps" | "notes" | "body" = "body";
+  let seenHeading = false;
+  for (const line of lines) {
+    const kind = headingKind(line);
+    if (kind) {
+      section = kind;
+      seenHeading = true;
+      continue;
+    }
+    if (name && line.toLowerCase() === name.toLowerCase()) continue;
+    const serve = line.match(/^(?:serves|servings?|yield)\s*:?\s*(\d+)/i);
+    if (serve) {
+      servings = serve[1];
+      continue;
+    }
+    const prepMatch = line.match(/^prep(?:\s*time)?\s*:?\s*(.+)$/i);
+    if (prepMatch) {
+      prep = prepMatch[1];
+      continue;
+    }
+    const cookMatch = line.match(/^cook(?:\s*time)?\s*:?\s*(.+)$/i);
+    if (cookMatch) {
+      cook = cookMatch[1];
+      continue;
+    }
+    if (!name && section === "body") {
+      name = line;
+      continue;
+    }
+    buckets[section].push(line);
+  }
+  if (!seenHeading) {
+    for (const line of buckets.body) {
+      (looksLikeIngredient(line) ? buckets.ingredients : buckets.steps).push(line);
+    }
+    buckets.body = [];
+  }
+  if (!name) return null;
+  const recipe = recipeFromFields({
+    name,
+    ingredients: buckets.ingredients.join("\n"),
+    directions: buckets.steps.join("\n"),
+    notes: [extras.notes, buckets.notes.join("\n")].filter(Boolean).join("\n\n"),
+    servings: servings || undefined,
+    prep,
+    cook,
+    sourceUrl: extras.sourceUrl,
+  });
+  if (extras.imageUrl) recipe.imageUrl = extras.imageUrl;
+  return recipe;
+}
+
 export function recipeFromPasted(text: string): Recipe | null {
   const fromMarkup = recipesFromHtml(text);
   if (fromMarkup.length > 0) return fromMarkup[0];
-  const lines = text.split(/\r?\n/).map((line) => line.trim());
-  const name = lines.find(Boolean);
-  if (!name) return null;
-  const blank = lines.findIndex((line, index) => index > 0 && line === "");
-  const head = lines.slice(1, blank === -1 ? 1 : blank).filter(Boolean);
-  const rest = blank === -1 ? lines.slice(1) : lines.slice(blank + 1);
-  const ingredientLines = rest.length > head.length ? head : rest.filter((line) => /\d/.test(line)).slice(0, 40);
-  const stepLines = rest.filter((line) => line && !ingredientLines.includes(line));
-  return recipeFromFields({
-    name,
-    ingredients: (ingredientLines.length ? ingredientLines : head).join("\n"),
-    directions: (stepLines.length ? stepLines : rest).join("\n"),
-  });
+  return recipeFromText(text);
+}
+
+export function draftFromPage(body: string, pageUrl: string): Recipe | null {
+  const found = recipesFromHtml(body)[0] ?? recipeFromText(body, { sourceUrl: pageUrl });
+  if (!found) return null;
+  if (!found.sourceUrl) found.sourceUrl = pageUrl;
+  return found;
+}
+
+async function tryFetch(fetchImpl: typeof fetch, url: string, init?: RequestInit): Promise<string | null> {
+  try {
+    const response = await fetchImpl(url, init);
+    if (!response.ok) return null;
+    const text = await response.text();
+    return text.trim() ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Direct fetch first. If the browser is blocked, ask the public reader at r.jina.ai. */
+export async function readRecipePage(url: string, fetchImpl: typeof fetch = fetch): Promise<string> {
+  const direct = await tryFetch(fetchImpl, url);
+  if (direct) return direct;
+  const reader = `https://r.jina.ai/${url}`;
+  const html = await tryFetch(fetchImpl, reader, { headers: { Accept: "text/html", "X-Return-Format": "html" } });
+  if (html) return html;
+  const markdown = await tryFetch(fetchImpl, reader);
+  if (markdown) return markdown;
+  throw new Error("Could not read that page. The site blocked the browser, and the backup reader failed too.");
+}
+
+export function youtubeVideoUrl(value: string): string | null {
+  try {
+    const parsed = new URL(value.trim());
+    const host = parsed.hostname.replace(/^www\./, "");
+    if (host === "youtu.be" && parsed.pathname.length > 1) return parsed.toString();
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      if (parsed.searchParams.get("v")) return parsed.toString();
+      if (/^\/(shorts|embed)\//.test(parsed.pathname)) return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export async function draftFromYouTube(url: string, fetchImpl: typeof fetch = fetch): Promise<Recipe> {
+  const video = youtubeVideoUrl(url) ?? url.trim();
+  const oembed = await tryFetch(fetchImpl, `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(video)}`);
+  let title = "";
+  let thumbnail = "";
+  if (oembed) {
+    try {
+      const data = JSON.parse(oembed) as { title?: string; thumbnail_url?: string };
+      title = data.title?.trim() ?? "";
+      thumbnail = data.thumbnail_url?.trim() ?? "";
+    } catch {
+      title = "";
+    }
+  }
+  let description = "";
+  try {
+    description = await readRecipePage(video, fetchImpl);
+  } catch {
+    description = "";
+  }
+  const recipe = recipeFromText(description, { name: title || undefined, sourceUrl: video, imageUrl: thumbnail || undefined });
+  if (!recipe) throw new Error("Could not read that video.");
+  recipe.sourceUrl = video;
+  if (thumbnail) recipe.imageUrl = thumbnail;
+  if (title) recipe.name = title;
+  recipe.id = slugify(recipe.name);
+  return recipe;
 }
 
 type PaprikaRaw = {
