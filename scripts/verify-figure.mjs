@@ -63,10 +63,27 @@ await pick("fleece-cream");
 await expectLayers({ tee: "tee-blue", knit: "knit-orange", mid: "fleece-cream", coat: "" });
 await shot("/opt/cursor/artifacts/figure-blue-knit-fleece.png");
 
+await page.locator(".stepper").getByRole("button", { name: /Shoes/ }).click();
+await pick("shoes-vivos");
+await pick("sock-navy");
+await page.locator(".stepper").getByRole("button", { name: /Outer/ }).click();
+await pick("hat-black-beanie");
+await expectLayers({ tee: "tee-blue", knit: "knit-orange", mid: "fleece-cream", coat: "" });
+if (!(await page.locator("[data-shoe='vivo']").count())) throw new Error("Black Vivos were not drawn");
+await shot("/opt/cursor/artifacts/figure-ben-look.png");
+
 await pick("jacket-blouson");
 await pick("coat-reiss");
 await expectLayers({ tee: "tee-blue", knit: "knit-orange", mid: "jacket-blouson", coat: "coat-reiss" });
 await shot("/opt/cursor/artifacts/figure-blouson-reiss.png");
+
+await page.getByRole("button", { name: /Reset|Start again/ }).click();
+await click(/Black herringbone/);
+await pick("tee-white");
+await pick("knit-oatmeal");
+await pick("coat-reiss");
+await expectLayers({ tee: "tee-white", knit: "knit-oatmeal", mid: "", coat: "coat-reiss" });
+await shot("/opt/cursor/artifacts/figure-light-coat.png");
 
 console.log("figure shots ok");
 await browser.close();

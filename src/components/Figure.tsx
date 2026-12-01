@@ -40,8 +40,8 @@ function longSleeves(neck: number, hem: number): string {
     `C 142 ${neck + 36} 152 ${hem - 24} 148 ${hem - 2}`,
     `L 164 ${hem - 8}`,
     `C 168 ${hem - 28} 164 ${neck + 40} 150 ${neck + 18}`,
-    `C 138 ${neck + 6} 122 ${neck - 2} 114 ${neck + 2}`,
-    `Q 100 ${neck + 14} 86 ${neck + 2}`,
+    `C 138 ${neck + 6} 122 ${neck} 114 ${neck + 2}`,
+    `L 86 ${neck + 2}`,
     "Z",
   ].join(" ");
 }
@@ -58,7 +58,7 @@ function shortSleeves(neck: number, hem: number): string {
     `L 136 ${neck + 40}`,
     `L 142 ${neck + 22}`,
     `C 136 ${neck + 10} 124 ${neck} 114 ${neck + 2}`,
-    `Q 100 ${neck + 14} 86 ${neck + 2}`,
+    `L 86 ${neck + 2}`,
     "Z",
   ].join(" ");
 }
@@ -130,10 +130,10 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
           {!look.knit && look.tee ? <Cloth d={shortSleeves(TEE_NECK, TEE_HEM)} item={look.tee} pid={`${uid}tee`} /> : null}
           {teeTrim ? <HemStrip item={teeTrim} hem={KNIT_HEM} pid={`${uid}hem`} /> : null}
           {look.fleece ? (
-            <OpenLayer item={look.fleece} pid={`${uid}mid`} neck={KNIT_NECK} hem={202} grow={0} openX={90} />
+            <OpenLayer item={look.fleece} pid={`${uid}mid`} neck={KNIT_NECK} hem={200} openX={90} />
           ) : null}
           {look.coat ? (
-            <OpenLayer item={look.coat} pid={`${uid}coat`} neck={KNIT_NECK} hem={coatHem} grow={0} openX={76} />
+            <OpenLayer item={look.coat} pid={`${uid}coat`} neck={KNIT_NECK} hem={coatHem} openX={78} />
           ) : null}
           <path d="M91 78 H109 V100 Q100 108 91 100 Z" fill={SKIN} />
           {teeTrim ? <Collar item={teeTrim} neck={KNIT_NECK} pid={`${uid}col`} /> : null}
@@ -147,96 +147,68 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
 }
 
 function Collar({ item, neck, pid }: { item: Item; neck: number; pid: string }) {
-  return <Cloth d={`M 84 ${neck - 10} H 116 V ${neck + 1} H 84 Z`} item={item} pid={pid} />;
+  return <Cloth d={`M 84 ${neck - 10} H 116 V ${neck + 4} H 84 Z`} item={item} pid={pid} />;
 }
 
 function HemStrip({ item, hem, pid }: { item: Item; hem: number; pid: string }) {
   return (
     <g data-trim-item={item.id}>
-      <Cloth d={`M 78 ${hem} H 122 V ${hem + 7} H 78 Z`} item={item} pid={pid} />
+      <Cloth d={`M 80 ${hem} H 120 V 201 H 80 Z`} item={item} pid={pid} />
     </g>
   );
 }
 
 /**
- * An unzipped fleece, jacket or coat: sleeves plus two front panels, with a gap down the middle.
- * The coat's sleeves stay arm-length; only the panels grow to the hem.
+ * An open fleece, jacket or coat: two front panels and two sleeves.
+ * Nothing is drawn in the central opening.
  */
 function OpenLayer({
   item,
   pid,
   neck,
   hem,
-  grow,
   openX,
 }: {
   item: Item;
   pid: string;
   neck: number;
   hem: number;
-  grow: number;
   openX: number;
 }) {
-  const body = closedSleeves(neck, hem, grow);
-  const holeTop = neck + 18;
-  const hole = `M ${openX} ${holeTop} H ${200 - openX} V ${hem} H ${openX} Z`;
-  const stroke = clothStroke(item.color);
-  const edge = { fill: "none", stroke: stroke.color, strokeWidth: stroke.width, strokeLinejoin: "round" as const };
   return (
     <g data-open-item={item.id}>
-      <path d={`${body} ${hole}`} fill={item.color} fillRule="evenodd" />
-      {item.texture !== "plain" ? (
-        <>
-          <TexturePattern id={pid} color={item.color} texture={item.texture} motif={item.motif} />
-          <path d={`${body} ${hole}`} fill={`url(#${pid})`} fillRule="evenodd" />
-        </>
-      ) : null}
-      <path d={openStroke(neck, hem, grow, openX, false)} {...edge} />
-      <path d={openStroke(neck, hem, grow, openX, true)} {...edge} />
+      <Cloth d={sleevePath(neck, false)} item={item} pid={`${pid}ls`} />
+      <Cloth d={sleevePath(neck, true)} item={item} pid={`${pid}rs`} />
+      <Cloth d={panelPath(neck, hem, openX, false)} item={item} pid={`${pid}lp`} />
+      <Cloth d={panelPath(neck, hem, openX, true)} item={item} pid={`${pid}rp`} />
     </g>
   );
 }
 
-/** The joined knit silhouette, grown outward. Sleeves end just past the jumper cuff. */
-function closedSleeves(neck: number, hem: number, grow: number): string {
+function sleevePath(neck: number, flip: boolean): string {
+  const x = (value: number) => (flip ? 200 - value : value);
   const cuff = KNIT_HEM;
-  const x = (value: number) => value + Math.sign(value - 100) * grow;
   return [
-    `M ${x(86)} ${neck + 2}`,
-    `C ${x(78)} ${neck - 2} ${x(62)} ${neck + 6} ${x(50)} ${neck + 18}`,
+    `M ${x(84)} ${neck + 2}`,
+    `C ${x(76)} ${neck - 1} ${x(62)} ${neck + 6} ${x(50)} ${neck + 18}`,
     `C ${x(36)} ${neck + 40} ${x(32)} ${cuff - 28} ${x(36)} ${cuff - 8}`,
     `L ${x(52)} ${cuff - 2}`,
     `C ${x(48)} ${cuff - 24} ${x(58)} ${neck + 36} ${x(72)} ${neck + 24}`,
-    `L ${x(74)} ${hem}`,
-    `L ${x(126)} ${hem}`,
-    `L ${x(128)} ${neck + 24}`,
-    `C ${x(142)} ${neck + 36} ${x(152)} ${cuff - 24} ${x(148)} ${cuff - 2}`,
-    `L ${x(164)} ${cuff - 8}`,
-    `C ${x(168)} ${cuff - 28} ${x(164)} ${neck + 40} ${x(150)} ${neck + 18}`,
-    `C ${x(138)} ${neck + 6} ${x(122)} ${neck - 2} ${x(114)} ${neck + 2}`,
-    `Q ${x(100)} ${neck + 14} ${x(86)} ${neck + 2}`,
+    `L ${x(84)} ${neck + 2}`,
     "Z",
   ].join(" ");
 }
 
-/** Visible edge of one open side, without a line across the gap. */
-function openStroke(neck: number, hem: number, grow: number, openX: number, flip: boolean): string {
-  const cuff = KNIT_HEM;
-  const x = (value: number) => {
-    const grown = value + Math.sign(value - 100) * grow;
-    return flip ? 200 - grown : grown;
-  };
+function panelPath(neck: number, hem: number, openX: number, flip: boolean): string {
+  const x = (value: number) => (flip ? 200 - value : value);
   const edge = flip ? 200 - openX : openX;
   return [
-    `M ${edge} ${neck + 18}`,
-    `L ${x(86)} ${neck + 2}`,
-    `C ${x(78)} ${neck - 2} ${x(62)} ${neck + 6} ${x(50)} ${neck + 18}`,
-    `C ${x(36)} ${neck + 40} ${x(32)} ${cuff - 28} ${x(36)} ${cuff - 8}`,
-    `L ${x(52)} ${cuff - 2}`,
-    `C ${x(48)} ${cuff - 24} ${x(58)} ${neck + 36} ${x(72)} ${neck + 24}`,
-    `L ${x(74)} ${hem}`,
+    `M ${x(84)} ${neck + 2}`,
+    `L ${edge} ${neck + 10}`,
     `L ${edge} ${hem}`,
-    `L ${edge} ${neck + 18}`,
+    `L ${x(74)} ${hem}`,
+    `L ${x(72)} ${neck + 26}`,
+    "Z",
   ].join(" ");
 }
 
@@ -255,7 +227,7 @@ const LEFT = 79;
 const RIGHT = 121;
 
 function SockBands({ item, pid }: { item: Item; pid: string }) {
-  const band = (cx: number) => `M ${cx - 8} ${HEM - 2} H ${cx + 8} V ${HEM + 8} H ${cx - 8} Z`;
+  const band = (cx: number) => `M ${cx - 6} ${HEM - 1} H ${cx + 6} V ${HEM + 3} H ${cx - 6} Z`;
   return (
     <g data-socks>
       <Cloth d={band(LEFT)} item={item} pid={`${pid}l`} />
@@ -284,11 +256,23 @@ function shoeKind(id: string): ShoeKind {
   return "vivo";
 }
 
-function roundedShoe(x: number, top: number, width: number, height: number, radius: number): string {
+function taperedShoe(x: number, top: number, width: number, height: number): string {
   const right = x + width;
   const bottom = top + height;
-  const r = Math.min(radius, width / 2 - 1, height / 2 - 1);
-  return `M ${x + r} ${top} H ${right - r} Q ${right} ${top} ${right} ${top + r} V ${bottom - r} Q ${right} ${bottom} ${right - r} ${bottom} H ${x + r} Q ${x} ${bottom} ${x} ${bottom - r} V ${top + r} Q ${x} ${top} ${x + r} ${top} Z`;
+  const inset = Math.min(2.2, width * 0.1);
+  const r = Math.min(3.2, height * 0.42);
+  return [
+    `M ${x + r} ${top}`,
+    `H ${right - r}`,
+    `Q ${right} ${top} ${right - 0.3} ${top + r}`,
+    `L ${right - inset} ${bottom - r}`,
+    `Q ${right - inset} ${bottom} ${right - inset - r} ${bottom}`,
+    `H ${x + inset + r}`,
+    `Q ${x + inset} ${bottom} ${x + inset} ${bottom - r}`,
+    `L ${x + 0.3} ${top + r}`,
+    `Q ${x} ${top} ${x + r} ${top}`,
+    "Z",
+  ].join(" ");
 }
 
 function Shoes({ item, pid }: { item: Item; pid: string }) {
@@ -297,33 +281,39 @@ function Shoes({ item, pid }: { item: Item; pid: string }) {
   const sole = kind === "trainer" ? lo : hi;
   const spec =
     kind === "boot"
-      ? { width: 28, height: 46, radius: 6, sole: 5 }
+      ? { width: 22, height: 20, sole: 1.5 }
       : kind === "trainer"
-        ? { width: 26, height: 32, radius: 7, sole: 4 }
+        ? { width: 23, height: 13, sole: 1.6 }
         : kind === "loafer"
-          ? { width: 26, height: 18, radius: 5, sole: 2.5 }
-          : { width: 26, height: 24, radius: 6, sole: 3 };
-  const top = HEM + 7;
+          ? { width: 22, height: 9, sole: 1.1 }
+          : { width: 22, height: 11, sole: 1.2 };
+  const top = HEM + 3;
   const draw = (cx: number, side: string) => {
     const x = cx - spec.width / 2;
     const right = x + spec.width;
     const bottom = top + spec.height;
     return (
       <g key={side}>
-        <Cloth d={roundedShoe(x, top, spec.width, spec.height, spec.radius)} item={item} pid={`${pid}${side}`} />
-        <path d={`M ${x + 1.5} ${bottom - spec.sole} H ${right - 1.5} V ${bottom - 1} H ${x + 1.5} Z`} fill={sole} />
-        {kind === "boot" ? <path d={`M ${x + 2} ${top + 12} H ${right - 2}`} fill="none" stroke={sole} strokeWidth="1.2" /> : null}
+        <Cloth d={taperedShoe(x, top, spec.width, spec.height)} item={item} pid={`${pid}${side}`} />
+        <path
+          d={`M ${x + 3} ${bottom - 1.1} H ${right - 3}`}
+          fill="none"
+          stroke={sole}
+          strokeWidth={spec.sole}
+          strokeLinecap="round"
+        />
+        {kind === "boot" ? <path d={`M ${x + 2} ${top + 6} H ${right - 2}`} fill="none" stroke={sole} strokeWidth="1" /> : null}
         {kind === "trainer" ? (
           <path
-            d={`M ${cx - 3} ${top + 6} V ${top + 14} M ${cx + 3} ${top + 6} V ${top + 14}`}
+            d={`M ${cx - 2.5} ${top + 2.5} V ${top + 6.5} M ${cx + 2.5} ${top + 2.5} V ${top + 6.5}`}
             fill="none"
             stroke={sole}
-            strokeWidth="1.1"
+            strokeWidth="1"
             strokeLinecap="round"
           />
         ) : null}
         {kind === "loafer" ? (
-          <path d={`M ${x + 4} ${top + 7} Q ${cx} ${top + 12} ${right - 4} ${top + 7}`} fill="none" stroke={sole} strokeWidth="1.1" />
+          <path d={`M ${x + 4} ${top + 3.5} Q ${cx} ${top + 6} ${right - 4} ${top + 3.5}`} fill="none" stroke={sole} strokeWidth="0.9" />
         ) : null}
       </g>
     );
