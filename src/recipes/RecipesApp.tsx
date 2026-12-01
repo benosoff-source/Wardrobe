@@ -3,14 +3,11 @@ import { useLife } from "../life/Life";
 import {
   draftFromPage,
   draftFromYouTube,
-  expandImportFiles,
   importPaprika,
-  importPaprikaHtml,
   readRecipePage,
   recipeFromText,
   uniqueId,
   youtubeVideoUrl,
-  type NamedFile,
 } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
@@ -585,7 +582,6 @@ function formatClock(total: number): string {
 
 function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; onDraft: (recipe: Recipe, photo?: string) => void }) {
   const life = useLife();
-  const htmlInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
@@ -685,20 +681,6 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
     );
   };
 
-  const fromHtml = async (list: FileList) => {
-    const named: NamedFile[] = [];
-    for (const file of list) {
-      named.push(...expandImportFiles(file.name, new Uint8Array(await file.arrayBuffer())));
-    }
-    const result = importPaprikaHtml(named, life.recipes);
-    await life.importRecipes(
-      result.imported,
-      result.photos.map((photo) => ({ path: photo.id, dataUrl: photo.dataUrl })),
-    );
-    const unread = result.failed ? ` ${result.failed} couldn't be read.` : "";
-    setSummary(`Imported ${result.imported.length}, skipped ${result.skipped} duplicates.${unread}`);
-  };
-
   return (
     <section>
       <h2 className="step-title">Import</h2>
@@ -785,24 +767,6 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
           }}
         />
       </label>
-      <h3>Paprika HTML</h3>
-      <p className="lede">Export as HTML. Choose the HTML files, a zip of the folder including Images, or the HTML and the photos together.</p>
-      <button type="button" className="btn btn-primary" onClick={() => htmlInput.current?.click()}>
-        Choose Paprika HTML
-      </button>
-      <input
-        ref={htmlInput}
-        className="visually-hidden"
-        type="file"
-        multiple
-        accept=".html,.htm,.zip,application/zip,image/jpeg,image/png,image/gif,image/webp"
-        aria-label="Paprika HTML files"
-        onChange={(event) => {
-          const list = event.target.files;
-          if (list && list.length > 0) void fromHtml(list);
-          event.target.value = "";
-        }}
-      />
       {summary ? (
         <p className="fallback-note" role="status">
           {summary}

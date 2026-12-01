@@ -6,9 +6,7 @@ import {
   blankRecipe,
   draftFromPage,
   draftFromYouTube,
-  expandImportFiles,
   importPaprika,
-  importPaprikaHtml,
   normaliseKey,
   readRecipePage,
   recipeFromText,
@@ -76,80 +74,6 @@ describe("imports", () => {
     expect(again.skipped).toBe(1);
     expect(again.imported).toHaveLength(0);
     expect(normaliseKey("Toast", "https://example.com/toast")).toBe(normaliseKey(" toast ", "https://example.com/toast"));
-  });
-
-  it("reads a Paprika HTML export, keeps sections, and attaches a photo from the zip", () => {
-    const html = `<div class="recipe" itemscope itemtype="http://schema.org/Recipe">
-      <h1 class="name" itemprop="name">Baked Buffalo Custard Tart</h1>
-      <p class="categories"><span itemprop="recipeCategory">Dessert</span></p>
-      <div class="metadata"></div>
-      <div class="infobox">
-        <p>Prep Time: <span itemprop="prepTime">55 min</span></p>
-        <p>Cook Time: <span itemprop="cookTime">25 min</span></p>
-        <p>Total Time: <span itemprop="totalTime">1 hr 20 min</span></p>
-        <p>Difficulty: <span itemprop="difficulty">Medium</span></p>
-        <p>Servings: <span itemprop="recipeYield">4-6</span></p>
-        <p>Source: <span itemprop="author">Mark Sargeant</span></p>
-        <p>Web: <a itemprop="url" href="https://example.com/tart">example</a></p>
-      </div>
-      <div class="rating" itemprop="aggregateRating" itemscope><span itemprop="ratingValue">4</span></div>
-      <div class="photobox"><img class="photo" itemprop="image" src="Images/abc/abc.jpg" alt=""></div>
-      <div class="ingredientsbox"><div class="ingredients text">
-        <h3 class="subhead">For the pastry</h3>
-        <p class="line" itemprop="recipeIngredient">150 g plain flour</p>
-        <p class="line" itemprop="recipeIngredient">80 g butter</p>
-        <p class="line">For the filling:</p>
-        <p class="line" itemprop="recipeIngredient">3 large eggs</p>
-      </div></div>
-      <div class="directionsbox"><div class="directions text">
-        <p itemprop="recipeInstructions">Heat the oven to 180°C.</p>
-        <p itemprop="recipeInstructions">Bake for 25 minutes.</p>
-      </div></div>
-      <div class="notesbox"><h2>Notes</h2><div class="notes text">Best eaten warm.</div></div>
-      <div class="nutritionbox"><h2>Nutrition</h2><div class="nutrition text">420 kcal</div></div>
-    </div>`;
-    const photo = strToU8("jpeg-bytes");
-    const archive = zipSync({
-      "Export/Tart.html": strToU8(html),
-      "Export/Images/abc/abc.jpg": photo,
-    });
-    const files = expandImportFiles("paprika.zip", archive);
-    const result = importPaprikaHtml(files, []);
-    expect(result.imported).toHaveLength(1);
-    expect(result.skipped).toBe(0);
-    expect(result.photos).toHaveLength(1);
-    const recipe = result.imported[0];
-    expect(recipe?.name).toBe("Baked Buffalo Custard Tart");
-    expect(recipe?.categories).toEqual(["Dessert"]);
-    expect(recipe?.prepMinutes).toBe(55);
-    expect(recipe?.cookMinutes).toBe(25);
-    expect(recipe?.servings).toBe(4);
-    expect(recipe?.rating).toBe(4);
-    expect(recipe?.sourceUrl).toBe("https://example.com/tart");
-    expect(recipe?.notes).toContain("Best eaten warm.");
-    expect(recipe?.notes).toContain("Source: Mark Sargeant");
-    expect(recipe?.notes).toContain("Difficulty: Medium");
-    expect(recipe?.notes).toContain("Total time: 1 hr 20 min");
-    expect(recipe?.notes).toContain("Nutrition: 420 kcal");
-    expect(recipe?.ingredients.map((item) => item.item)).toEqual(["For the pastry:", "plain flour", "butter", "For the filling:", "large eggs"]);
-    expect(recipe?.ingredients[0]?.quantity).toBeNull();
-    expect(recipe?.ingredients[1]?.quantity).toBe(150);
-    expect(recipe?.ingredients[1]?.unit).toBe("g");
-    expect(recipe?.steps.map((step) => step.text)).toEqual(["Heat the oven to 180°C.", "Bake for 25 minutes."]);
-    expect(result.photos[0]?.dataUrl.startsWith("data:image/jpeg;base64,")).toBe(true);
-    const again = importPaprikaHtml(files, result.imported);
-    expect(again.skipped).toBe(1);
-    expect(again.imported).toHaveLength(0);
-    const loose = importPaprikaHtml([{ name: "Tart.html", bytes: strToU8(html) }], []);
-    expect(loose.photos).toHaveLength(0);
-    const beside = importPaprikaHtml(
-      [
-        { name: "Tart.html", bytes: strToU8(html) },
-        { name: "abc.jpg", bytes: photo },
-      ],
-      [],
-    );
-    expect(beside.photos).toHaveLength(1);
   });
 
   it("splits a made-up recipe text into ingredients and steps", () => {
