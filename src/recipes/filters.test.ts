@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankRecipe } from "../life/importRecipe";
-import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains } from "./filters";
+import { chefOptions, courseOptions, mainOptions, normaliseChef, recipeChef, recipeCourses, recipeMains } from "./filters";
 
 describe("recipe filters", () => {
   it("maps categories onto courses and keeps an unmapped one", () => {
@@ -40,7 +40,33 @@ describe("recipe filters", () => {
 
     const linked = blankRecipe("Soup");
     linked.sourceUrl = "https://www.example.com/soup";
-    expect(recipeChef(linked)).toBe("example.com");
-    expect(chefOptions([named, noted, linked])).toEqual(["Ada Lovelace", "example.com", "Miller Howe"]);
+    expect(recipeChef(linked)).toBe("Example");
+    expect(chefOptions([named, noted, linked])).toEqual([
+      { name: "Ada Lovelace", count: 1 },
+      { name: "Example", count: 1 },
+      { name: "Miller Howe", count: 1 },
+    ]);
+  });
+
+  it("keeps the person once, tidies sites, and drops odd lines", () => {
+    const vin = blankRecipe("Vin");
+    vin.notes = "Source: Adam Byatt – Coq au Vin (adapted)";
+    const carrots = blankRecipe("Carrots");
+    carrots.notes = "Source: adam byatt — How to cook: Glacé (Glazed) Carrots — https://www.youtube.com/watch?v=abc";
+    const caps = blankRecipe("Caps");
+    caps.author = "ADAM BYATT";
+    expect(recipeChef(vin)).toBe("Adam Byatt");
+    expect(recipeChef(carrots)).toBe("Adam Byatt");
+    expect(chefOptions([vin, carrots, caps])).toEqual([{ name: "Adam Byatt", count: 3 }]);
+
+    const allrecipes = blankRecipe("Cookies");
+    allrecipes.sourceUrl = "https://www.allrecipes.com/recipe/1/cookies";
+    const bbc = blankRecipe("Cake");
+    bbc.sourceUrl = "https://www.bbcgoodfood.com/recipes/cake";
+    expect(recipeChef(allrecipes)).toBe("Allrecipes");
+    expect(recipeChef(bbc)).toBe("BBC Good Food");
+
+    expect(normaliseChef("How to cook: Glacé carrots and a very long method")).toBe("");
+    expect(normaliseChef("https://www.youtube.com/watch?v=abc")).toBe("");
   });
 });

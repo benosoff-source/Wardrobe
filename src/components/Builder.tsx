@@ -610,6 +610,10 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
 
   return (
     <div className="builder">
+      <div className="figure-pane">
+        {chosen.length > 0 ? <Figure look={figureLook} caption="The outfit, worn" /> : <p className="figure-empty">Pick a piece.</p>}
+      </div>
+      <div className="builder-pane">
       <div className="stepper" aria-label="Steps">
         {STEP_LABELS.map((label, index) => {
           const n = index + 1;
@@ -947,6 +951,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
             </ol>
           </div>
         </aside>
+      </div>
       </div>
     </div>
   );

@@ -10,7 +10,8 @@ import {
   youtubeVideoUrl,
 } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
-import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains } from "./filters";
+import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
+import { shareRecipeCard, type ShareFormat, type ShareResult } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
 import {
@@ -47,8 +48,21 @@ type Screen =
 const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+function useWideLayout(): boolean {
+  const query = "(min-width: 1024px)";
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setWide(media.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+  return wide;
+}
+
 export function RecipesApp() {
   const life = useLife();
+  const wide = useWideLayout();
   const [screen, setScreen] = useState<Screen>({ name: "library" });
 
   useEffect(() => {
@@ -76,9 +90,12 @@ export function RecipesApp() {
   const recipe = screen.name === "recipe" || screen.name === "edit" || screen.name === "cook"
     ? life.recipes.find((item) => item.id === ("id" in screen ? screen.id : "")) ?? null
     : null;
+  const split = wide && (screen.name === "library" || screen.name === "recipe" || screen.name === "edit");
+  const selectedId = split && "id" in screen && screen.id ? screen.id : "";
+  const showLibrary = screen.name === "library" || split;
 
   return (
-    <div className="recipes">
+    <div className={split ? "recipes is-split" : "recipes"}>
       <div className="recipe-nav">
         <button type="button" aria-pressed={screen.name === "library"} onClick={() => setScreen({ name: "library" })}>
           Library
@@ -100,36 +117,43 @@ export function RecipesApp() {
         </button>
       </div>
       <p className="sync-line">{life.detail}</p>
-      {screen.name === "library" ? <Library onOpen={openRecipe} onCreate={() => setScreen({ name: "edit", id: null })} /> : null}
-      {screen.name === "recipe" && recipe ? (
-        <RecipeView
-          recipe={recipe}
-          image={(recipe.imagePath && life.images[recipe.imagePath]) || recipe.imageUrl}
-          onCook={() => {
-            history.pushState({ recipesView: "cook", id: recipe.id }, "");
-            setScreen({ name: "cook", id: recipe.id });
-          }}
-          onEdit={() => {
-            history.pushState({ recipesView: "edit", id: recipe.id }, "");
-            setScreen({ name: "edit", id: recipe.id });
-          }}
-          onBack={goBack}
-        />
-      ) : null}
-      {screen.name === "edit" ? (
-        <Editor
-          key={screen.draft?.id ?? screen.id ?? "new"}
-          initial={screen.draft ?? recipe}
-          review={Boolean(screen.draft)}
-          seedPhoto={screen.photo}
-          onCancel={() => setScreen(screen.draft ? { name: "import" } : recipe ? { name: "recipe", id: recipe.id } : { name: "library" })}
-          onSave={async (next, photo) => {
-            await life.saveRecipe(next, photo);
-            if (history.state?.recipesView === "edit") history.replaceState({ recipesView: "recipe", id: next.id }, "");
-            else history.pushState({ recipesView: "recipe", id: next.id }, "");
-            setScreen({ name: "recipe", id: next.id });
-          }}
-        />
+      {showLibrary || screen.name === "recipe" || screen.name === "edit" ? (
+        <div className="recipes-split">
+          <div className="recipes-master">{showLibrary ? <Library selectedId={selectedId} onOpen={openRecipe} onCreate={() => setScreen({ name: "edit", id: null })} /> : null}</div>
+          <div className="recipes-detail">
+            {split && screen.name === "library" ? <p className="lede recipes-placeholder">Choose a recipe.</p> : null}
+            {screen.name === "recipe" && recipe ? (
+              <RecipeView
+                recipe={recipe}
+                image={(recipe.imagePath && life.images[recipe.imagePath]) || recipe.imageUrl}
+                onCook={() => {
+                  history.pushState({ recipesView: "cook", id: recipe.id }, "");
+                  setScreen({ name: "cook", id: recipe.id });
+                }}
+                onEdit={() => {
+                  history.pushState({ recipesView: "edit", id: recipe.id }, "");
+                  setScreen({ name: "edit", id: recipe.id });
+                }}
+                onBack={goBack}
+              />
+            ) : null}
+            {screen.name === "edit" ? (
+              <Editor
+                key={screen.draft?.id ?? screen.id ?? "new"}
+                initial={screen.draft ?? recipe}
+                review={Boolean(screen.draft)}
+                seedPhoto={screen.photo}
+                onCancel={() => setScreen(screen.draft ? { name: "import" } : recipe ? { name: "recipe", id: recipe.id } : { name: "library" })}
+                onSave={async (next, photo) => {
+                  await life.saveRecipe(next, photo);
+                  if (history.state?.recipesView === "edit") history.replaceState({ recipesView: "recipe", id: next.id }, "");
+                  else history.pushState({ recipesView: "recipe", id: next.id }, "");
+                  setScreen({ name: "recipe", id: next.id });
+                }}
+              />
+            ) : null}
+          </div>
+        </div>
       ) : null}
       {screen.name === "cook" && recipe ? <Cook recipe={recipe} onClose={goBack} /> : null}
       {screen.name === "import" ? (
@@ -158,7 +182,7 @@ function stars(rating: number): string {
   return "★".repeat(rating);
 }
 
-function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate: () => void }) {
+function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen: (id: string) => void; onCreate: () => void }) {
   const { recipes, images } = useLife();
   const [query, setQuery] = useState("");
   const [course, setCourse] = useState("");
@@ -173,7 +197,7 @@ function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate:
     if (favourites && !recipe.favourite) return false;
     if (course && !recipeCourses(recipe).includes(course)) return false;
     if (main && !recipeMains(recipe).includes(main)) return false;
-    if (chef && recipeChef(recipe) !== chef) return false;
+    if (chef && !sameChef(recipeChef(recipe), chef)) return false;
     const haystack = `${recipe.name} ${recipe.tags.join(" ")} ${recipe.categories.join(" ")} ${recipeChef(recipe)} ${recipe.ingredients.map((item) => item.item).join(" ")}`.toLowerCase();
     return haystack.includes(query.trim().toLowerCase());
   });
@@ -218,21 +242,19 @@ function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate:
         </button>
       </div>
       {openFilter ? (
-        <div className="filter-sheet" role="group" aria-label={openFilter === "course" ? "Course" : openFilter === "main" ? "Main ingredient" : "Chef"}>
-          <button type="button" onClick={() => choose(openFilter, "")}>
-            Any
-          </button>
-          {(openFilter === "course" ? courses : openFilter === "main" ? mains : chefs).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={(openFilter === "course" ? course : openFilter === "main" ? main : chef) === option}
-              onClick={() => choose(openFilter, option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
+        <PickerSheet
+          label={openFilter === "course" ? "Course" : openFilter === "main" ? "Main ingredient" : "Chef"}
+          selected={openFilter === "course" ? course : openFilter === "main" ? main : chef}
+          options={
+            openFilter === "course"
+              ? courses.map((option) => ({ value: option, label: option }))
+              : openFilter === "main"
+                ? mains.map((option) => ({ value: option, label: option }))
+                : chefs.map((option) => ({ value: option.name, label: `${option.name} (${option.count})` }))
+          }
+          onChoose={(value) => choose(openFilter, value)}
+          onClose={() => setOpenFilter("")}
+        />
       ) : null}
       {active.length > 0 ? (
         <div className="filter-pills">
@@ -261,7 +283,7 @@ function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate:
           {shown.map((recipe) => {
             const photo = (recipe.imagePath && images[recipe.imagePath]) || recipe.imageUrl;
             return (
-              <button key={recipe.id} type="button" className="recipe-card" onClick={() => onOpen(recipe.id)}>
+              <button key={recipe.id} type="button" className={recipe.id === selectedId ? "recipe-card is-open" : "recipe-card"} onClick={() => onOpen(recipe.id)}>
                 {photo ? <img src={photo} alt="" /> : <span className="recipe-fallback">{recipe.name.slice(0, 1)}</span>}
                 <span className="recipe-card-body">
                   <span className="tile-name">{recipe.name}</span>
@@ -282,6 +304,54 @@ function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate:
   );
 }
 
+function PickerSheet({
+  label,
+  options,
+  selected,
+  onChoose,
+  onClose,
+}: {
+  label: string;
+  options: Array<{ value: string; label: string }>;
+  selected: string;
+  onChoose: (value: string) => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="picker-sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(event) => event.stopPropagation()}>
+        <div className="sheet-grab" aria-hidden="true" />
+        <p className="sheet-title">{label}</p>
+        <div className="sheet-list">
+          <button type="button" aria-pressed={selected === ""} onClick={() => onChoose("")}>
+            Any
+          </button>
+          {options.map((option) => (
+            <button key={option.value} type="button" aria-pressed={selected === option.value} onClick={() => onChoose(option.value)}>
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function shareStatus(result: ShareResult): string {
+  if (result === "shared") return "Shared.";
+  if (result === "copied") return "Saved the card on this phone. The words are copied as well.";
+  if (result === "downloaded") return "Saved the card on this phone.";
+  return "";
+}
+
 function RecipeView({
   recipe,
   image,
@@ -298,8 +368,25 @@ function RecipeView({
   const life = useLife();
   const [servings, setServings] = useState(recipe.servings || 1);
   const [ticked, setTicked] = useState<string[]>([]);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareMessage, setShareMessage] = useState("");
+  const [sharing, setSharing] = useState(false);
   const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
   const photo = image || recipe.imageUrl;
+
+  const share = async (format: ShareFormat) => {
+    setSharing(true);
+    setShareMessage("");
+    try {
+      const result = await shareRecipeCard({ recipe, servings, photo, format });
+      setShareOpen(false);
+      setShareMessage(shareStatus(result));
+    } catch {
+      setShareMessage("Could not make the card on this phone.");
+    } finally {
+      setSharing(false);
+    }
+  };
 
   return (
     <article className="recipe-view">
@@ -341,7 +428,35 @@ function RecipeView({
         >
           {recipe.favourite ? "Unfavourite" : "Favourite"}
         </button>
+        <button type="button" className="btn btn-quiet" onClick={() => setShareOpen(true)} disabled={sharing}>
+          Share
+        </button>
       </div>
+      {shareMessage ? (
+        <p className="sync-line" role="status">
+          {shareMessage}
+        </p>
+      ) : null}
+      {shareOpen ? (
+        <div className="sheet-backdrop" onClick={() => setShareOpen(false)}>
+          <div className="picker-sheet" role="dialog" aria-modal="true" aria-label="Share recipe" onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-grab" aria-hidden="true" />
+            <p className="sheet-title">Share</p>
+            <p className="lede">A card made on this phone, with the words as well. Nothing is uploaded.</p>
+            <div className="sheet-list">
+              <button type="button" disabled={sharing} onClick={() => void share("a4")}>
+                PDF, A4
+              </button>
+              <button type="button" disabled={sharing} onClick={() => void share("a5")}>
+                PDF, A5
+              </button>
+              <button type="button" disabled={sharing} onClick={() => void share("png")}>
+                Image
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <h3>Ingredients</h3>
       <RemindersButton
         lines={recipe.ingredients

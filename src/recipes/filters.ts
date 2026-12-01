@@ -73,7 +73,7 @@ function chefFromNotes(notes: string): string {
     const match = line.trim().match(/^source\s*:\s*(.+)$/i);
     if (!match) continue;
     const value = match[1].trim();
-    if (value && !/^https?:\/\//i.test(value)) return value;
+    if (value) return value;
   }
   return "";
 }
@@ -86,17 +86,159 @@ function chefFromUrl(url: string): string {
   }
 }
 
+const SITE_NAMES: Record<string, string> = {
+  "allrecipes.com": "Allrecipes",
+  "bbcgoodfood.com": "BBC Good Food",
+  "bbc.co.uk": "BBC",
+  "bbc.com": "BBC",
+  "foodnetwork.com": "Food Network",
+  "foodnetwork.co.uk": "Food Network",
+  "seriouseats.com": "Serious Eats",
+  "bonappetit.com": "Bon Appétit",
+  "cooking.nytimes.com": "NYT Cooking",
+  "nytimes.com": "New York Times",
+  "theguardian.com": "The Guardian",
+  "guardian.co.uk": "The Guardian",
+  "jamieoliver.com": "Jamie Oliver",
+  "ottolenghi.co.uk": "Ottolenghi",
+  "deliaonline.com": "Delia Online",
+  "nigella.com": "Nigella",
+  "deliciousmagazine.co.uk": "Delicious",
+  "olivemagazine.com": "Olive",
+  "greatbritishchefs.com": "Great British Chefs",
+  "waitrose.com": "Waitrose",
+  "tesco.com": "Tesco",
+  "sainsburys.co.uk": "Sainsbury's",
+  "mob.co.uk": "Mob",
+  "youtube.com": "YouTube",
+  "youtu.be": "YouTube",
+  "rickstein.com": "Rick Stein",
+  "channel4.com": "Channel 4",
+  "epicurious.com": "Epicurious",
+  "simplyrecipes.com": "Simply Recipes",
+  "recipetineats.com": "RecipeTin Eats",
+  "thekitchn.com": "The Kitchn",
+  "food52.com": "Food52",
+  "halfbakedharvest.com": "Half Baked Harvest",
+  "budgetbytes.com": "Budget Bytes",
+  "skinnytaste.com": "Skinnytaste",
+  "minimalistbaker.com": "Minimalist Baker",
+  "cookieandkate.com": "Cookie and Kate",
+  "goodhousekeeping.com": "Good Housekeeping",
+  "delish.com": "Delish",
+  "taste.com.au": "Taste",
+};
+
+const CHEF_STOP = /^(n\/?a|none|unknown|source|recipe|adapted|notes?|ingredients?|method|serves|servings|prep|cook|http|https|www)$/i;
+const NAME_WORD = /^(?:[A-ZÀ-ÖØ-Þ][\p{L}'’.-]*|de|da|di|du|van|von|la|le|of|and|&)$/u;
+
+function looksLikeDomain(value: string): boolean {
+  return /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(value);
+}
+
+function looksLikeName(value: string): boolean {
+  const words = value.split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.length <= 4 && words.every((word) => NAME_WORD.test(word)) && !CHEF_STOP.test(value);
+}
+
+function tidyDomain(host: string): string {
+  const cleaned = host.toLowerCase().replace(/^www\./, "").split("/")[0];
+  if (SITE_NAMES[cleaned]) return SITE_NAMES[cleaned];
+  const label = cleaned.replace(/\.(co|com|org|net|uk|au|nz)\.[a-z]{2}$/i, "").replace(/\.[a-z]{2,}$/i, "");
+  const stem = label.split(".").pop() ?? label;
+  if (SITE_NAMES[stem]) return SITE_NAMES[stem];
+  if (SITE_NAMES[`${stem}.com`]) return SITE_NAMES[`${stem}.com`];
+  if (!stem || stem.length > 28) return "";
+  return stem
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function presentChef(value: string): string {
+  const letters = [...value].filter((char) => /\p{L}/u.test(char));
+  const uppers = letters.filter((char) => char !== char.toLowerCase() && char === char.toUpperCase());
+  if (letters.length > 0 && uppers.length === 0) {
+    return value
+      .split(/\s+/)
+      .map((word, index) => (index > 0 && /^(de|da|di|du|van|von|la|le|of|and)$/i.test(word) ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1)))
+      .join(" ");
+  }
+  return value;
+}
+
+function keepChef(value: string): boolean {
+  if (!value || value.length > 40) return false;
+  if (!/\p{L}/u.test(value)) return false;
+  if (/https?:|www\.|@/i.test(value)) return false;
+  const words = value.split(/\s+/);
+  if (words.length > 5) return false;
+  if (CHEF_STOP.test(value)) return false;
+  if (/^\d/.test(value)) return false;
+  if (/\b(tbsp|tsp|grams?|minutes?|ingredients?|method|adapted)\b/i.test(value)) return false;
+  return true;
+}
+
+/** Person or site name only. Cuts a source line down, tidies domains, and drops leftovers. */
+export function normaliseChef(raw: string): string {
+  let text = raw.replace(/https?:\/\/\S+/gi, " ").replace(/\bwww\.\S+/gi, " ");
+  text = text.replace(/\s+/g, " ").trim().replace(/[\s|–—-]+$/g, "").trim();
+  const cut = text.split(/\s+[–—]\s+|\s+-\s+|\s*\|\s*/)[0]?.trim() ?? "";
+  if (cut) text = cut;
+  const colon = text.indexOf(":");
+  if (colon > 0) {
+    const left = text.slice(0, colon).trim();
+    if (!looksLikeName(left)) return "";
+    text = left;
+  }
+  text = text.replace(/^[\s,;–—|.-]+|[\s,;–—|.-]+$/g, "").trim();
+  if (looksLikeDomain(text)) text = tidyDomain(text);
+  if (!keepChef(text)) return "";
+  return presentChef(text);
+}
+
+function preferChefCasing(current: string, next: string): string {
+  const rank = (value: string) => {
+    const letters = [...value].filter((char) => /\p{L}/u.test(char));
+    const uppers = letters.filter((char) => char !== char.toLowerCase() && char === char.toUpperCase()).length;
+    if (letters.length > 1 && uppers === letters.length) return 1;
+    if (uppers === 0) return 0;
+    return 2;
+  };
+  return rank(next) > rank(current) ? next : current;
+}
+
 /**
  * Chef for the filter. Uses author when the file has one.
- * Otherwise reads a "Source: Name" line in notes, then the source URL's domain.
- * This does not write anything back to life-data.
+ * Otherwise reads a "Source:" line in notes, then the source URL's domain.
+ * The name is normalised on the phone. Nothing is written back to life-data.
  */
 export function recipeChef(recipe: Recipe): string {
   const author = recipe.author?.trim();
-  if (author) return author;
-  return chefFromNotes(recipe.notes ?? "") || chefFromUrl(recipe.sourceUrl ?? "");
+  const named = author ? normaliseChef(author) : "";
+  if (named) return named;
+  return normaliseChef(chefFromNotes(recipe.notes ?? "")) || normaliseChef(chefFromUrl(recipe.sourceUrl ?? ""));
 }
 
-export function chefOptions(recipes: Recipe[]): string[] {
-  return unique(recipes.map(recipeChef)).sort((a, b) => a.localeCompare(b));
+export function sameChef(a: string, b: string): boolean {
+  return a.localeCompare(b, "en", { sensitivity: "accent" }) === 0;
+}
+
+export type ChefOption = { name: string; count: number };
+
+export function chefOptions(recipes: Recipe[]): ChefOption[] {
+  const groups = new Map<string, ChefOption>();
+  for (const recipe of recipes) {
+    const name = recipeChef(recipe);
+    if (!name) continue;
+    const key = name.toLocaleLowerCase("en");
+    const existing = groups.get(key);
+    if (!existing) groups.set(key, { name, count: 1 });
+    else {
+      existing.count += 1;
+      existing.name = preferChefCasing(existing.name, name);
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 }
