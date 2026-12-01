@@ -1146,7 +1146,6 @@ function Planner({ onOpen }: { onOpen: (id: string) => void }) {
 
 function RemindersButton({ lines }: { lines: string[] }) {
   const life = useLife();
-  const [help, setHelp] = useState(false);
   const text = reminderText(lines);
 
   const send = async () => {
@@ -1161,32 +1160,9 @@ function RemindersButton({ lines }: { lines: string[] }) {
 
   return (
     <div className="reminders">
-      <div className="action-bar">
-        <button type="button" className="btn btn-quiet" onClick={() => void send()} disabled={!text}>
-          Add to Reminders
-        </button>
-        <button type="button" className="text-link" onClick={() => setHelp((open) => !open)}>
-          Set up once
-        </button>
-      </div>
-      {help ? <RemindersHelp /> : null}
-    </div>
-  );
-}
-
-function RemindersHelp() {
-  return (
-    <div className="filter-sheet reminders-help">
-      <p>The app cannot write to Reminders. It opens a Shortcut named Add to Shopping. Make that Shortcut once. There is no share link.</p>
-      <ol>
-        <li>In Reminders, tap Add List and name it Shopping.</li>
-        <li>In Shortcuts, tap + and name the shortcut Add to Shopping.</li>
-        <li>Add Receive. Set the input to Text.</li>
-        <li>Add Split Text. Split by New Lines.</li>
-        <li>Add Repeat with Each.</li>
-        <li>Inside the repeat, add Add New Reminder. Set the text to Repeat Item and the list to Shopping.</li>
-        <li>Tap Done.</li>
-      </ol>
+      <button type="button" className="btn btn-quiet" onClick={() => void send()} disabled={!text}>
+        Add to Reminders
+      </button>
     </div>
   );
 }
