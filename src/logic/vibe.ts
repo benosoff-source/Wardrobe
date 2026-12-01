@@ -3,7 +3,14 @@ import { luminance } from "./colors";
 
 export type Vibe = "Fun" | "Smarter" | "Casual";
 
-const SMARTER_IDS = new Set(["black-herringbone", "grey-service-works", "coat-reiss", "shoes-brisbane", "shoes-vivos"]);
+const SMARTER_IDS = new Set([
+  "black-herringbone",
+  "grey-service-works",
+  "coat-reiss",
+  "shoes-brisbane",
+  "shoes-vivos",
+  "jacket-navy-blazer",
+]);
 
 /**
  * One word for a suggested piece.

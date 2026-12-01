@@ -3,6 +3,7 @@ import {
   COATS,
   FLEECES,
   HATS,
+  JACKETS,
   KNITS,
   SHOES,
   SOCKS,
@@ -34,13 +35,61 @@ import {
 } from "./outfit";
 import { itemVibe } from "./vibe";
 
-const all = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...COATS, ...HATS, ...SHOES, ...SOCKS];
+const all = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...JACKETS, ...COATS, ...HATS, ...SHOES, ...SOCKS];
 
 function layers(trousers: Trouser, tee: Item | null): Item[] {
   return knitChoices(trousers, tee);
 }
 
 describe("wardrobe data", () => {
+  it("adds the seven owned outer layers in one slot each", () => {
+    const owned = [
+      ["jacket-navy-blazer", "Navy textured blazer"],
+      ["jacket-navy-cpo", "Navy wool shirt jacket"],
+      ["fleece-burgundy-boucle", "Burgundy boucle overshirt"],
+      ["jacket-navy-linen", "Navy linen overshirt"],
+      ["jacket-navy-chore", "Navy chore jacket"],
+      ["knit-charcoal-cardigan", "Charcoal flecked cardigan"],
+      ["fleece-blue-melange", "Blue melange fleece"],
+    ] as const;
+    for (const [id, name] of owned) {
+      const item = all.find((piece) => piece.id === id);
+      expect(item?.name, id).toBe(name);
+      expect(item?.arriving, id).toBeUndefined();
+    }
+    const jacketIds = JACKETS.map((item) => item.id);
+    expect(jacketIds).toEqual([
+      "jacket-blouson",
+      "jacket-navy-blazer",
+      "jacket-navy-cpo",
+      "jacket-navy-linen",
+      "jacket-navy-chore",
+    ]);
+    expect(JACKETS.every((item) => item.jacket)).toBe(true);
+    expect(FLEECES.find((item) => item.id === "fleece-burgundy-boucle")?.pop).toBe("red");
+    expect(FLEECES.find((item) => item.id === "fleece-blue-melange")?.pop).toBeUndefined();
+    expect(KNITS.some((item) => item.id === "knit-charcoal-cardigan")).toBe(true);
+    expect(itemVibe(JACKETS.find((item) => item.id === "jacket-navy-blazer")!, "off-duty")).toBe("Smarter");
+    expect(itemVibe(JACKETS.find((item) => item.id === "jacket-navy-chore")!, "off-duty")).toBe("Casual");
+
+    const greyKnit = KNITS.find((item) => item.id === "knit-grey")!;
+    const burgundy = FLEECES.find((item) => item.id === "fleece-burgundy-boucle")!;
+    const navySweats = TROUSERS.find((item) => item.id === "uniqlo-wide-navy")!;
+    const offered = fleeceChoices(navySweats, TEES[0], greyKnit).map((item) => item.id);
+    for (const id of jacketIds) expect(offered, id).toContain(id);
+    expect(offered).toContain("fleece-burgundy-boucle");
+    expect(offered).toContain("fleece-blue-melange");
+    expect(offered.filter((id) => id.startsWith("jacket-navy") || id === "jacket-navy-blazer").length).toBe(4);
+    const hats = hatChoices(navySweats, TEES[0], greyKnit, burgundy).map((item) => item.id);
+    expect(hats).not.toContain("hat-orange");
+    expect(hats).not.toContain("hat-yankees");
+    expect(hats).toContain("hat-black-beanie");
+    const blue = TEES.find((item) => item.id === "tee-blue")!;
+    expect(fleeceChoices(navySweats, blue, greyKnit).some((item) => item.id === "fleece-blue-melange")).toBe(false);
+    expect(knitChoices(navySweats, TEES[0])[0]?.id).toBe("knit-grey");
+    expect(knitChoices(navySweats, TEES[0]).some((item) => item.id === "knit-charcoal-cardigan")).toBe(true);
+  });
+
   it("keeps every id unique", () => {
     const ids = all.map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);

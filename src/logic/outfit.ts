@@ -82,7 +82,7 @@ export function blocked(trousers: Trouser, chosen: Item[], candidate: Item): boo
 export function washesOut(tee: Item, knit: Item): boolean {
   if (tee.id === "tee-cream" && knit.id === "fleece-cream") return true;
   if (tee.id === "tee-cream" && knit.id === "knit-oatmeal") return true;
-  if (tee.id === "tee-blue" && knit.id === "fleece-columbia") return true;
+  if (tee.id === "tee-blue" && (knit.id === "fleece-columbia" || knit.id === "fleece-blue-melange")) return true;
   if (tee.id === "tee-blue" && knit.id === "knit-passenger") return true;
   if (tee.id === "tee-green" && knit.id === "knit-olive-cardigan") return true;
   return false;
@@ -149,6 +149,18 @@ function creamBase(trousers: Trouser | null | undefined): boolean {
     trousers.id === "uniqlo-wide-grey" ||
     trousers.id === "grey-service-works" ||
     trousers.id === "uniqlo-pleated-barrel-brown"
+  );
+}
+
+/** Burgundy is the soft pop on navy, grey, cream, and olive. It still uses the one pop. */
+function burgundyGround(trousers: Trouser | null, tee: Item | null): boolean {
+  if (tee?.id === "tee-cream") return true;
+  if (!trousers) return false;
+  return (
+    isNavyBottom(trousers) ||
+    isGreenBase(trousers) ||
+    trousers.id === "uniqlo-wide-grey" ||
+    trousers.id === "grey-service-works"
   );
 }
 
@@ -255,7 +267,15 @@ function isTonalNavy(trousers: Trouser | null, look: HatLook): boolean {
   if (!isNavyBottom(trousers)) return false;
   const layers = [look.tee, look.knit, look.fleece, look.coat].filter((item): item is Item => item != null);
   if (layers.length === 0) return false;
-  const tonal = new Set(["tee-blue", "tee-black", "knit-black-cardigan", "fleece-columbia", "coat-reiss", "coat-barbour"]);
+  const tonal = new Set([
+    "tee-blue",
+    "tee-black",
+    "knit-black-cardigan",
+    "fleece-columbia",
+    "fleece-blue-melange",
+    "coat-reiss",
+    "coat-barbour",
+  ]);
   if (!layers.every((item) => tonal.has(item.id))) return false;
   return layers.some((item) => item.id === "tee-blue" || item.id === "fleece-columbia" || item.id === "coat-reiss");
 }
@@ -363,7 +383,8 @@ function midScore(trousers: Trouser | null, item: Item, tee: Item | null, group:
   let score = knitScore(trousers, tee, item, group);
   if (isNavyBottom(trousers) && item.id === "fleece-rust") score += 8;
   if (trousers?.id === "edwin-jeans" && item.id === "fleece-cream") score += 5;
-  if (trousers?.id === "edwin-jeans" && item.id === "fleece-columbia") score -= 6;
+  if (trousers?.id === "edwin-jeans" && (item.id === "fleece-columbia" || item.id === "fleece-blue-melange")) score -= 6;
+  if (item.id === "fleece-burgundy-boucle" && burgundyGround(trousers, tee)) score += 7;
   return score;
 }
 
