@@ -259,7 +259,7 @@ export const FLEECES: Item[] = [
 /**
  * One mid layer: a fleece or one of these jackets, never both.
  * The blouson and the navy shirt jacket are the short outer layer: over a knit, under a coat.
- * The blazer, linen overshirt, and chore jacket share that same choice, so they do not stack.
+ * The blazer and the chore jacket share that same choice, so they do not stack.
  */
 export const JACKETS: Item[] = [
   {
@@ -288,14 +288,6 @@ export const JACKETS: Item[] = [
     jacket: true,
   },
   {
-    id: "jacket-navy-linen",
-    name: "Navy linen overshirt",
-    color: "#1C3048",
-    colorName: "Navy",
-    texture: "weave",
-    jacket: true,
-  },
-  {
     id: "jacket-navy-chore",
     name: "Navy chore jacket",
     color: "#1E3348",
@@ -312,6 +304,14 @@ export const COATS: Coat[] = [
   { id: "coat-barbour", name: "Black Barbour", color: "#111111", colorName: "Black", texture: "wax", length: "waist" },
   { id: "coat-reiss", name: "Navy Reiss coat", color: "#1F2A44", colorName: "Navy", texture: "sheen", length: "long" },
   { id: "coat-sheepskin", name: "Sheepskin bomber", color: "#6B4A32", colorName: "Brown", texture: "sheepskin", length: "waist" },
+  {
+    id: "coat-navy-mac",
+    name: "Navy smart spring/autumn jacket",
+    color: "#1C3048",
+    colorName: "Navy",
+    texture: "sheen",
+    length: "waist",
+  },
 ];
 
 export const HATS: Item[] = [

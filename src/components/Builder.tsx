@@ -77,11 +77,13 @@ function Tile({
   selected,
   group,
   onSelect,
+  context,
 }: {
   item: Item;
   selected: boolean;
   group: PairGroup;
   onSelect: () => void;
+  context?: { trousers?: { id: string } | null; shoe?: { id: string } | null; coat?: { id: string } | null };
 }) {
   const note = noteFor(item, group);
   return (
@@ -99,7 +101,7 @@ function Tile({
         </span>
       ) : null}
       <span className="tile-body">
-        <span className="vibe">{itemVibe(item, group)}</span>
+        <span className="vibe">{itemVibe(item, group, context)}</span>
         <span className="tile-name">{item.name}</span>
         {note ? <span className="tile-note">{note}</span> : null}
       </span>
@@ -351,11 +353,12 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     setKnitSkipped(look.knitSkipped);
     const legacyJacket = look.coatId === "coat-blouson";
     const movedMelange = !look.fleeceSkipped && look.fleeceId === "fleece-blue-melange";
+    const wasLinen = !look.fleeceSkipped && look.fleeceId === "jacket-navy-linen";
     setKnitId(look.knitSkipped ? null : look.knitId || (movedMelange ? "knit-blue-melange-cardigan" : null));
-    setFleeceId(look.fleeceSkipped || movedMelange ? null : legacyJacket ? "jacket-blouson" : look.fleeceId);
-    setFleeceSkipped(look.fleeceSkipped);
-    setCoatId(look.coatSkipped || legacyJacket ? null : look.coatId);
-    setCoatSkipped(look.coatSkipped);
+    setFleeceId(look.fleeceSkipped || movedMelange || wasLinen ? null : legacyJacket ? "jacket-blouson" : look.fleeceId);
+    setFleeceSkipped(wasLinen ? true : look.fleeceSkipped);
+    setCoatId(wasLinen ? "coat-navy-mac" : look.coatSkipped || legacyJacket ? null : look.coatId);
+    setCoatSkipped(wasLinen ? false : look.coatSkipped);
     setHatId(look.hatSkipped ? null : look.hatId);
     setHatSkipped(look.hatSkipped);
     setShoeId(look.shoeId);
@@ -742,7 +745,14 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
                   <NoneToday selected={fleeceSkipped && !fleece} onSelect={skipFleece} />
                   <div className="tiles">
                     {fleeces.map((item) => (
-                      <Tile key={item.id} item={item} selected={fleeceId === item.id} group={group} onSelect={() => pickFleece(item)} />
+                      <Tile
+                        key={item.id}
+                        item={item}
+                        selected={fleeceId === item.id}
+                        group={group}
+                        context={{ trousers, shoe, coat }}
+                        onSelect={() => pickFleece(item)}
+                      />
                     ))}
                   </div>
                 </section>

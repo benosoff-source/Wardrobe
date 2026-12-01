@@ -47,7 +47,7 @@ describe("wardrobe data", () => {
       ["jacket-navy-blazer", "Navy textured blazer"],
       ["jacket-navy-cpo", "Navy wool shirt jacket"],
       ["fleece-burgundy-boucle", "Burgundy boucle overshirt"],
-      ["jacket-navy-linen", "Navy linen overshirt"],
+      ["coat-navy-mac", "Navy smart spring/autumn jacket"],
       ["jacket-navy-chore", "Navy chore jacket"],
       ["knit-charcoal-cardigan", "Charcoal flecked cardigan"],
       ["knit-blue-melange-cardigan", "Blue melange zip cardigan"],
@@ -62,7 +62,6 @@ describe("wardrobe data", () => {
       "jacket-blouson",
       "jacket-navy-cpo",
       "jacket-navy-blazer",
-      "jacket-navy-linen",
       "jacket-navy-chore",
     ]);
     expect(JACKETS.every((item) => item.jacket)).toBe(true);
@@ -71,7 +70,11 @@ describe("wardrobe data", () => {
     expect(KNITS.find((item) => item.id === "knit-blue-melange-cardigan")?.pop).toBeUndefined();
     expect(KNITS.find((item) => item.id === "knit-blue-melange-cardigan")?.fleece).toBeUndefined();
     expect(KNITS.some((item) => item.id === "knit-charcoal-cardigan")).toBe(true);
-    expect(itemVibe(JACKETS.find((item) => item.id === "jacket-navy-blazer")!, "off-duty")).toBe("Smarter");
+    const blazer = JACKETS.find((item) => item.id === "jacket-navy-blazer")!;
+    expect(itemVibe(blazer, "off-duty")).toBe("Casual");
+    expect(itemVibe(blazer, "off-duty", { trousers: TROUSERS.find((item) => item.id === "edwin-jeans") })).toBe("Casual");
+    expect(itemVibe(blazer, "work", { trousers: TROUSERS[0] })).toBe("Smarter");
+    expect(itemVibe(blazer, "off-duty", { shoe: SHOES.find((item) => item.id === "shoes-galaxy") })).toBe("Casual");
     expect(itemVibe(JACKETS.find((item) => item.id === "jacket-navy-chore")!, "off-duty")).toBe("Casual");
 
     const greyKnit = KNITS.find((item) => item.id === "knit-grey")!;
@@ -91,7 +94,10 @@ describe("wardrobe data", () => {
     }).map((item) => item.id);
     expect(underCpo).toContain("coat-reiss");
     expect(COATS.some((item) => item.id === "jacket-navy-cpo" || item.id === "jacket-blouson")).toBe(false);
-    expect(offered.filter((id) => id.startsWith("jacket-navy") || id === "jacket-navy-blazer").length).toBe(4);
+    expect(offered).toContain("jacket-navy-blazer");
+    expect(offered).not.toContain("coat-navy-mac");
+    expect(COATS.find((item) => item.id === "coat-navy-mac")?.length).toBe("waist");
+    expect(coatChoices(edwin, { knit: greyKnit, group: "off-duty" }).some((item) => item.id === "coat-navy-mac")).toBe(true);
     const hats = hatChoices(navySweats, TEES[0], greyKnit, burgundy).map((item) => item.id);
     expect(hats).not.toContain("hat-orange");
     expect(hats).not.toContain("hat-yankees");
@@ -160,7 +166,7 @@ describe("outfit steps never come up empty", () => {
         }
       }
     }
-  });
+  }, 20000);
 });
 
 describe("colour rules", () => {

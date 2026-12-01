@@ -210,6 +210,7 @@ export function coatScore(trousers: Trouser | null, coat: Coat, look: CoatLook =
     score -= 5;
   }
   if (trousers?.id === "vuori-joggers" && coat.id === "coat-reiss" && look.fleece) score -= 2;
+  if (coat.id === "coat-navy-mac" && group === "off-duty") score += 2;
 
   if (coat.length === "long") {
     if (group === "work") score += 3;
