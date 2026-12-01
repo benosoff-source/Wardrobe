@@ -1091,7 +1091,8 @@ h3 {
 
 .life-soon { padding-top: 28px; }
 
-.today-outfit { padding-top: 12px; }
+.today-outfit { padding-top: 36px; }
+.stage-figure { padding-top: 20px; }
 .today-outfit .step-title em { font-style: italic; font-weight: 500; }
 .today-fresh { min-height: 44px; padding: 0 8px; }
 
@@ -1120,8 +1121,8 @@ h3 {
 }
 
 .stage-figure { max-width: 200px; margin: 0 auto 8px; }
-.figure { margin: 0 auto 8px; }
-.figure svg { width: 100%; height: auto; display: block; }
+.figure { margin: 8px auto 12px; padding-top: 8px; overflow: visible; }
+.figure svg { width: 100%; height: auto; display: block; overflow: visible; }
 .rail .figure { max-width: 150px; }
 .finale .figure { max-width: 240px; }
 .look-form, .saved-list, .outfit-diary { margin-top: 8px; }

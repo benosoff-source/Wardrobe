@@ -23,38 +23,58 @@ export type FigureLook = {
   sock: Sock | null;
 };
 
-/** Solid torso with sleeves that leave the shoulder. Neck and hem are the y of the crew and the waist. */
-function torso(neck: number, hem: number, cuff: number): string {
+/**
+ * One filled silhouette: crew neck, shoulders flowing into the sleeves, then the side seams.
+ * The path does not cross itself, so the garment colour fills the torso rather than only the trim.
+ */
+function longSleeves(neck: number, hem: number): string {
   return [
-    `M 88 ${neck}`,
-    `C 74 ${neck + 4} 58 ${neck + 8} 48 ${neck + 16}`,
-    `C 30 ${neck + 36} 24 ${cuff - 16} 30 ${cuff}`,
-    `L 48 ${cuff + 8}`,
-    `C 44 ${cuff - 18} 56 ${neck + 34} 70 ${neck + 22}`,
-    `L 72 ${hem}`,
-    `L 128 ${hem}`,
-    `L 130 ${neck + 22}`,
-    `C 144 ${neck + 34} 156 ${cuff - 18} 152 ${cuff + 8}`,
-    `L 170 ${cuff}`,
-    `C 176 ${cuff - 16} 170 ${neck + 36} 152 ${neck + 16}`,
-    `C 142 ${neck + 8} 126 ${neck + 4} 112 ${neck}`,
-    `Q 100 ${neck + 12} 88 ${neck}`,
+    `M 86 ${neck + 2}`,
+    `C 78 ${neck - 2} 62 ${neck + 6} 50 ${neck + 18}`,
+    `C 36 ${neck + 40} 32 ${hem - 28} 36 ${hem - 8}`,
+    `L 52 ${hem - 2}`,
+    `C 48 ${hem - 24} 58 ${neck + 36} 72 ${neck + 24}`,
+    `L 74 ${hem}`,
+    `L 126 ${hem}`,
+    `L 128 ${neck + 24}`,
+    `C 142 ${neck + 36} 152 ${hem - 24} 148 ${hem - 2}`,
+    `L 164 ${hem - 8}`,
+    `C 168 ${hem - 28} 164 ${neck + 40} 150 ${neck + 18}`,
+    `C 138 ${neck + 6} 122 ${neck - 2} 114 ${neck + 2}`,
+    `Q 100 ${neck + 14} 86 ${neck + 2}`,
+    "Z",
+  ].join(" ");
+}
+
+function shortSleeves(neck: number, hem: number): string {
+  return [
+    `M 86 ${neck + 2}`,
+    `C 76 ${neck} 64 ${neck + 10} 58 ${neck + 22}`,
+    `L 64 ${neck + 40}`,
+    `L 76 ${neck + 36}`,
+    `L 78 ${hem}`,
+    `L 122 ${hem}`,
+    `L 124 ${neck + 36}`,
+    `L 136 ${neck + 40}`,
+    `L 142 ${neck + 22}`,
+    `C 136 ${neck + 10} 124 ${neck} 114 ${neck + 2}`,
+    `Q 100 ${neck + 14} 86 ${neck + 2}`,
     "Z",
   ].join(" ");
 }
 
 function legPath(leg: ReturnType<typeof trouserShape>): string {
-  if (leg === "wide") return "M64 196 L36 340 L84 346 L98 198 L102 198 L116 346 L164 340 L136 196 Z";
-  if (leg === "barrel") return "M72 196 C46 240 42 292 62 340 L90 346 C100 304 100 250 98 198 L102 198 C100 250 100 304 110 346 L138 340 C158 292 154 240 128 196 Z";
-  if (leg === "jogger") return "M72 196 C58 244 74 306 86 334 L98 348 L100 198 L100 198 L102 348 L114 334 C126 306 142 244 128 196 Z";
-  return "M76 196 L66 340 L94 346 L99 198 L101 198 L106 346 L134 340 L124 196 Z";
+  if (leg === "wide") return "M62 198 L40 328 L86 330 L98 200 L102 200 L114 330 L160 328 L138 198 Z";
+  if (leg === "barrel") return "M70 198 C48 236 44 286 64 328 L90 330 C98 292 100 246 98 200 L102 200 C100 246 102 292 110 330 L136 328 C156 286 152 236 130 198 Z";
+  if (leg === "jogger") return "M72 198 C60 240 72 292 82 318 L96 330 L100 200 L100 200 L104 330 L118 318 C128 292 140 240 128 198 Z";
+  return "M74 198 L66 328 L92 330 L99 200 L101 200 L108 330 L134 328 L126 198 Z";
 }
 
 function Cloth({ d, item, pid }: { d: string; item: Item; pid: string }) {
   const { hi } = threadColors(item.color);
   return (
-    <g>
-      <path d={d} fill={item.color} stroke={hi} strokeWidth="1.15" strokeLinejoin="round" />
+    <g data-item={item.id}>
+      <path d={d} fill={item.color} stroke={hi} strokeWidth="1.1" strokeLinejoin="round" />
       {item.texture !== "plain" ? (
         <>
           <TexturePattern id={pid} color={item.color} texture={item.texture} motif={item.motif} />
@@ -65,55 +85,69 @@ function Cloth({ d, item, pid }: { d: string; item: Item; pid: string }) {
   );
 }
 
-type Layer = { item: Item; neck: number; hem: number; cuff: number; long?: boolean };
-
 export function Figure({ look, caption }: { look: FigureLook; caption?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const leg = trouserShape(look.trousers);
-  const long = look.coat?.length === "long";
-  const layers: Layer[] = [];
-  if (look.tee) layers.push({ item: look.tee, neck: 96, hem: 206, cuff: 214 });
-  if (look.knit) layers.push({ item: look.knit, neck: 108, hem: 198, cuff: 206 });
-  if (look.fleece) layers.push({ item: look.fleece, neck: 116, hem: 190, cuff: 198 });
-  if (look.coat) layers.push({ item: look.coat, neck: 124, hem: long ? 292 : 214, cuff: long ? 250 : 210, long });
-  const outer = layers[layers.length - 1];
-  const under = layers.length > 1 ? layers[layers.length - 2] : undefined;
+  const outer = look.coat ?? look.fleece ?? look.knit ?? look.tee;
+  const under = look.coat ? (look.fleece ?? look.knit ?? look.tee) : look.fleece ? (look.knit ?? look.tee) : look.knit ? look.tee : null;
+  const short = outer === look.tee && !look.knit && !look.fleece && !look.coat;
   const beanie = look.hat?.id.includes("beanie");
   const cap = !!look.hat && !beanie;
+  const neck = look.coat ? 118 : look.fleece ? 112 : look.knit ? 106 : 100;
+  const hem = look.coat?.length === "long" ? 286 : look.coat ? 210 : look.fleece ? 196 : look.knit ? 188 : 184;
 
   return (
-    <figure className="figure" data-figure={leg} data-knit={look.knit ? "solid" : "none"} style={FIGURE_STYLE}>
-      <svg viewBox="0 0 200 430" role="img" aria-label={caption ?? "Outfit on a figure"}>
-        <ellipse cx="100" cy="408" rx="50" ry="7" fill="#1b1915" opacity="0.08" />
-        {look.sock ? (
-          <g>
-            <Cloth d="M76 336 L74 350 L98 352 L96 338 Z" item={look.sock} pid={`${uid}sockl`} />
-            <Cloth d="M104 338 L102 352 L126 350 L124 336 Z" item={look.sock} pid={`${uid}sockr`} />
-          </g>
-        ) : null}
-        {look.trousers ? <Cloth d={legPath(leg)} item={look.trousers} pid={`${uid}leg`} /> : null}
-        {leg === "jogger" && look.trousers ? (
-          <path d="M84 330 H100 V348 H84 Z M100 330 H116 V348 H100 Z" fill={look.trousers.color} />
-        ) : null}
-        {look.shoe ? <Shoes item={look.shoe} pid={`${uid}shoe`} /> : null}
-        {under && outer ? <Peek item={under.item} neck={outer.neck} hem={outer.hem} showHem={!outer.long} pid={`${uid}peek`} /> : null}
-        {outer ? <Cloth d={torso(outer.neck, outer.hem, outer.cuff)} item={outer.item} pid={`${uid}body`} /> : null}
-        <path d="M90 84 H110 V104 Q100 110 90 104 Z" fill={SKIN} />
-        <circle cx="100" cy="58" r="30" fill={SKIN} />
-        {beanie && look.hat ? <Cloth d="M72 54 C72 26 128 26 128 54 C128 64 72 64 72 54 Z" item={look.hat} pid={`${uid}hat`} /> : null}
-        {cap && look.hat ? <Cap item={look.hat} pid={`${uid}hat`} /> : null}
+    <figure className="figure" data-figure={leg} data-body={outer?.id ?? ""} data-trim={under?.id ?? ""} style={FIGURE_STYLE}>
+      <svg viewBox="0 0 200 460" role="img" aria-label={caption ?? "Outfit on a figure"}>
+        <g transform="translate(0 28)">
+          <ellipse cx="100" cy="400" rx="46" ry="6" fill="#1b1915" opacity="0.08" />
+          {look.trousers ? <Cloth d={legPath(leg)} item={look.trousers} pid={`${uid}leg`} /> : null}
+          {look.sock ? <SockBands item={look.sock} pid={`${uid}sock`} /> : null}
+          {look.shoe ? <Shoes item={look.shoe} pid={`${uid}shoe`} /> : null}
+          {short ? <SkinArms /> : null}
+          {under ? <Trim item={under} neck={neck} hem={hem} pid={`${uid}trim`} /> : null}
+          {outer ? <Cloth d={short ? shortSleeves(neck, hem) : longSleeves(neck, hem)} item={outer} pid={`${uid}body`} /> : null}
+          <path d="M91 78 H109 V100 Q100 108 91 100 Z" fill={SKIN} />
+          <circle cx="100" cy="52" r="28" fill={SKIN} />
+          {beanie && look.hat ? <Cloth d="M73 48 C73 18 127 18 127 48 C127 60 73 60 73 48 Z" item={look.hat} pid={`${uid}hat`} /> : null}
+          {cap && look.hat ? <Cap item={look.hat} pid={`${uid}hat`} /> : null}
+        </g>
       </svg>
     </figure>
   );
 }
 
-function Peek({ item, neck, hem, showHem, pid }: { item: Item; neck: number; hem: number; showHem: boolean; pid: string }) {
-  const collar = `M 84 ${neck - 12} Q 100 ${neck - 2} 116 ${neck - 12} L 114 ${neck} Q 100 ${neck + 8} 86 ${neck} Z`;
-  const strip = `M 74 ${hem} H 126 V ${hem + 7} H 74 Z`;
+function Trim({ item, neck, hem, pid }: { item: Item; neck: number; hem: number; pid: string }) {
+  const collar = `M 84 ${neck - 9} H 116 V ${neck + 1} H 84 Z`;
+  const strip = `M 76 ${hem} H 124 V ${hem + 6} H 76 Z`;
   return (
-    <g>
+    <g data-trim-item={item.id}>
       <Cloth d={collar} item={item} pid={`${pid}c`} />
-      {showHem ? <Cloth d={strip} item={item} pid={`${pid}h`} /> : null}
+      <Cloth d={strip} item={item} pid={`${pid}h`} />
+    </g>
+  );
+}
+
+function SkinArms() {
+  return (
+    <g data-arms="skin">
+      <path d="M52 132 C44 160 42 200 46 236 L60 236 C56 198 58 160 66 136 Z" fill={SKIN} />
+      <path d="M148 132 C156 160 158 200 154 236 L140 236 C144 198 142 160 134 136 Z" fill={SKIN} />
+    </g>
+  );
+}
+
+/** Slim-leg hems sit at about y=330, centred on x=79 and x=121. */
+const HEM = 330;
+const LEFT = 79;
+const RIGHT = 121;
+
+function SockBands({ item, pid }: { item: Item; pid: string }) {
+  const band = (cx: number) => `M ${cx - 8} ${HEM - 2} H ${cx + 8} V ${HEM + 8} H ${cx - 8} Z`;
+  return (
+    <g data-socks>
+      <Cloth d={band(LEFT)} item={item} pid={`${pid}l`} />
+      <Cloth d={band(RIGHT)} item={item} pid={`${pid}r`} />
     </g>
   );
 }
@@ -121,58 +155,70 @@ function Peek({ item, neck, hem, showHem, pid }: { item: Item; neck: number; hem
 function Cap({ item, pid }: { item: Item; pid: string }) {
   return (
     <g>
-      <Cloth d="M74 48 C74 28 126 28 126 50 C126 60 74 60 74 48 Z" item={item} pid={pid} />
-      <path d="M66 52 H148 Q152 62 142 64 H70 Q60 62 66 52 Z" fill={item.color} />
-      {item.accent ? <path d="M92 36 H108 L106 50 H94 Z" fill={item.accent} /> : null}
+      <Cloth d="M74 42 C74 20 126 20 126 44 C126 56 74 56 74 42 Z" item={item} pid={pid} />
+      <path d="M64 48 H150 Q154 58 144 60 H68 Q58 58 64 48 Z" fill={item.color} />
+      {item.accent ? <path d="M92 30 H108 L106 46 H94 Z" fill={item.accent} /> : null}
     </g>
   );
+}
+
+type ShoeKind = "vivo" | "boot" | "trainer" | "loafer";
+
+function shoeKind(id: string): ShoeKind {
+  if (id === "shoes-boots") return "boot";
+  if (id === "shoes-galaxy") return "trainer";
+  if (id === "shoes-brisbane") return "loafer";
+  return "vivo";
+}
+
+function roundedShoe(x: number, top: number, width: number, height: number, radius: number): string {
+  const right = x + width;
+  const bottom = top + height;
+  const r = Math.min(radius, width / 2 - 1, height / 2 - 1);
+  return `M ${x + r} ${top} H ${right - r} Q ${right} ${top} ${right} ${top + r} V ${bottom - r} Q ${right} ${bottom} ${right - r} ${bottom} H ${x + r} Q ${x} ${bottom} ${x} ${bottom - r} V ${top + r} Q ${x} ${top} ${x + r} ${top} Z`;
 }
 
 function Shoes({ item, pid }: { item: Item; pid: string }) {
-  const kind = item.id === "shoes-boots" ? "boot" : item.id === "shoes-galaxy" ? "trainer" : item.id === "shoes-brisbane" ? "loafer" : "vivo";
-  const { lo } = threadColors(item.color);
+  const kind = shoeKind(item.id);
+  const { hi, lo } = threadColors(item.color);
+  const sole = kind === "trainer" ? lo : hi;
+  const spec =
+    kind === "boot"
+      ? { width: 28, height: 46, radius: 6, sole: 5 }
+      : kind === "trainer"
+        ? { width: 26, height: 32, radius: 7, sole: 4 }
+        : kind === "loafer"
+          ? { width: 26, height: 18, radius: 5, sole: 2.5 }
+          : { width: 26, height: 24, radius: 6, sole: 3 };
+  const top = HEM + 7;
+  const draw = (cx: number, side: string) => {
+    const x = cx - spec.width / 2;
+    const right = x + spec.width;
+    const bottom = top + spec.height;
+    return (
+      <g key={side}>
+        <Cloth d={roundedShoe(x, top, spec.width, spec.height, spec.radius)} item={item} pid={`${pid}${side}`} />
+        <path d={`M ${x + 1.5} ${bottom - spec.sole} H ${right - 1.5} V ${bottom - 1} H ${x + 1.5} Z`} fill={sole} />
+        {kind === "boot" ? <path d={`M ${x + 2} ${top + 12} H ${right - 2}`} fill="none" stroke={sole} strokeWidth="1.2" /> : null}
+        {kind === "trainer" ? (
+          <path
+            d={`M ${cx - 3} ${top + 6} V ${top + 14} M ${cx + 3} ${top + 6} V ${top + 14}`}
+            fill="none"
+            stroke={sole}
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+        ) : null}
+        {kind === "loafer" ? (
+          <path d={`M ${x + 4} ${top + 7} Q ${cx} ${top + 12} ${right - 4} ${top + 7}`} fill="none" stroke={sole} strokeWidth="1.1" />
+        ) : null}
+      </g>
+    );
+  };
   return (
     <g data-shoe={kind}>
-      <Shoe side="left" kind={kind} item={item} pid={`${pid}l`} sole={lo} />
-      <Shoe side="right" kind={kind} item={item} pid={`${pid}r`} sole={lo} />
-    </g>
-  );
-}
-
-function Shoe({
-  side,
-  kind,
-  item,
-  pid,
-  sole,
-}: {
-  side: "left" | "right";
-  kind: "vivo" | "boot" | "trainer" | "loafer";
-  item: Item;
-  pid: string;
-  sole: string;
-}) {
-  const flip = side === "right" ? "translate(200 0) scale(-1 1)" : undefined;
-  const body =
-    kind === "boot"
-      ? "M78 322 C70 326 66 348 64 364 C60 378 50 386 46 390 C52 400 86 402 102 392 L104 332 C100 318 88 314 78 322 Z"
-      : kind === "trainer"
-        ? "M80 352 C72 356 66 368 62 376 C56 386 48 390 46 392 C52 400 84 402 102 392 L104 358 C100 348 90 346 80 352 Z"
-        : kind === "loafer"
-          ? "M84 360 C76 364 66 372 58 378 C50 384 46 388 48 390 C56 396 86 398 102 390 L100 364 C96 358 90 356 84 360 Z"
-          : "M82 358 C76 360 70 368 66 374 C58 382 50 386 48 388 C54 394 82 396 100 388 L102 362 C98 354 90 352 82 358 Z";
-  const solePath =
-    kind === "boot"
-      ? "M46 392 C64 402 92 400 104 392"
-      : kind === "trainer"
-        ? "M46 394 C66 402 90 400 104 392"
-        : kind === "loafer"
-          ? "M48 390 C66 398 90 396 102 390"
-          : "M48 388 C66 396 88 394 102 388";
-  return (
-    <g transform={flip}>
-      <Cloth d={body} item={item} pid={pid} />
-      <path d={solePath} fill="none" stroke={sole} strokeWidth={kind === "vivo" ? 2 : 3.2} strokeLinecap="round" />
+      {draw(LEFT, "l")}
+      {draw(RIGHT, "r")}
     </g>
   );
 }
