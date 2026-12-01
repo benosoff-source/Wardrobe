@@ -214,6 +214,14 @@ export const KNITS: Item[] = [
     texture: "knit",
   },
   {
+    id: "knit-blue-melange-cardigan",
+    name: "Blue melange zip cardigan",
+    color: "#5A7090",
+    accent: "#1A2744",
+    colorName: "Blue, navy piping",
+    texture: "knit",
+  },
+  {
     id: "knit-passenger",
     name: "Blue Passenger jumper",
     color: "#3A5A8A",
@@ -246,18 +254,13 @@ export const FLEECES: Item[] = [
     pop: "red",
     fleece: true,
   },
-  {
-    id: "fleece-blue-melange",
-    name: "Blue melange fleece",
-    color: "#5A7090",
-    accent: "#1A2744",
-    colorName: "Blue, navy piping",
-    texture: "fleece",
-    fleece: true,
-  },
 ];
 
-/** Jackets share the fleece slot. Copy an entry here to add another. */
+/**
+ * One mid layer: a fleece or one of these jackets, never both.
+ * The blouson and the navy shirt jacket are the short outer layer: over a knit, under a coat.
+ * The blazer, linen overshirt, and chore jacket share that same choice, so they do not stack.
+ */
 export const JACKETS: Item[] = [
   {
     id: "jacket-blouson",
@@ -268,19 +271,19 @@ export const JACKETS: Item[] = [
     jacket: true,
   },
   {
-    id: "jacket-navy-blazer",
-    name: "Navy textured blazer",
-    color: "#243044",
-    colorName: "Navy",
-    texture: "weave",
-    jacket: true,
-  },
-  {
     id: "jacket-navy-cpo",
     name: "Navy wool shirt jacket",
     color: "#1A2744",
     accent: "#B7BDC4",
     colorName: "Navy, grey lining",
+    texture: "weave",
+    jacket: true,
+  },
+  {
+    id: "jacket-navy-blazer",
+    name: "Navy textured blazer",
+    color: "#243044",
+    colorName: "Navy",
     texture: "weave",
     jacket: true,
   },

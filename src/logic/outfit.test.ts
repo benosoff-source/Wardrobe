@@ -50,7 +50,7 @@ describe("wardrobe data", () => {
       ["jacket-navy-linen", "Navy linen overshirt"],
       ["jacket-navy-chore", "Navy chore jacket"],
       ["knit-charcoal-cardigan", "Charcoal flecked cardigan"],
-      ["fleece-blue-melange", "Blue melange fleece"],
+      ["knit-blue-melange-cardigan", "Blue melange zip cardigan"],
     ] as const;
     for (const [id, name] of owned) {
       const item = all.find((piece) => piece.id === id);
@@ -60,14 +60,16 @@ describe("wardrobe data", () => {
     const jacketIds = JACKETS.map((item) => item.id);
     expect(jacketIds).toEqual([
       "jacket-blouson",
-      "jacket-navy-blazer",
       "jacket-navy-cpo",
+      "jacket-navy-blazer",
       "jacket-navy-linen",
       "jacket-navy-chore",
     ]);
     expect(JACKETS.every((item) => item.jacket)).toBe(true);
     expect(FLEECES.find((item) => item.id === "fleece-burgundy-boucle")?.pop).toBe("red");
-    expect(FLEECES.find((item) => item.id === "fleece-blue-melange")?.pop).toBeUndefined();
+    expect(FLEECES.some((item) => item.id === "knit-blue-melange-cardigan" || item.id === "fleece-blue-melange")).toBe(false);
+    expect(KNITS.find((item) => item.id === "knit-blue-melange-cardigan")?.pop).toBeUndefined();
+    expect(KNITS.find((item) => item.id === "knit-blue-melange-cardigan")?.fleece).toBeUndefined();
     expect(KNITS.some((item) => item.id === "knit-charcoal-cardigan")).toBe(true);
     expect(itemVibe(JACKETS.find((item) => item.id === "jacket-navy-blazer")!, "off-duty")).toBe("Smarter");
     expect(itemVibe(JACKETS.find((item) => item.id === "jacket-navy-chore")!, "off-duty")).toBe("Casual");
@@ -78,14 +80,25 @@ describe("wardrobe data", () => {
     const offered = fleeceChoices(navySweats, TEES[0], greyKnit).map((item) => item.id);
     for (const id of jacketIds) expect(offered, id).toContain(id);
     expect(offered).toContain("fleece-burgundy-boucle");
-    expect(offered).toContain("fleece-blue-melange");
+    expect(offered).toContain("jacket-blouson");
+    expect(offered).toContain("jacket-navy-cpo");
+    expect(offered).not.toContain("knit-blue-melange-cardigan");
+    const edwin = TROUSERS.find((item) => item.id === "edwin-jeans")!;
+    const underCpo = coatChoices(edwin, {
+      knit: greyKnit,
+      fleece: JACKETS.find((item) => item.id === "jacket-navy-cpo")!,
+      group: "off-duty",
+    }).map((item) => item.id);
+    expect(underCpo).toContain("coat-reiss");
+    expect(COATS.some((item) => item.id === "jacket-navy-cpo" || item.id === "jacket-blouson")).toBe(false);
     expect(offered.filter((id) => id.startsWith("jacket-navy") || id === "jacket-navy-blazer").length).toBe(4);
     const hats = hatChoices(navySweats, TEES[0], greyKnit, burgundy).map((item) => item.id);
     expect(hats).not.toContain("hat-orange");
     expect(hats).not.toContain("hat-yankees");
     expect(hats).toContain("hat-black-beanie");
     const blue = TEES.find((item) => item.id === "tee-blue")!;
-    expect(fleeceChoices(navySweats, blue, greyKnit).some((item) => item.id === "fleece-blue-melange")).toBe(false);
+    expect(knitChoices(navySweats, blue).some((item) => item.id === "knit-blue-melange-cardigan")).toBe(false);
+    expect(knitChoices(navySweats, TEES[0]).some((item) => item.id === "knit-blue-melange-cardigan")).toBe(true);
     expect(knitChoices(navySweats, TEES[0])[0]?.id).toBe("knit-grey");
     expect(knitChoices(navySweats, TEES[0]).some((item) => item.id === "knit-charcoal-cardigan")).toBe(true);
   });

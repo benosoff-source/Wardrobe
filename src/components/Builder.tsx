@@ -348,10 +348,11 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     setGroup(look.group);
     setTrouserId(look.trouserId);
     setTeeId(look.teeId);
-    setKnitId(look.knitSkipped ? null : look.knitId);
     setKnitSkipped(look.knitSkipped);
     const legacyJacket = look.coatId === "coat-blouson";
-    setFleeceId(look.fleeceSkipped ? null : legacyJacket ? "jacket-blouson" : look.fleeceId);
+    const movedMelange = !look.fleeceSkipped && look.fleeceId === "fleece-blue-melange";
+    setKnitId(look.knitSkipped ? null : look.knitId || (movedMelange ? "knit-blue-melange-cardigan" : null));
+    setFleeceId(look.fleeceSkipped || movedMelange ? null : legacyJacket ? "jacket-blouson" : look.fleeceId);
     setFleeceSkipped(look.fleeceSkipped);
     setCoatId(look.coatSkipped || legacyJacket ? null : look.coatId);
     setCoatSkipped(look.coatSkipped);

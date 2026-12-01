@@ -82,7 +82,7 @@ export function blocked(trousers: Trouser, chosen: Item[], candidate: Item): boo
 export function washesOut(tee: Item, knit: Item): boolean {
   if (tee.id === "tee-cream" && knit.id === "fleece-cream") return true;
   if (tee.id === "tee-cream" && knit.id === "knit-oatmeal") return true;
-  if (tee.id === "tee-blue" && (knit.id === "fleece-columbia" || knit.id === "fleece-blue-melange")) return true;
+  if (tee.id === "tee-blue" && (knit.id === "fleece-columbia" || knit.id === "knit-blue-melange-cardigan")) return true;
   if (tee.id === "tee-blue" && knit.id === "knit-passenger") return true;
   if (tee.id === "tee-green" && knit.id === "knit-olive-cardigan") return true;
   return false;
@@ -272,7 +272,7 @@ function isTonalNavy(trousers: Trouser | null, look: HatLook): boolean {
     "tee-black",
     "knit-black-cardigan",
     "fleece-columbia",
-    "fleece-blue-melange",
+    "knit-blue-melange-cardigan",
     "coat-reiss",
     "coat-barbour",
   ]);
@@ -383,7 +383,7 @@ function midScore(trousers: Trouser | null, item: Item, tee: Item | null, group:
   let score = knitScore(trousers, tee, item, group);
   if (isNavyBottom(trousers) && item.id === "fleece-rust") score += 8;
   if (trousers?.id === "edwin-jeans" && item.id === "fleece-cream") score += 5;
-  if (trousers?.id === "edwin-jeans" && (item.id === "fleece-columbia" || item.id === "fleece-blue-melange")) score -= 6;
+  if (trousers?.id === "edwin-jeans" && item.id === "fleece-columbia") score -= 6;
   if (item.id === "fleece-burgundy-boucle" && burgundyGround(trousers, tee)) score += 7;
   return score;
 }

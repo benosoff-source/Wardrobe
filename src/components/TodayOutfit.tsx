@@ -21,10 +21,12 @@ function find<T extends Item>(list: T[], id: string | null): T | null {
 
 export function resolveLook(look: SavedLook): { line: string; items: Item[]; figure: FigureLook } {
   const legacyJacket = look.coatId === "coat-blouson";
+  const movedMelange = !look.fleeceSkipped && look.fleeceId === "fleece-blue-melange";
   const trousers = find(TROUSERS, look.trouserId);
   const tee = find(TEES, look.teeId);
-  const knit = look.knitSkipped ? null : find(KNITS, look.knitId);
-  const fleece = look.fleeceSkipped ? null : find(MID_LAYERS, legacyJacket ? "jacket-blouson" : look.fleeceId);
+  const knitId = look.knitSkipped ? null : look.knitId || (movedMelange ? "knit-blue-melange-cardigan" : null);
+  const knit = find(KNITS, knitId);
+  const fleece = look.fleeceSkipped || movedMelange ? null : find(MID_LAYERS, legacyJacket ? "jacket-blouson" : look.fleeceId);
   const coat = look.coatSkipped || legacyJacket ? null : find(COATS, look.coatId);
   const hat = look.hatSkipped ? null : find(HATS, look.hatId);
   const shoe = find(SHOES, look.shoeId);
