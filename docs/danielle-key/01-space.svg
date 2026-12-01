@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="520" viewBox="0 0 720 520">
+  <rect width="720" height="520" fill="#f6f8fa"/>
+  <text x="24" y="36" font-family="Georgia, serif" font-size="22" fill="#1b2433">Example. Make a space</text>
+  <text x="24" y="62" font-family="sans-serif" font-size="14" fill="#57606a">Not a real account. Your screen may look a little different.</text>
+  <rect x="24" y="84" width="672" height="400" rx="16" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="48" y="128" font-family="sans-serif" font-size="20" font-weight="700" fill="#1f2328">Create a new repository</text>
+  <text x="48" y="176" font-family="sans-serif" font-size="14" fill="#57606a">Repository name</text>
+  <rect x="48" y="188" width="400" height="40" rx="6" fill="#ffffff" stroke="#0969da" stroke-width="2"/>
+  <text x="60" y="214" font-family="sans-serif" font-size="16" fill="#1f2328">my-clothes</text>
+  <text x="460" y="180" font-family="sans-serif" font-size="14" fill="#0969da">Type this name.</text>
+  <text x="48" y="268" font-family="sans-serif" font-size="14" fill="#57606a">Public or private</text>
+  <rect x="48" y="284" width="140" height="40" rx="20" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="78" y="310" font-family="sans-serif" font-size="15" fill="#1f2328">Public</text>
+  <rect x="200" y="284" width="140" height="40" rx="20" fill="#1f2328"/>
+  <text x="232" y="310" font-family="sans-serif" font-size="15" fill="#ffffff">Private</text>
+  <text x="356" y="310" font-family="sans-serif" font-size="14" fill="#0969da">Tap Private.</text>
+  <rect x="48" y="380" width="220" height="48" rx="8" fill="#1f883d"/>
+  <text x="78" y="410" font-family="sans-serif" font-size="16" font-weight="700" fill="#ffffff">Create repository</text>
+  <text x="284" y="410" font-family="sans-serif" font-size="14" fill="#0969da">Then tap this.</text>
+</svg>

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Figure } from "./figure";
 import { connectSpace, loadWardrobe, saveWardrobe, SpaceError } from "./github";
+import { keyPageUrl, ownerFromSpace } from "./key";
 import { forgetKey, loadSpace, saveGitHubSpace, saveLocalSpace, type Mode } from "./storage";
 import { CLOTH_TYPES, COLOURS, emptyWardrobe, newId, TYPE_LABELS, type ClothItem, type ClothType } from "./types";
 
-const VERSION = "Clothes 1";
-const KEY_PAGE = "https://github.com/settings/personal-access-tokens/new?name=Clothes&description=For%20the%20clothes%20app";
+const VERSION = "Clothes 2";
+const SPACE_PAGE = "https://github.com/new";
 
 type Screen = "welcome" | "outfits" | "clothes" | "recipes" | "budget" | "settings";
 
@@ -194,17 +195,26 @@ function ConnectForm({
   const [repo, setRepo] = useState("");
   const [key, setKey] = useState("");
   const [message, setMessage] = useState("");
+  const [fault, setFault] = useState("");
   const [busy, setBusy] = useState(false);
+  const owner = ownerFromSpace(repo);
 
   const submit = async () => {
     setBusy(true);
     setMessage("");
+    setFault("");
     try {
       const space = await connectSpace(key.trim(), repo);
       const file = await loadWardrobe(key.trim(), space);
       onDone(key.trim(), space, file.items, file.sha);
     } catch (error) {
-      setMessage(error instanceof SpaceError ? error.message : "Could not connect. Check the key and the space name.");
+      if (error instanceof SpaceError) {
+        setMessage(error.message);
+        setFault(error.code);
+      } else {
+        setMessage("Could not connect. Check the key and the space name.");
+        setFault("other");
+      }
     } finally {
       setBusy(false);
     }
@@ -213,19 +223,34 @@ function ConnectForm({
   return (
     <section className="card">
       <h2>{title}</h2>
+      {help ? <p>Your clothes stay in a private space on GitHub. GitHub is free.</p> : <p>Keep a copy in your private space, so you can use it on another phone.</p>}
+      <a className="btn btn-primary block" href={SPACE_PAGE} target="_blank" rel="noreferrer">
+        Make my space
+      </a>
+      <ol className="key-steps">
+        <li>Tap Make my space. Sign in if GitHub asks. It may ask for your password or a code.</li>
+        <li>In Repository name, type my-clothes.</li>
+        <li>Tap Private.</li>
+        <li>Tap Create repository.</li>
+        <li>Look at the name at the top. It looks like your-name/my-clothes. Type that into Your space.</li>
+      </ol>
+      <a className="btn btn-primary block" href={keyPageUrl(owner)} target="_blank" rel="noreferrer">
+        Make my key
+      </a>
       {help ? (
-        <>
-          <p>Paste the key from GitHub, and the name of your private space.</p>
-          <p>
-            <a href={KEY_PAGE} target="_blank" rel="noreferrer">
-              Make a key on GitHub
-            </a>
-          </p>
-          <p className="hint">On that page, choose only your space. Set Contents to Read and write. Leave the rest off.</p>
-        </>
-      ) : (
-        <p>Keep a copy in your private space, so you can use it on another phone.</p>
-      )}
+        <ol className="key-steps">
+          <li>Tap Make my key. Sign in if GitHub asks. It may ask for your password or a code.</li>
+          <li>Check the name says Wardrobe. If you see a sign-in page, sign in, then tap Make my key again.</li>
+          <li>Under Repository access, tap Only select repositories. GitHub cannot tick your space for you.</li>
+          <li>Under Selected repositories, choose my-clothes. If it is not in the list, tap Make my space first.</li>
+          <li>Under Permissions, check Contents says Read and write. If it says No access, tap it and choose Read and write.</li>
+          <li>Tap Generate token.</li>
+          <li>Copy the key. You can see it only this once. Paste it into Your key.</li>
+        </ol>
+      ) : null}
+      {fault === "missing" ? (
+        <p className="hint">Tap Make my space, type my-clothes, tap Private, then tap Create repository.</p>
+      ) : null}
       <label className="field">
         <span>Your space</span>
         <input value={repo} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="your-name/my-clothes" onChange={(event) => setRepo(event.target.value)} />
@@ -234,7 +259,7 @@ function ConnectForm({
         <span>Your key</span>
         <input type="password" value={key} autoComplete="off" spellCheck={false} onChange={(event) => setKey(event.target.value)} />
       </label>
-      <button type="button" className="btn btn-primary" disabled={busy || !repo.trim() || !key.trim()} onClick={() => void submit()}>
+      <button type="button" className="btn btn-primary block" disabled={busy || !repo.trim() || !key.trim()} onClick={() => void submit()}>
         {action}
       </button>
       {message ? (
@@ -439,7 +464,7 @@ function Settings({
           </button>
         </>
       ) : (
-        <ConnectForm title="Back up and sync with GitHub" action="Check and save" onDone={onGitHub} />
+        <ConnectForm title="Back up and sync with GitHub" help action="Check and save" onDone={onGitHub} />
       )}
       <p className="version-stamp">{VERSION}</p>
     </section>

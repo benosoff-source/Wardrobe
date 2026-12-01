@@ -69,6 +69,9 @@ a { color: var(--brass); }
   background: var(--surface);
 }
 .btn-primary { background: var(--fill); color: var(--on-fill); }
+a.btn, .btn.block { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 12px; text-decoration: none; text-align: center; }
+.key-steps { margin: 10px 0 0; padding-left: 1.2rem; }
+.key-steps li { margin: 8px 0; }
 .btn-quiet { background: transparent; color: var(--brass); }
 .btn:disabled { opacity: 0.45; }
 .text-link {
