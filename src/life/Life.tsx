@@ -179,8 +179,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       const recipeEntries = await ghList(token, "recipes");
       const partyEntries = await ghList(token, "parties");
       for (const entry of [...recipeEntries, ...partyEntries]) {
-        if (entry.type === "file") paths.push(entry.path);
+        if (entry.type === "file" && !entry.path.startsWith("recipes/images/")) paths.push(entry.path);
       }
+      const imageDirs = recipeEntries.filter((entry) => entry.type === "dir" && entry.path.replace(/\/$/, "") === "recipes/images");
+      const listedImages = [
+        ...recipeEntries.filter((entry) => entry.type === "file" && entry.path.startsWith("recipes/images/")),
+        ...(
+          await Promise.all(imageDirs.map((dir) => ghList(token, dir.path)))
+        ).flat(),
+      ];
       for (const path of paths) {
         const local = filesRef.current.find((file) => file.path === path);
         if (local?.pending) continue;
@@ -191,12 +198,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await fileCache.put(file);
         upsert(file);
       }
-      const imageEntries = recipeEntries.filter((entry) => entry.path.startsWith("recipes/images/"));
-      for (const entry of imageEntries) {
+      for (const entry of listedImages) {
+        if (entry.type === "dir") continue;
         const local = filesRef.current.find((file) => file.path === entry.path);
-        if (local?.text.startsWith("data:")) continue;
-        const mime = entry.path.endsWith(".png") ? "image/png" : "image/jpeg";
-        const remote = await ghGetDataUrl(token, entry.path, mime);
+        if (local?.text.startsWith("data:") && local.sha === entry.sha) continue;
+        const remote = await ghGetDataUrl(token, entry.path);
         if (!remote) continue;
         const file = { path: entry.path, sha: remote.sha, text: remote.text, pending: false };
         await fileCache.put(file);

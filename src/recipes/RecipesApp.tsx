@@ -10,6 +10,7 @@ import {
   youtubeVideoUrl,
 } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
+import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains } from "./filters";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
 import {
   addDays,
@@ -48,6 +49,29 @@ const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export function RecipesApp() {
   const life = useLife();
   const [screen, setScreen] = useState<Screen>({ name: "library" });
+
+  useEffect(() => {
+    if (!history.state?.recipesView) history.replaceState({ recipesView: "library" }, "");
+    const onPop = (event: PopStateEvent) => {
+      const state = event.state as { recipesView?: string; id?: string } | null;
+      if (state?.recipesView === "recipe" && state.id) setScreen({ name: "recipe", id: state.id });
+      else if (state?.recipesView === "cook" && state.id) setScreen({ name: "cook", id: state.id });
+      else if (state?.recipesView === "edit") setScreen({ name: "edit", id: state.id ?? null });
+      else setScreen({ name: "library" });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const openRecipe = (id: string) => {
+    history.pushState({ recipesView: "recipe", id }, "");
+    setScreen({ name: "recipe", id });
+  };
+
+  const goBack = () => {
+    if (history.state?.recipesView && history.state.recipesView !== "library") history.back();
+    else setScreen({ name: "library" });
+  };
   const recipe = screen.name === "recipe" || screen.name === "edit" || screen.name === "cook"
     ? life.recipes.find((item) => item.id === ("id" in screen ? screen.id : "")) ?? null
     : null;
@@ -75,14 +99,20 @@ export function RecipesApp() {
         </button>
       </div>
       <p className="sync-line">{life.detail}</p>
-      {screen.name === "library" ? <Library onOpen={(id) => setScreen({ name: "recipe", id })} onCreate={() => setScreen({ name: "edit", id: null })} /> : null}
+      {screen.name === "library" ? <Library onOpen={openRecipe} onCreate={() => setScreen({ name: "edit", id: null })} /> : null}
       {screen.name === "recipe" && recipe ? (
         <RecipeView
           recipe={recipe}
-          image={recipe.imagePath ? life.images[recipe.imagePath] : undefined}
-          onCook={() => setScreen({ name: "cook", id: recipe.id })}
-          onEdit={() => setScreen({ name: "edit", id: recipe.id })}
-          onBack={() => setScreen({ name: "library" })}
+          image={(recipe.imagePath && life.images[recipe.imagePath]) || recipe.imageUrl}
+          onCook={() => {
+            history.pushState({ recipesView: "cook", id: recipe.id }, "");
+            setScreen({ name: "cook", id: recipe.id });
+          }}
+          onEdit={() => {
+            history.pushState({ recipesView: "edit", id: recipe.id }, "");
+            setScreen({ name: "edit", id: recipe.id });
+          }}
+          onBack={goBack}
         />
       ) : null}
       {screen.name === "edit" ? (
@@ -94,19 +124,28 @@ export function RecipesApp() {
           onCancel={() => setScreen(screen.draft ? { name: "import" } : recipe ? { name: "recipe", id: recipe.id } : { name: "library" })}
           onSave={async (next, photo) => {
             await life.saveRecipe(next, photo);
+            if (history.state?.recipesView === "edit") history.replaceState({ recipesView: "recipe", id: next.id }, "");
+            else history.pushState({ recipesView: "recipe", id: next.id }, "");
             setScreen({ name: "recipe", id: next.id });
           }}
         />
       ) : null}
-      {screen.name === "cook" && recipe ? <Cook recipe={recipe} onClose={() => setScreen({ name: "recipe", id: recipe.id })} /> : null}
+      {screen.name === "cook" && recipe ? <Cook recipe={recipe} onClose={goBack} /> : null}
       {screen.name === "import" ? (
         <Importer
-          onDone={(id) => setScreen(id ? { name: "recipe", id } : { name: "library" })}
+          onDone={(id) => {
+            if (!id) {
+              setScreen({ name: "library" });
+              return;
+            }
+            history.pushState({ recipesView: "recipe", id }, "");
+            setScreen({ name: "recipe", id });
+          }}
           onDraft={(draft, photo) => setScreen({ name: "edit", id: null, draft, photo })}
         />
       ) : null}
-      {screen.name === "plan" ? <Planner onOpen={(id) => setScreen({ name: "recipe", id })} /> : null}
-      {screen.name === "calendar" ? <MonthCalendar onOpen={(id) => setScreen({ name: "recipe", id })} /> : null}
+      {screen.name === "plan" ? <Planner onOpen={openRecipe} /> : null}
+      {screen.name === "calendar" ? <MonthCalendar onOpen={openRecipe} /> : null}
       {screen.name === "shop" ? <ShopList /> : null}
       {screen.name === "parties" ? <PartyList onOpen={(id) => setScreen({ name: "party", id })} /> : null}
       {screen.name === "party" ? <PartyDetail id={screen.id} onBack={() => setScreen({ name: "parties" })} /> : null}
@@ -115,21 +154,41 @@ export function RecipesApp() {
 }
 
 function stars(rating: number): string {
-  return `${"★".repeat(rating)}${"☆".repeat(Math.max(0, 5 - rating))}`;
+  return "★".repeat(rating);
 }
 
 function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate: () => void }) {
   const { recipes, images } = useLife();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
+  const [course, setCourse] = useState("");
+  const [main, setMain] = useState("");
+  const [chef, setChef] = useState("");
   const [favourites, setFavourites] = useState(false);
-  const categories = ["All", ...new Set(recipes.flatMap((recipe) => recipe.categories))];
+  const [openFilter, setOpenFilter] = useState<"" | "course" | "main" | "chef">("");
+  const courses = courseOptions(recipes);
+  const mains = mainOptions(recipes);
+  const chefs = chefOptions(recipes);
   const shown = recipes.filter((recipe) => {
     if (favourites && !recipe.favourite) return false;
-    if (category !== "All" && !recipe.categories.includes(category)) return false;
-    const haystack = `${recipe.name} ${recipe.tags.join(" ")} ${recipe.categories.join(" ")} ${recipe.ingredients.map((item) => item.item).join(" ")}`.toLowerCase();
+    if (course && !recipeCourses(recipe).includes(course)) return false;
+    if (main && !recipeMains(recipe).includes(main)) return false;
+    if (chef && recipeChef(recipe) !== chef) return false;
+    const haystack = `${recipe.name} ${recipe.tags.join(" ")} ${recipe.categories.join(" ")} ${recipeChef(recipe)} ${recipe.ingredients.map((item) => item.item).join(" ")}`.toLowerCase();
     return haystack.includes(query.trim().toLowerCase());
   });
+  const active = [
+    course ? { id: "course", label: course, clear: () => setCourse("") } : null,
+    main ? { id: "main", label: main, clear: () => setMain("") } : null,
+    chef ? { id: "chef", label: chef, clear: () => setChef("") } : null,
+    favourites ? { id: "fav", label: "Favourites", clear: () => setFavourites(false) } : null,
+  ].filter((item): item is { id: string; label: string; clear: () => void } => item != null);
+
+  const choose = (kind: "course" | "main" | "chef", value: string) => {
+    if (kind === "course") setCourse(value);
+    if (kind === "main") setMain(value);
+    if (kind === "chef") setChef(value);
+    setOpenFilter("");
+  };
 
   return (
     <section>
@@ -143,16 +202,57 @@ function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate:
         <span className="sr">Search recipes</span>
         <input value={query} placeholder="Search recipes" onChange={(event) => setQuery(event.target.value)} />
       </label>
-      <div className="chip-row">
-        {categories.map((item) => (
-          <button key={item} type="button" className="filter-chip" aria-pressed={category === item} onClick={() => setCategory(item)}>
-            {item}
-          </button>
-        ))}
+      <div className="filter-bar">
+        <button type="button" className="filter-chip" aria-expanded={openFilter === "course"} onClick={() => setOpenFilter(openFilter === "course" ? "" : "course")}>
+          Course
+        </button>
+        <button type="button" className="filter-chip" aria-expanded={openFilter === "main"} onClick={() => setOpenFilter(openFilter === "main" ? "" : "main")}>
+          Main ingredient
+        </button>
+        <button type="button" className="filter-chip" aria-expanded={openFilter === "chef"} onClick={() => setOpenFilter(openFilter === "chef" ? "" : "chef")}>
+          Chef
+        </button>
         <button type="button" className="filter-chip" aria-pressed={favourites} onClick={() => setFavourites((value) => !value)}>
           Favourites
         </button>
       </div>
+      {openFilter ? (
+        <div className="filter-sheet" role="group" aria-label={openFilter === "course" ? "Course" : openFilter === "main" ? "Main ingredient" : "Chef"}>
+          <button type="button" onClick={() => choose(openFilter, "")}>
+            Any
+          </button>
+          {(openFilter === "course" ? courses : openFilter === "main" ? mains : chefs).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={(openFilter === "course" ? course : openFilter === "main" ? main : chef) === option}
+              onClick={() => choose(openFilter, option)}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {active.length > 0 ? (
+        <div className="filter-pills">
+          {active.map((item) => (
+            <button key={item.id} type="button" onClick={item.clear}>
+              {item.label} <span aria-hidden="true">×</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setCourse("");
+              setMain("");
+              setChef("");
+              setFavourites(false);
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      ) : null}
       {shown.length === 0 ? (
         <p className="lede">The kitchen is quiet. Add a recipe, or import the lot from Paprika.</p>
       ) : (
@@ -164,11 +264,13 @@ function Library({ onOpen, onCreate }: { onOpen: (id: string) => void; onCreate:
                 {photo ? <img src={photo} alt="" /> : <span className="recipe-fallback">{recipe.name.slice(0, 1)}</span>}
                 <span className="recipe-card-body">
                   <span className="tile-name">{recipe.name}</span>
-                  <span className="tile-note">
-                    {recipe.favourite ? "Favourite · " : ""}
-                    {recipe.rating ? stars(recipe.rating) : "Unrated"}
-                    {recipe.categories[0] ? ` · ${recipe.categories[0]}` : ""}
-                  </span>
+                  {recipe.rating > 0 || recipe.favourite || recipe.categories[0] ? (
+                    <span className="tile-note">
+                      {recipe.favourite ? <span>Favourite</span> : null}
+                      {recipe.rating > 0 ? <span className="star-rating">{stars(recipe.rating)}</span> : null}
+                      {recipe.categories[0] ? <span>{recipe.categories[0]}</span> : null}
+                    </span>
+                  ) : null}
                 </span>
               </button>
             );
@@ -200,16 +302,19 @@ function RecipeView({
 
   return (
     <article className="recipe-view">
-      <button type="button" className="btn btn-quiet" onClick={onBack}>
-        Library
+      <button type="button" className="back-btn" onClick={onBack}>
+        Back
       </button>
       {photo ? <img className="recipe-hero" src={photo} alt="" /> : null}
       <h2 className="step-title">{recipe.name}</h2>
-      <p className="lede">
-        {stars(recipe.rating)}
-        {recipe.categories.length ? ` · ${recipe.categories.join(", ")}` : ""}
-        {recipe.tags.length ? ` · ${recipe.tags.join(", ")}` : ""}
-      </p>
+      {recipe.rating > 0 || recipe.categories.length > 0 || recipe.tags.length > 0 || recipeChef(recipe) ? (
+        <p className="recipe-meta">
+          {recipe.rating > 0 ? <span className="star-rating">{stars(recipe.rating)}</span> : null}
+          {recipe.categories.length ? <span>{recipe.categories.join(", ")}</span> : null}
+          {recipe.tags.length ? <span>{recipe.tags.join(", ")}</span> : null}
+          {recipeChef(recipe) ? <span>{recipeChef(recipe)}</span> : null}
+        </p>
+      ) : null}
       <div className="servings">
         <button type="button" onClick={() => setServings((value) => Math.max(1, value - 1))} aria-label="Fewer servings">
           −
@@ -300,6 +405,7 @@ function Editor({
   const [tags, setTags] = useState((initial?.tags ?? []).join(", "));
   const [rating, setRating] = useState(initial?.rating ?? 0);
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [author, setAuthor] = useState(initial?.author ?? "");
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl ?? "");
   const [prep, setPrep] = useState(initial?.prepMinutes?.toString() ?? "");
   const [cook, setCook] = useState(initial?.cookMinutes?.toString() ?? "");
@@ -327,6 +433,7 @@ function Editor({
       rating,
       favourite: initial?.favourite ?? false,
       notes,
+      author: author.trim() || undefined,
       sourceUrl,
       ingredients: ingredients
         .filter((item) => item.item.trim())
@@ -450,6 +557,10 @@ function Editor({
       <label className="field">
         <span>Notes</span>
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
+      </label>
+      <label className="field">
+        <span>Chef</span>
+        <input value={author} placeholder="The cook or writer" onChange={(event) => setAuthor(event.target.value)} />
       </label>
       <label className="field">
         <span>Source URL</span>

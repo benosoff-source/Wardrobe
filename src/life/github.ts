@@ -71,10 +71,28 @@ export async function ghGet(token: string, path: string): Promise<RemoteFile | n
   return { text: decodeBase64(file.base64), sha: file.sha };
 }
 
-export async function ghGetDataUrl(token: string, path: string, mime = "image/jpeg"): Promise<RemoteFile | null> {
-  const file = await ghContent(token, path);
-  if (!file) return null;
-  return { text: `data:${mime};base64,${file.base64}`, sha: file.sha };
+function mimeFor(path: string): string {
+  if (path.endsWith(".png")) return "image/png";
+  if (path.endsWith(".webp")) return "image/webp";
+  if (path.endsWith(".gif")) return "image/gif";
+  return "image/jpeg";
+}
+
+/** Image bytes as a data URL. Falls back to the git blob when the file is over the contents-API limit. */
+export async function ghGetDataUrl(token: string, path: string, mime = mimeFor(path)): Promise<RemoteFile | null> {
+  const response = await fetch(`${API}/repos/${LIFE_REPO}/contents/${encodePath(path)}`, { headers: headers(token) });
+  if (response.status === 404) return null;
+  if (!response.ok) throw await readError(response);
+  const body = (await response.json()) as { content?: string; sha?: string };
+  const inline = body.content?.replace(/\n/g, "");
+  if (body.sha && inline) return { text: `data:${mime};base64,${inline}`, sha: body.sha };
+  if (!body.sha) return null;
+  const blob = await fetch(`${API}/repos/${LIFE_REPO}/git/blobs/${body.sha}`, { headers: headers(token) });
+  if (!blob.ok) return null;
+  const blobBody = (await blob.json()) as { content?: string };
+  const content = blobBody.content?.replace(/\n/g, "");
+  if (!content) return null;
+  return { text: `data:${mime};base64,${content}`, sha: body.sha };
 }
 
 export async function ghDelete(token: string, path: string, sha: string, message: string): Promise<void> {

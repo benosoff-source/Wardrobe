@@ -34,6 +34,7 @@ calendar.json
   "rating": 4,
   "favourite": false,
   "notes": "",
+  "author": "Jane Cook",
   "sourceUrl": "",
   "ingredients": [
     { "id": "ing-1", "quantity": 1.5, "unit": "kg", "item": "chicken", "aisle": "Meat & fish" }
@@ -52,6 +53,7 @@ calendar.json
 ```
 
 - `schema` is `1`.
+- `author` is optional. It is the chef or writer. Older recipes omit it. The library still groups those under Chef by reading a `Source: Name` line in `notes`, and if that is missing, the domain of `sourceUrl`. That reading happens on the phone and does not rewrite the file.
 - `quantity` is a number, or `null` when the ingredient is "to taste".
 - A group heading from a Paprika import, such as "For the pastry:", is an ingredient with no quantity, an empty unit, and a name ending in a colon. It is not a shopping item.
 - `unit` is metric where it can be: `g`, `kg`, `ml`, `l`, `tsp`, `tbsp`. Leave it empty for a count ("2 onions").

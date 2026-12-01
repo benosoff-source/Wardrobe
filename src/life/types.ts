@@ -34,6 +34,8 @@ export type Recipe = {
   rating: number;
   favourite: boolean;
   notes: string;
+  /** Chef or writer, when known. Optional. Older files omit it. */
+  author?: string;
   sourceUrl: string;
   ingredients: Ingredient[];
   steps: MethodStep[];
