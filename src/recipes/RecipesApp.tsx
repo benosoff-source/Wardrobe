@@ -11,6 +11,7 @@ import {
 } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
 import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains } from "./filters";
+import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
 import {
   addDays,
@@ -342,6 +343,14 @@ function RecipeView({
         </button>
       </div>
       <h3>Ingredients</h3>
+      <RemindersButton
+        lines={recipe.ingredients
+          .filter((ingredient) => !isIngredientHeading(ingredient))
+          .map((ingredient) => {
+            const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
+            return reminderLine(scaled.quantity, scaled.unit, ingredient.item);
+          })}
+      />
       <ul className="tick-list">
         {recipe.ingredients.map((ingredient) => {
           if (isIngredientHeading(ingredient)) {
@@ -1064,6 +1073,71 @@ function Planner({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
+function RemindersButton({ lines }: { lines: string[] }) {
+  const [message, setMessage] = useState("");
+  const [help, setHelp] = useState(false);
+  const text = reminderText(lines);
+
+  const send = async () => {
+    if (!text) {
+      setMessage("Nothing to add.");
+      return;
+    }
+    if (!shortcutsLikely()) {
+      const copied = await copyList(text);
+      setMessage(copied ? "Copied. Shortcuts is not on this device, so paste the list into Reminders." : "Could not copy the list.");
+      return;
+    }
+    window.location.href = shoppingShortcutUrl(text);
+    setMessage("Opening Add to Shopping.");
+  };
+
+  return (
+    <div className="reminders">
+      <div className="action-bar">
+        <button type="button" className="btn btn-quiet" onClick={() => void send()} disabled={!text}>
+          Add to Reminders
+        </button>
+        <button type="button" className="text-link" onClick={() => setHelp((open) => !open)}>
+          Set up once
+        </button>
+      </div>
+      {message ? (
+        <p className="sync-line" role="status">
+          {message}
+        </p>
+      ) : null}
+      {help ? <RemindersHelp /> : null}
+    </div>
+  );
+}
+
+function RemindersHelp() {
+  return (
+    <div className="filter-sheet reminders-help">
+      <p>The app cannot write to Reminders. It opens a Shortcut named Add to Shopping. Make that Shortcut once. There is no share link.</p>
+      <ol>
+        <li>In Reminders, tap Add List and name it Shopping.</li>
+        <li>In Shortcuts, tap + and name the shortcut Add to Shopping.</li>
+        <li>Add Receive. Set the input to Text.</li>
+        <li>Add Split Text. Split by New Lines.</li>
+        <li>Add Repeat with Each.</li>
+        <li>Inside the repeat, add Add New Reminder. Set the text to Repeat Item and the list to Shopping.</li>
+        <li>Tap Done.</li>
+      </ol>
+    </div>
+  );
+}
+
+async function copyList(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function ShopList() {
   const life = useLife();
   const groups = useMemo(() => {
@@ -1095,6 +1169,7 @@ function ShopList() {
         </button>
       </div>
       <p className="lede">Same ingredient and unit are added together, then grouped by aisle.</p>
+      <RemindersButton lines={life.shopping.items.map((item) => reminderLine(item.quantity, item.unit, item.item))} />
       {groups.length === 0 ? <p className="lede">Nothing on the list. Plan a few meals first.</p> : null}
       {groups.map(([aisle, items]) => (
         <section key={aisle}>

@@ -1060,6 +1060,9 @@ h3 {
   cursor: pointer;
 }
 .filter-sheet button[aria-pressed="true"] { background: var(--brass-soft); }
+.reminders { margin: 8px 0 12px; }
+.reminders-help ol { margin: 8px 0 0; padding-left: 1.2rem; }
+.reminders-help li { margin: 6px 0; }
 .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .filter-pills button {
   appearance: none;
