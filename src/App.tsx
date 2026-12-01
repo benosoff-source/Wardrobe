@@ -15,6 +15,7 @@ import { Builder } from "./components/Builder";
 import { Guide } from "./components/Guide";
 import { Swatch } from "./components/Swatch";
 import { LifeProvider, useLife } from "./life/Life";
+import { addDays } from "./life/plan";
 import { londonToday, lookForDay } from "./life/london";
 import type { SavedLook } from "./life/looks";
 import { TodayOutfit } from "./components/TodayOutfit";
@@ -53,22 +54,20 @@ function Home() {
   const life = useLife();
   const [section, setSection] = useState<Section>("outfits");
   const [day, setDay] = useState(londonToday);
-  const [dismissedDay, setDismissedDay] = useState<string | null>(null);
+  const [dayView, setDayView] = useState<"today" | "tomorrow" | null>(null);
   const [incoming, setIncoming] = useState<SavedLook | null>(null);
   const [freshKey, setFreshKey] = useState(0);
+  const tomorrow = addDays(day, 1);
   const todayLook = useMemo(() => lookForDay(life.looks, life.profile, day), [life.looks, life.profile, day]);
-  const showToday = Boolean(life.ready && todayLook && dismissedDay !== day);
+  const tomorrowLook = useMemo(() => lookForDay(life.looks, life.profile, tomorrow), [life.looks, life.profile, tomorrow]);
+  const viewed = dayView === "tomorrow" ? tomorrowLook : dayView === "today" ? todayLook : null;
 
   useEffect(() => {
     const syncDay = () => {
       if (document.visibilityState === "hidden") return;
       const next = londonToday();
       setDay((current) => {
-        if (current !== next) {
-          setDismissedDay(null);
-          setIncoming(null);
-          setSection("outfits");
-        }
+        if (current !== next) setDayView(null);
         return next;
       });
     };
@@ -84,6 +83,20 @@ function Home() {
     <>
       <header className="header">
         <p className="brand">Home</p>
+        {section === "outfits" && life.ready ? (
+          <div className="day-jump" role="group" aria-label="Saved outfits">
+            <button type="button" aria-pressed={dayView === "today"} onClick={() => setDayView((current) => (current === "today" ? null : "today"))}>
+              Today
+            </button>
+            <button
+              type="button"
+              aria-pressed={dayView === "tomorrow"}
+              onClick={() => setDayView((current) => (current === "tomorrow" ? null : "tomorrow"))}
+            >
+              Tomorrow
+            </button>
+          </div>
+        ) : null}
         <button type="button" className="theme-btn" aria-label="Settings" onClick={() => setSection("settings")}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
@@ -109,21 +122,41 @@ function Home() {
         </button>
       </header>
       <main className="frame">
-        {!life.ready ? null : showToday && section === "outfits" && todayLook ? (
-          <TodayOutfit
-            look={todayLook}
-            onChange={() => {
-              setIncoming(todayLook);
-              setDismissedDay(day);
-            }}
-            onFresh={() => {
-              setIncoming(null);
-              setFreshKey((value) => value + 1);
-              setDismissedDay(day);
-            }}
-          />
-        ) : section === "outfits" ? (
-          <Outfits theme={theme} incoming={incoming} freshKey={freshKey} />
+        {!life.ready ? null : section === "outfits" ? (
+          <>
+            <div className="picker-home" hidden={dayView !== null}>
+              <Outfits theme={theme} incoming={incoming} freshKey={freshKey} />
+            </div>
+            {dayView ? (
+              viewed ? (
+                <TodayOutfit
+                  look={viewed}
+                  when={dayView}
+                  onBack={() => setDayView(null)}
+                  onChange={() => {
+                    setIncoming(viewed);
+                    setDayView(null);
+                  }}
+                  onFresh={() => {
+                    setIncoming(null);
+                    setFreshKey((value) => value + 1);
+                    setDayView(null);
+                  }}
+                />
+              ) : (
+                <section className="today-outfit" data-screen="today">
+                  <div className="today-lead">
+                    <button type="button" className="btn btn-quiet today-back" onClick={() => setDayView(null)}>
+                      Back
+                    </button>
+                    <h2 className="step-title">
+                      {dayView === "tomorrow" ? "Tomorrow's" : "Today's"} <em>outfit</em>
+                    </h2>
+                  </div>
+                </section>
+              )
+            ) : null}
+          </>
         ) : section === "recipes" ? (
           <RecipesApp />
         ) : section === "budget" ? (

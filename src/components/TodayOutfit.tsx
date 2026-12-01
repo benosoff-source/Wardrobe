@@ -42,10 +42,14 @@ export function resolveLook(look: SavedLook): { line: string; items: Item[]; fig
 
 export function TodayOutfit({
   look,
+  when,
+  onBack,
   onChange,
   onFresh,
 }: {
   look: SavedLook;
+  when: "today" | "tomorrow";
+  onBack: () => void;
   onChange: () => void;
   onFresh: () => void;
 }) {
@@ -53,9 +57,12 @@ export function TodayOutfit({
   return (
     <section className="today-outfit" data-screen="today">
       <div className="today-lead">
-        <p className="eyebrow">This morning</p>
+        <button type="button" className="btn btn-quiet today-back" onClick={onBack}>
+          Back
+        </button>
+        {when === "today" ? <p className="eyebrow">This morning</p> : null}
         <h2 className="step-title">
-          Today's <em>outfit</em>
+          {when === "tomorrow" ? "Tomorrow's" : "Today's"} <em>outfit</em>
         </h2>
         <p className="lede">{look.name}</p>
         <p className="vibe">{lookVibe(look.group, resolved.figure.trousers ?? null, resolved.items)}</p>

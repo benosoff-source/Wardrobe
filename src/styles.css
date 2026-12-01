@@ -115,7 +115,31 @@ button {
   box-shadow: 0 1px 2px rgba(40, 28, 12, 0.08);
 }
 
+.day-jump {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.day-jump button {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 620;
+  cursor: pointer;
+}
+.day-jump button[aria-pressed="true"] {
+  background: var(--fill);
+  color: var(--on-fill);
+  border-color: transparent;
+}
 .header .theme-btn:first-of-type { margin-left: auto; }
+.header:has(.day-jump) .theme-btn:first-of-type { margin-left: 8px; }
+.today-back { align-self: flex-start; margin: 0 0 12px; }
 
 .theme-btn {
   appearance: none;
@@ -1400,6 +1424,7 @@ h3 {
   .frame:has(.recipes.is-split) {
     overflow: hidden;
   }
+  .picker-home[hidden] { display: none; }
   .frame:has(.builder) .outfits-tabs { flex: none; }
   .frame:has(.builder) .builder,
   .frame:has(.today-outfit) .today-outfit,
