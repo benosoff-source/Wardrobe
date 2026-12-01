@@ -17,6 +17,7 @@ import {
   type Trouser,
 } from "../data/wardrobe";
 import { luminance } from "./colors";
+import { itemVibe, outfitVibe, spreadVibes, type Vibe } from "./vibe";
 
 export const STEP_LABELS = ["Trousers", "Top & knit", "Outer layers", "Shoes & socks"] as const;
 
@@ -34,6 +35,25 @@ export function isGreenBase(trousers: Trouser | null | undefined): boolean {
 
 function coversTheTee(item: Item): boolean {
   return item.id.startsWith("knit-") || Boolean(item.fleece || item.jacket);
+}
+
+/** Uniqlo navy sweats, Vuori joggers, and Edwin jeans. */
+function isNavyBottom(trousers: Trouser | null | undefined): boolean {
+  if (!trousers) return false;
+  return trousers.id === "uniqlo-wide-navy" || trousers.id === "vuori-joggers" || trousers.id === "edwin-jeans";
+}
+
+/** Oatmeal knit, cream fleece, or the sheepskin bomber: an earth layer, not a pop. */
+function isEarthLayer(item: Item | null | undefined): boolean {
+  if (!item) return false;
+  return item.id === "knit-oatmeal" || item.id === "fleece-cream" || item.id === "coat-sheepskin";
+}
+
+/** A knit or a fleece uses the one pop on a large piece. Hats and socks pay less. */
+function popPenalty(item: Item): number {
+  if (!item.pop) return 0;
+  if (item.fleece || item.id.startsWith("knit-")) return 3;
+  return 1;
 }
 
 export function popsOf(trousers: Trouser | null, items: Array<Item | null | undefined>): PopKind[] {
@@ -82,7 +102,8 @@ export function teeScore(trousers: Trouser | null, tee: Item, group: PairGroup =
   if (tee.id === "tee-blue") score += 2;
   if (trousers?.greenMain && (tee.id === "tee-black" || tee.id === "tee-blue")) score += 2;
   if (group === "off-duty" && (tee.id === "tee-white" || tee.id === "tee-cream")) score += 1;
-  if (tee.pop) score -= 1;
+  if (trousers?.id === "uniqlo-pleated-barrel-brown" && tee.id === "tee-green") score += 6;
+  score -= popPenalty(tee);
   return score;
 }
 
@@ -91,14 +112,27 @@ export function knitScore(trousers: Trouser | null, tee: Item | null, knit: Item
   if (knit.id === "knit-grey") score += 12;
   if (knit.favourite) score += 2;
   if (trousers?.id === "uniqlo-jersey-barrel-olive" && knit.id === "knit-oatmeal") score += 6;
-  if (trousers?.id === "grey-service-works" && (knit.pop === "yellow" || knit.pop === "mustard")) score += 5;
-  if (trousers?.lounge && (knit.pop === "mustard" || knit.pop === "yellow")) score += 5;
+  if (
+    (trousers?.id === "grey-service-works" || trousers?.id === "uniqlo-wide-grey" || isNavyBottom(trousers)) &&
+    (knit.pop === "yellow" || knit.pop === "mustard")
+  ) {
+    score += 5;
+  }
+  if (trousers?.lounge && !isNavyBottom(trousers) && (knit.pop === "mustard" || knit.pop === "yellow")) score += 5;
+  if (trousers?.id === "uniqlo-pleated-barrel-brown" && knit.id === "knit-olive-cardigan") score += 6;
+  if (
+    isNavyBottom(trousers) &&
+    knit.id === "knit-olive-cardigan" &&
+    (tee?.id === "tee-white" || tee?.id === "tee-cream")
+  ) {
+    score += 5;
+  }
   if (tee?.id === "tee-white" && knit.id === "knit-grey") score += 3;
   if (tee?.id === "tee-black" && knit.id === "knit-grey") score += 3;
   if (tee?.id === "tee-black" && (knit.pop === "yellow" || knit.pop === "orange" || knit.pop === "mustard")) score += 2;
   if (tee?.id === "tee-white" && (knit.pop === "orange" || knit.pop === "yellow" || knit.pop === "mustard")) score += 2;
   if (group === "work" && knit.occasionalWork) score -= 3;
-  if (knit.pop) score -= 1;
+  score -= popPenalty(knit);
   return score;
 }
 
@@ -124,6 +158,8 @@ export function coatScore(trousers: Trouser | null, coat: Coat, look: CoatLook =
   else if ((trousers?.id === "edwin-jeans" || trousers?.id === "uniqlo-wide-navy") && coat.id === "coat-reiss") score = 5;
   else if (trousers?.id === "uniqlo-wide-grey" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
   else if (trousers?.lounge && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
+
+  if (isNavyBottom(trousers) && coat.id === "coat-sheepskin") score += 4;
 
   if (coat.length === "long") {
     if (group === "work") score += 3;
@@ -152,12 +188,56 @@ function greenWheelScore(hat: Item): number {
   return 1;
 }
 
-export function hatScore(trousers: Trouser | null, hat: Item): number {
+/** Orange and rust lead. Red sits just under them. Teal stays available, under the neutrals. */
+function navyWheelScore(hat: Item): number {
+  if (hat.pop === "orange" || hat.pop === "rust") return 9;
+  if (hat.pop === "red" || hat.id === "hat-yankees") return 6;
+  if (!hat.pop) return 4;
+  if (hat.pop === "teal") return 3;
+  return 2;
+}
+
+export type HatLook = {
+  tee?: Item | null;
+  knit?: Item | null;
+  fleece?: Item | null;
+  coat?: Item | null;
+};
+
+function earthHatScore(hat: Item): number {
+  if (hat.id === "hat-offwhite" || hat.id === "hat-noproblemo") return 8;
+  if (!hat.pop) return 6;
+  if (hat.pop === "orange" || hat.pop === "rust") return 4;
+  if (hat.pop === "red") return 3;
+  return 1;
+}
+
+/** Head-to-toe navy or blue, with no grey or earth piece to set against. */
+function isTonalNavy(trousers: Trouser | null, look: HatLook): boolean {
+  if (!isNavyBottom(trousers)) return false;
+  const layers = [look.tee, look.knit, look.fleece, look.coat].filter((item): item is Item => item != null);
+  if (layers.length === 0) return false;
+  const tonal = new Set(["tee-blue", "tee-black", "knit-black-cardigan", "fleece-columbia", "coat-reiss", "coat-barbour"]);
+  if (!layers.every((item) => tonal.has(item.id))) return false;
+  return layers.some((item) => item.id === "tee-blue" || item.id === "fleece-columbia" || item.id === "coat-reiss");
+}
+
+function tonalHatScore(hat: Item): number {
+  if (hat.id === "hat-black-beanie" || hat.id === "hat-offwhite" || hat.id === "hat-noproblemo") return 6;
+  if (!hat.pop) return 5;
+  if (hat.pop === "teal") return 3;
+  return 2;
+}
+
+export function hatScore(trousers: Trouser | null, hat: Item, look: HatLook = {}): number {
+  const earth = isEarthLayer(look.knit) || isEarthLayer(look.fleece) || isEarthLayer(look.coat);
+  if (isGreenBase(trousers) && earth) return earthHatScore(hat);
   if (isGreenBase(trousers)) return greenWheelScore(hat);
+  if (isTonalNavy(trousers, look) || (trousers?.id === "uniqlo-pleated-barrel-brown" && earth)) return tonalHatScore(hat);
+  if (isNavyBottom(trousers)) return navyWheelScore(hat);
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-green") return 5;
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-yankees") return 4;
-  if ((trousers?.id === "uniqlo-wide-navy" || trousers?.id === "vuori-joggers") && hat.id === "hat-teal") return 5;
-  if (trousers?.id === "edwin-jeans" && hat.id === "hat-orange") return 3;
+  if (trousers?.id === "black-herringbone" || trousers?.id === "grey-service-works") return tonalHatScore(hat);
   if (hat.pop) return 2;
   return 3;
 }
@@ -165,7 +245,8 @@ export function hatScore(trousers: Trouser | null, hat: Item): number {
 export function shoeScore(trousers: Trouser | null, shoes: Item, group: PairGroup = trousers?.group ?? "off-duty"): number {
   if (trousers?.lounge && shoes.id === "shoes-brisbane") return -1;
   if (trousers?.lounge && (shoes.id === "shoes-vivos" || shoes.id === "shoes-galaxy")) return 5;
-  if (trousers?.lounge && shoes.id === "shoes-boots") return 3;
+  if (trousers?.lounge && shoes.id === "shoes-boots") return isNavyBottom(trousers) ? 4 : 3;
+  if (!trousers?.lounge && isNavyBottom(trousers) && shoes.id === "shoes-boots") return 6;
   if (
     (trousers?.id === "uniqlo-pleated-barrel-brown" || trousers?.id === "uniqlo-jersey-barrel-olive" || trousers?.greenMain) &&
     (shoes.id === "shoes-boots" || shoes.id === "shoes-brisbane")
@@ -189,14 +270,21 @@ function orFallback<T extends Item>(items: T[], fallback: T[]): T[] {
   return items.length > 0 ? items : fallback;
 }
 
+function shown<T extends Item>(items: T[], group: PairGroup): T[] {
+  return spreadVibes(items, group);
+}
+
 export function teeChoices(trousers: Trouser, knit: Item | null, group: PairGroup = trousers.group): Item[] {
   const chosen = knit ? [knit] : [];
   const filtered = TEES.filter((item) => !blocked(trousers, chosen, item)).filter(
     (item) => !(knit && washesOut(item, knit)),
   );
-  return orFallback(
-    byScore(filtered, (item) => teeScore(trousers, item, group)),
-    TEES.filter((item) => item.id === "tee-black"),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => teeScore(trousers, item, group)),
+      TEES.filter((item) => item.id === "tee-black"),
+    ),
+    group,
   );
 }
 
@@ -205,9 +293,12 @@ export function knitChoices(trousers: Trouser, tee: Item | null, group: PairGrou
   const filtered = KNITS.filter((item) => !blocked(trousers, chosen, item)).filter(
     (item) => !(tee && washesOut(tee, item)),
   );
-  return orFallback(
-    byScore(filtered, (item) => knitScore(trousers, tee, item, group)),
-    KNITS.filter((item) => item.id === "knit-black-cardigan"),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => knitScore(trousers, tee, item, group)),
+      KNITS.filter((item) => item.id === "knit-black-cardigan"),
+    ),
+    group,
   );
 }
 
@@ -216,9 +307,13 @@ function midScore(trousers: Trouser | null, item: Item, tee: Item | null, group:
     let score = 3;
     if (trousers?.id === "uniqlo-jersey-barrel-olive" || trousers?.greenMain) score += 4;
     if (group === "off-duty") score += 1;
+    if (isNavyBottom(trousers) && (tee?.id === "tee-white" || tee?.id === "tee-cream")) score += 5;
+    if (trousers?.id === "uniqlo-pleated-barrel-brown") score += 4;
     return score;
   }
-  return knitScore(trousers, tee, item, group);
+  let score = knitScore(trousers, tee, item, group);
+  if (isNavyBottom(trousers) && item.id === "fleece-rust") score += 8;
+  return score;
 }
 
 /** One fleece or one jacket, over a knit and under a coat. */
@@ -227,22 +322,36 @@ export function fleeceChoices(trousers: Trouser, tee: Item | null, knit: Item | 
   const filtered = MID_LAYERS.filter((item) => !blocked(trousers, chosen, item)).filter(
     (item) => !(tee && washesOut(tee, item)),
   );
-  return orFallback(
-    byScore(filtered, (item) => midScore(trousers, item, tee, group)),
-    MID_LAYERS.filter((item) => !item.pop),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => midScore(trousers, item, tee, group)),
+      MID_LAYERS.filter((item) => !item.pop),
+    ),
+    group,
   );
 }
 
 export function coatChoices(trousers: Trouser, look: CoatLook = {}): Coat[] {
-  return byScore([...COATS], (item) => coatScore(trousers, item, look));
+  const group = look.group ?? trousers.group;
+  return shown(byScore([...COATS], (item) => coatScore(trousers, item, look)), group);
 }
 
-export function hatChoices(trousers: Trouser, tee: Item | null, knit: Item | null, fleece: Item | null = null): Item[] {
+export function hatChoices(
+  trousers: Trouser,
+  tee: Item | null,
+  knit: Item | null,
+  fleece: Item | null = null,
+  coat: Item | null = null,
+): Item[] {
   const chosen = [tee, knit, fleece].filter((item): item is Item => item != null);
   const filtered = HATS.filter((item) => !blocked(trousers, chosen, item));
-  return orFallback(
-    byScore(filtered, (item) => hatScore(trousers, item)),
-    HATS.filter((item) => !item.pop),
+  const look: HatLook = { tee, knit, fleece, coat };
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => hatScore(trousers, item, look)),
+      HATS.filter((item) => !item.pop),
+    ),
+    trousers.group,
   );
 }
 
@@ -304,40 +413,52 @@ function preferring<T extends Item>(items: T[], trousers: Trouser | null, chosen
 
 function openTees(group: PairGroup, knit: Item | null): Item[] {
   const filtered = TEES.filter((item) => !popBlocks(null, [knit], item)).filter((item) => !(knit && washesOut(item, knit)));
-  return orFallback(
-    byScore(filtered, (item) => teeScore(null, item, group)),
-    TEES.filter((item) => item.id === "tee-black"),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => teeScore(null, item, group)),
+      TEES.filter((item) => item.id === "tee-black"),
+    ),
+    group,
   );
 }
 
 function openKnits(group: PairGroup, tee: Item | null): Item[] {
   const filtered = KNITS.filter((item) => !popBlocks(null, [tee], item)).filter((item) => !(tee && washesOut(tee, item)));
-  return orFallback(
-    byScore(filtered, (item) => knitScore(null, tee, item, group)),
-    KNITS.filter((item) => item.id === "knit-black-cardigan"),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => knitScore(null, tee, item, group)),
+      KNITS.filter((item) => item.id === "knit-black-cardigan"),
+    ),
+    group,
   );
 }
 
 function openFleeces(group: PairGroup, tee: Item | null, knit: Item | null): Item[] {
   const chosen = present([tee, knit]);
   const filtered = MID_LAYERS.filter((item) => !popBlocks(null, chosen, item)).filter((item) => !(tee && washesOut(tee, item)));
-  return orFallback(
-    byScore(filtered, (item) => midScore(null, item, tee, group)),
-    MID_LAYERS.filter((item) => !item.pop),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => midScore(null, item, tee, group)),
+      MID_LAYERS.filter((item) => !item.pop),
+    ),
+    group,
   );
 }
 
 function openHats(tee: Item | null, knit: Item | null, fleece: Item | null): Item[] {
   const chosen = present([tee, knit, fleece]);
   const filtered = HATS.filter((item) => !popBlocks(null, chosen, item));
-  return orFallback(
-    byScore(filtered, (item) => hatScore(null, item)),
-    HATS.filter((item) => !item.pop),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => hatScore(null, item)),
+      HATS.filter((item) => !item.pop),
+    ),
+    "off-duty",
   );
 }
 
 function openShoes(group: PairGroup): Item[] {
-  return byScore([...SHOES], (item) => shoeScore(null, item, group));
+  return shown(byScore([...SHOES], (item) => shoeScore(null, item, group)), group);
 }
 
 function agrees(trousers: Trouser, worn: Worn): boolean {
@@ -371,7 +492,9 @@ function agreementScore(trousers: Trouser, worn: Worn): number {
   if (worn.knit) score += knitScore(trousers, worn.tee, worn.knit, group);
   if (worn.fleece) score += knitScore(trousers, worn.tee, worn.fleece, group);
   if (worn.coat) score += coatScore(trousers, worn.coat, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group });
-  if (worn.hat) score += hatScore(trousers, worn.hat);
+  if (worn.hat) {
+    score += hatScore(trousers, worn.hat, { tee: worn.tee, knit: worn.knit, fleece: worn.fleece, coat: worn.coat });
+  }
   if (worn.shoe) score += shoeScore(trousers, worn.shoe, group);
   if (worn.sock) {
     score += sockScore(
@@ -386,7 +509,10 @@ function agreementScore(trousers: Trouser, worn: Worn): number {
 export function trouserChoices(group: PairGroup, worn: Worn): Trouser[] {
   const pool = trousersFor(group);
   const fitting = pool.filter((trousers) => agrees(trousers, { ...worn, group }));
-  return byScore(fitting.length > 0 ? fitting : pool, (trousers) => agreementScore(trousers, { ...worn, group }));
+  return shown(
+    byScore(fitting.length > 0 ? fitting : pool, (trousers) => agreementScore(trousers, { ...worn, group })),
+    group,
+  );
 }
 
 export function suggestedTees(worn: Worn): Item[] {
@@ -408,8 +534,11 @@ export function suggestedFleeces(worn: Worn): Item[] {
 
 export function suggestedCoats(worn: Worn): Coat[] {
   if (!worn.trousers) {
-    return byScore([...COATS], (coat) =>
-      coatScore(null, coat, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group: worn.group }),
+    return shown(
+      byScore([...COATS], (coat) =>
+        coatScore(null, coat, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group: worn.group }),
+      ),
+      worn.group,
     );
   }
   return coatChoices(worn.trousers, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group: worn.group });
@@ -417,7 +546,7 @@ export function suggestedCoats(worn: Worn): Coat[] {
 
 export function suggestedHats(worn: Worn): Item[] {
   const base = worn.trousers
-    ? hatChoices(worn.trousers, worn.tee, worn.knit, worn.fleece)
+    ? hatChoices(worn.trousers, worn.tee, worn.knit, worn.fleece, worn.coat)
     : openHats(worn.tee, worn.knit, worn.fleece);
   return preferring(base, worn.trousers, [worn.sock]);
 }
@@ -511,9 +640,12 @@ export function reconcile(state: OutfitSelection): OutfitSelection {
 
 export function shoeChoices(trousers: Trouser, group: PairGroup = trousers.group): Item[] {
   const filtered = SHOES.filter((item) => !(trousers.lounge && item.id === "shoes-brisbane"));
-  return orFallback(
-    byScore(filtered, (item) => shoeScore(trousers, item, group)),
-    SHOES.filter((item) => item.id === "shoes-vivos"),
+  return shown(
+    orFallback(
+      byScore(filtered, (item) => shoeScore(trousers, item, group)),
+      SHOES.filter((item) => item.id === "shoes-vivos"),
+    ),
+    group,
   );
 }
 
@@ -639,8 +771,24 @@ export function sockScore(look: SockLook, sock: Sock): number {
       score += 4;
     }
   }
-  if (sock.pop) score -= 1;
+  score += complementSock(look, sock);
+  score -= popPenalty(sock);
   return score;
+}
+
+/**
+ * Off duty, with the pop still free, an opposite sock beats a plain dark sock.
+ * Orange and rust lead on green and on navy. Red is the smaller lift.
+ * Work keeps every pop sock out, so this adds nothing there.
+ */
+function complementSock(look: SockLook, sock: Sock): number {
+  if (!sock.pop || look.group === "work") return 0;
+  const pops = popsOf(look.trousers, [look.tee, look.knit, look.fleece, look.hat]);
+  if (pops.length > 0) return 0;
+  if (!isGreenBase(look.trousers) && !isNavyBottom(look.trousers)) return 0;
+  if (sock.pop === "orange" || sock.pop === "rust") return 10;
+  if (sock.pop === "red") return 9;
+  return 0;
 }
 
 const SOCK_FALLBACK = SOCKS.filter((sock) =>
@@ -661,8 +809,22 @@ export function sockGroups(look: SockLook): { suggested: Sock[]; more: Sock[] } 
   const best = sockScore(look, ranked[0]);
   let suggested = ranked.filter((sock) => sockScore(look, sock) >= best - 4);
   if (suggested.length < 4) suggested = ranked.slice(0, 4);
-  const ids = new Set(suggested.map((sock) => sock.id));
+  suggested = spreadVibes(suggested, look.group);
+  const covered = new Set(suggested.map((sock) => sock.id));
+  const vibes = new Set(suggested.map((sock) => itemVibe(sock, look.group)));
+  for (const sock of ranked) {
+    const vibe = itemVibe(sock, look.group);
+    if (vibes.has(vibe)) continue;
+    suggested = [...suggested, sock];
+    covered.add(sock.id);
+    vibes.add(vibe);
+  }
+  const ids = covered;
   return { suggested, more: ranked.filter((sock) => !ids.has(sock.id)) };
+}
+
+export function lookVibe(group: PairGroup, trousers: Trouser | null, items: Item[]): Vibe {
+  return outfitVibe(group, items, popsOf(trousers, items));
 }
 
 export function popLine(trousers: Trouser, items: Item[]): string {

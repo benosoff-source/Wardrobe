@@ -10,7 +10,7 @@ import {
   type Item,
 } from "../data/wardrobe";
 import type { SavedLook } from "../life/looks";
-import { outfitLine } from "../logic/outfit";
+import { lookVibe, outfitLine } from "../logic/outfit";
 import { Figure, type FigureLook } from "./Figure";
 import { Swatch } from "./Swatch";
 
@@ -55,6 +55,7 @@ export function TodayOutfit({
           Today's <em>outfit</em>
         </h2>
         <p className="lede">{look.name}</p>
+        <p className="vibe">{lookVibe(look.group, resolved.figure.trousers ?? null, resolved.items)}</p>
       </div>
       <div className="today-figure">
         <Figure look={resolved.figure} caption={look.name} />

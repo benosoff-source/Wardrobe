@@ -19,6 +19,7 @@ import {
 import {
   STEP_LABELS,
   displayName,
+  lookVibe,
   outfitLine,
   popLine,
   skippedLine,
@@ -36,6 +37,7 @@ import {
   type OutfitSelection,
   type Worn,
 } from "../logic/outfit";
+import { itemVibe } from "../logic/vibe";
 import {
   FINALE_LINES,
   INTRO,
@@ -97,6 +99,7 @@ function Tile({
         </span>
       ) : null}
       <span className="tile-body">
+        <span className="vibe">{itemVibe(item, group)}</span>
         <span className="tile-name">{item.name}</span>
         {note ? <span className="tile-note">{note}</span> : null}
       </span>
@@ -840,6 +843,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
                 <h2>
                   Your <em>outfit</em>
                 </h2>
+                <p className="vibe">{lookVibe(group, trousers, finalePieces)}</p>
                 <p className="quip">{quip}</p>
                 <Figure look={figureLook} caption="The outfit, worn" />
                 <div className="finale-grid">
