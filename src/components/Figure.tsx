@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { Coat, Item, Sock, Trouser } from "../data/wardrobe";
-import { threadColors } from "../logic/colors";
+import { luminance, mixHex, threadColors } from "../logic/colors";
 import { trouserShape } from "../logic/outfit";
 import { TexturePattern } from "./Swatch";
 
@@ -70,44 +70,73 @@ function legPath(leg: ReturnType<typeof trouserShape>): string {
   return "M74 198 L66 328 L92 330 L99 200 L101 200 L108 330 L134 328 L126 198 Z";
 }
 
+/** Cream, white and ecru sit on a cream page, so their edge has to be darker than the cloth. */
+function clothStroke(hex: string): { color: string; width: number } {
+  if (luminance(hex) > 0.62) return { color: mixHex(hex, 0, 0.5), width: 1.8 };
+  return { color: threadColors(hex).hi, width: 1.1 };
+}
+
 function Cloth({ d, item, pid }: { d: string; item: Item; pid: string }) {
-  const { hi } = threadColors(item.color);
+  const stroke = clothStroke(item.color);
   return (
     <g data-item={item.id}>
-      <path d={d} fill={item.color} stroke={hi} strokeWidth="1.1" strokeLinejoin="round" />
+      <path d={d} fill={item.color} />
       {item.texture !== "plain" ? (
         <>
           <TexturePattern id={pid} color={item.color} texture={item.texture} motif={item.motif} />
           <path d={d} fill={`url(#${pid})`} />
         </>
       ) : null}
+      <path d={d} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinejoin="round" />
     </g>
   );
 }
 
+const KNIT_NECK = 106;
+const KNIT_HEM = 188;
+const TEE_NECK = 100;
+const TEE_HEM = 184;
+
 export function Figure({ look, caption }: { look: FigureLook; caption?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const leg = trouserShape(look.trousers);
-  const outer = look.coat ?? look.fleece ?? look.knit ?? look.tee;
-  const under = look.coat ? (look.fleece ?? look.knit ?? look.tee) : look.fleece ? (look.knit ?? look.tee) : look.knit ? look.tee : null;
-  const short = outer === look.tee && !look.knit && !look.fleece && !look.coat;
+  const teeOnly = !!look.tee && !look.knit && !look.fleece && !look.coat;
+  const closed = look.knit ?? look.tee;
+  const teeTrim = look.tee && look.knit ? look.tee : null;
   const beanie = look.hat?.id.includes("beanie");
   const cap = !!look.hat && !beanie;
-  const neck = look.coat ? 118 : look.fleece ? 112 : look.knit ? 106 : 100;
-  const hem = look.coat?.length === "long" ? 286 : look.coat ? 210 : look.fleece ? 196 : look.knit ? 188 : 184;
+  const coatHem = look.coat?.length === "long" ? 266 : 216;
 
   return (
-    <figure className="figure" data-figure={leg} data-body={outer?.id ?? ""} data-trim={under?.id ?? ""} style={FIGURE_STYLE}>
+    <figure
+      className="figure"
+      data-figure={leg}
+      data-body={closed?.id ?? ""}
+      data-trim={teeTrim?.id ?? ""}
+      data-tee={look.tee?.id ?? ""}
+      data-knit={look.knit?.id ?? ""}
+      data-mid={look.fleece?.id ?? ""}
+      data-coat={look.coat?.id ?? ""}
+      style={FIGURE_STYLE}
+    >
       <svg viewBox="0 0 200 460" role="img" aria-label={caption ?? "Outfit on a figure"}>
         <g transform="translate(0 28)">
           <ellipse cx="100" cy="400" rx="46" ry="6" fill="#1b1915" opacity="0.08" />
           {look.trousers ? <Cloth d={legPath(leg)} item={look.trousers} pid={`${uid}leg`} /> : null}
           {look.sock ? <SockBands item={look.sock} pid={`${uid}sock`} /> : null}
           {look.shoe ? <Shoes item={look.shoe} pid={`${uid}shoe`} /> : null}
-          {short ? <SkinArms /> : null}
-          {under ? <Trim item={under} neck={neck} hem={hem} pid={`${uid}trim`} /> : null}
-          {outer ? <Cloth d={short ? shortSleeves(neck, hem) : longSleeves(neck, hem)} item={outer} pid={`${uid}body`} /> : null}
+          {teeOnly ? <SkinArms /> : null}
+          {look.knit ? <Cloth d={longSleeves(KNIT_NECK, KNIT_HEM)} item={look.knit} pid={`${uid}knit`} /> : null}
+          {!look.knit && look.tee ? <Cloth d={shortSleeves(TEE_NECK, TEE_HEM)} item={look.tee} pid={`${uid}tee`} /> : null}
+          {teeTrim ? <HemStrip item={teeTrim} hem={KNIT_HEM} pid={`${uid}hem`} /> : null}
+          {look.fleece ? (
+            <OpenLayer item={look.fleece} pid={`${uid}mid`} neck={KNIT_NECK} hem={202} grow={0} openX={90} />
+          ) : null}
+          {look.coat ? (
+            <OpenLayer item={look.coat} pid={`${uid}coat`} neck={KNIT_NECK} hem={coatHem} grow={0} openX={76} />
+          ) : null}
           <path d="M91 78 H109 V100 Q100 108 91 100 Z" fill={SKIN} />
+          {teeTrim ? <Collar item={teeTrim} neck={KNIT_NECK} pid={`${uid}col`} /> : null}
           <circle cx="100" cy="52" r="28" fill={SKIN} />
           {beanie && look.hat ? <Cloth d="M73 48 C73 18 127 18 127 48 C127 60 73 60 73 48 Z" item={look.hat} pid={`${uid}hat`} /> : null}
           {cap && look.hat ? <Cap item={look.hat} pid={`${uid}hat`} /> : null}
@@ -117,15 +146,98 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
   );
 }
 
-function Trim({ item, neck, hem, pid }: { item: Item; neck: number; hem: number; pid: string }) {
-  const collar = `M 84 ${neck - 9} H 116 V ${neck + 1} H 84 Z`;
-  const strip = `M 76 ${hem} H 124 V ${hem + 6} H 76 Z`;
+function Collar({ item, neck, pid }: { item: Item; neck: number; pid: string }) {
+  return <Cloth d={`M 84 ${neck - 10} H 116 V ${neck + 1} H 84 Z`} item={item} pid={pid} />;
+}
+
+function HemStrip({ item, hem, pid }: { item: Item; hem: number; pid: string }) {
   return (
     <g data-trim-item={item.id}>
-      <Cloth d={collar} item={item} pid={`${pid}c`} />
-      <Cloth d={strip} item={item} pid={`${pid}h`} />
+      <Cloth d={`M 78 ${hem} H 122 V ${hem + 7} H 78 Z`} item={item} pid={pid} />
     </g>
   );
+}
+
+/**
+ * An unzipped fleece, jacket or coat: sleeves plus two front panels, with a gap down the middle.
+ * The coat's sleeves stay arm-length; only the panels grow to the hem.
+ */
+function OpenLayer({
+  item,
+  pid,
+  neck,
+  hem,
+  grow,
+  openX,
+}: {
+  item: Item;
+  pid: string;
+  neck: number;
+  hem: number;
+  grow: number;
+  openX: number;
+}) {
+  const body = closedSleeves(neck, hem, grow);
+  const holeTop = neck + 18;
+  const hole = `M ${openX} ${holeTop} H ${200 - openX} V ${hem} H ${openX} Z`;
+  const stroke = clothStroke(item.color);
+  const edge = { fill: "none", stroke: stroke.color, strokeWidth: stroke.width, strokeLinejoin: "round" as const };
+  return (
+    <g data-open-item={item.id}>
+      <path d={`${body} ${hole}`} fill={item.color} fillRule="evenodd" />
+      {item.texture !== "plain" ? (
+        <>
+          <TexturePattern id={pid} color={item.color} texture={item.texture} motif={item.motif} />
+          <path d={`${body} ${hole}`} fill={`url(#${pid})`} fillRule="evenodd" />
+        </>
+      ) : null}
+      <path d={openStroke(neck, hem, grow, openX, false)} {...edge} />
+      <path d={openStroke(neck, hem, grow, openX, true)} {...edge} />
+    </g>
+  );
+}
+
+/** The joined knit silhouette, grown outward. Sleeves end just past the jumper cuff. */
+function closedSleeves(neck: number, hem: number, grow: number): string {
+  const cuff = KNIT_HEM;
+  const x = (value: number) => value + Math.sign(value - 100) * grow;
+  return [
+    `M ${x(86)} ${neck + 2}`,
+    `C ${x(78)} ${neck - 2} ${x(62)} ${neck + 6} ${x(50)} ${neck + 18}`,
+    `C ${x(36)} ${neck + 40} ${x(32)} ${cuff - 28} ${x(36)} ${cuff - 8}`,
+    `L ${x(52)} ${cuff - 2}`,
+    `C ${x(48)} ${cuff - 24} ${x(58)} ${neck + 36} ${x(72)} ${neck + 24}`,
+    `L ${x(74)} ${hem}`,
+    `L ${x(126)} ${hem}`,
+    `L ${x(128)} ${neck + 24}`,
+    `C ${x(142)} ${neck + 36} ${x(152)} ${cuff - 24} ${x(148)} ${cuff - 2}`,
+    `L ${x(164)} ${cuff - 8}`,
+    `C ${x(168)} ${cuff - 28} ${x(164)} ${neck + 40} ${x(150)} ${neck + 18}`,
+    `C ${x(138)} ${neck + 6} ${x(122)} ${neck - 2} ${x(114)} ${neck + 2}`,
+    `Q ${x(100)} ${neck + 14} ${x(86)} ${neck + 2}`,
+    "Z",
+  ].join(" ");
+}
+
+/** Visible edge of one open side, without a line across the gap. */
+function openStroke(neck: number, hem: number, grow: number, openX: number, flip: boolean): string {
+  const cuff = KNIT_HEM;
+  const x = (value: number) => {
+    const grown = value + Math.sign(value - 100) * grow;
+    return flip ? 200 - grown : grown;
+  };
+  const edge = flip ? 200 - openX : openX;
+  return [
+    `M ${edge} ${neck + 18}`,
+    `L ${x(86)} ${neck + 2}`,
+    `C ${x(78)} ${neck - 2} ${x(62)} ${neck + 6} ${x(50)} ${neck + 18}`,
+    `C ${x(36)} ${neck + 40} ${x(32)} ${cuff - 28} ${x(36)} ${cuff - 8}`,
+    `L ${x(52)} ${cuff - 2}`,
+    `C ${x(48)} ${cuff - 24} ${x(58)} ${neck + 36} ${x(72)} ${neck + 24}`,
+    `L ${x(74)} ${hem}`,
+    `L ${edge} ${hem}`,
+    `L ${edge} ${neck + 18}`,
+  ].join(" ");
 }
 
 function SkinArms() {
@@ -153,10 +265,11 @@ function SockBands({ item, pid }: { item: Item; pid: string }) {
 }
 
 function Cap({ item, pid }: { item: Item; pid: string }) {
+  const stroke = clothStroke(item.color);
   return (
     <g>
       <Cloth d="M74 42 C74 20 126 20 126 44 C126 56 74 56 74 42 Z" item={item} pid={pid} />
-      <path d="M64 48 H150 Q154 58 144 60 H68 Q58 58 64 48 Z" fill={item.color} />
+      <path d="M64 48 H150 Q154 58 144 60 H68 Q58 58 64 48 Z" fill={item.color} stroke={stroke.color} strokeWidth={stroke.width} />
       {item.accent ? <path d="M92 30 H108 L106 46 H94 Z" fill={item.accent} /> : null}
     </g>
   );

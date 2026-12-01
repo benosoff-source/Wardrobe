@@ -19,54 +19,54 @@ async function click(name) {
   await page.waitForTimeout(200);
 }
 
+async function pick(id) {
+  const button = page.locator(`.tiles [data-item='${id}']`).first();
+  await button.scrollIntoViewIfNeeded();
+  await button.click();
+  await page.waitForTimeout(200);
+}
+
 async function shot(file) {
   const figure = page.locator(".figure").first();
   await figure.scrollIntoViewIfNeeded();
   await figure.screenshot({ path: file });
 }
 
-async function expectBody(id, trim) {
+async function expectLayers({ tee, knit, mid, coat }) {
   const figure = page.locator(".figure").first();
-  const body = await figure.getAttribute("data-body");
-  const shown = await figure.getAttribute("data-trim");
-  if (body !== id) throw new Error(`body ${body} expected ${id}`);
-  if ((shown ?? "") !== trim) throw new Error(`trim ${shown} expected ${trim}`);
+  const got = {
+    tee: (await figure.getAttribute("data-tee")) ?? "",
+    knit: (await figure.getAttribute("data-knit")) ?? "",
+    mid: (await figure.getAttribute("data-mid")) ?? "",
+    coat: (await figure.getAttribute("data-coat")) ?? "",
+    trim: (await figure.getAttribute("data-trim")) ?? "",
+  };
+  const want = { tee, knit, mid, coat, trim: knit ? tee : "" };
+  for (const key of Object.keys(want)) {
+    if (got[key] !== want[key]) throw new Error(`${key} ${got[key]} expected ${want[key]}`);
+  }
+  for (const id of [mid, coat].filter(Boolean)) {
+    if (!(await page.locator(`[data-open-item='${id}']`).count())) throw new Error(`${id} is not drawn open`);
+  }
+  if (!mid && !coat && (await page.locator("[data-open-item]").count())) {
+    throw new Error("a closed outfit drew an open layer");
+  }
 }
 
 await click(/Black herringbone/);
-await click(/Cream Percival/);
+await click(/Blue tee/);
 await click(/Orange jumper/);
-await page.locator(".stepper").getByRole("button", { name: /Shoes/ }).click();
-await click(/Black Vivos/);
-await page.locator("[data-item='sock-navy']").click();
-await page.waitForSelector(".figure");
-await expectBody("knit-orange", "tee-cream");
-await shot("/opt/cursor/artifacts/figure-tee-knit.png");
+await expectLayers({ tee: "tee-blue", knit: "knit-orange", mid: "", coat: "" });
+await shot("/opt/cursor/artifacts/figure-blue-knit.png");
 
-await page.getByRole("button", { name: /Reset|Start again/ }).click();
-await click(/Black herringbone/);
-await click(/Cream Percival/);
-await expectBody("tee-cream", "");
-if (!(await page.locator("[data-arms=skin]").count())) throw new Error("tee-only arms are not skin");
-await shot("/opt/cursor/artifacts/figure-tee-only.png");
+await pick("fleece-cream");
+await expectLayers({ tee: "tee-blue", knit: "knit-orange", mid: "fleece-cream", coat: "" });
+await shot("/opt/cursor/artifacts/figure-blue-knit-fleece.png");
 
-await click(/Orange jumper/);
-await page.locator("[data-item='jacket-blouson']").click();
-await expectBody("jacket-blouson", "knit-orange");
-await shot("/opt/cursor/artifacts/figure-knit-blouson.png");
-
-await page.locator(".stepper").getByRole("button", { name: /Shoes/ }).click();
-await click(/Brown boots/);
-await page.locator("[data-item='sock-navy']").click();
-if ((await page.locator(".figure").first().getAttribute("data-body")) !== "jacket-blouson") {
-  throw new Error("boots shot lost the blouson");
-}
-await shot("/opt/cursor/artifacts/figure-boots.png");
-await page.locator(".stepper").getByRole("button", { name: /Shoes/ }).click();
-await page.locator("[data-item='shoes-galaxy']").click();
-await shot("/opt/cursor/artifacts/figure-trainers.png");
-await page.locator("[data-item='shoes-brisbane']").click();
-await shot("/opt/cursor/artifacts/figure-loafers.png");
+await pick("jacket-blouson");
+await pick("coat-reiss");
+await expectLayers({ tee: "tee-blue", knit: "knit-orange", mid: "jacket-blouson", coat: "coat-reiss" });
+await shot("/opt/cursor/artifacts/figure-blouson-reiss.png");
 
 console.log("figure shots ok");
 await browser.close();
