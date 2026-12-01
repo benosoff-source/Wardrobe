@@ -1005,6 +1005,12 @@ h3 {
   padding: 10px 12px 12px;
 }
 .tile-name { display: block; }
+.recipe-card .tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .recipe-card .tile-note {
   display: flex;
   flex-wrap: wrap;
@@ -1244,10 +1250,37 @@ h3 {
 }
 
 .today-outfit { padding-top: 36px; }
+.today-lead, .today-figure, .today-follow { display: contents; }
 .stage-figure { padding-top: 20px; }
 .today-outfit .step-title em { font-style: italic; font-weight: 500; }
 .today-fresh { min-height: 44px; padding: 0 8px; }
 
+.error-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  z-index: 60;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, calc(100% - 32px));
+  padding: 12px 12px 12px 16px;
+  border-radius: 16px;
+  background: var(--fill);
+  color: var(--on-fill);
+  box-shadow: var(--shadow);
+}
+.error-toast p { margin: 0; flex: 1; }
+.error-toast button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 650;
+  min-height: 44px;
+  cursor: pointer;
+}
 .update-toast {
   position: fixed;
   left: 16px;
@@ -1372,10 +1405,12 @@ h3 {
     width: min(520px, calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 48px));
     left: 50%;
     right: auto;
+    bottom: 0;
     transform: translateX(-50%);
-    border: 1px solid var(--line);
-    border-bottom: 0;
-    border-radius: 22px 22px 0 0;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+    box-shadow: none;
     padding-right: max(12px, env(safe-area-inset-right));
     padding-left: max(12px, env(safe-area-inset-left));
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
@@ -1425,15 +1460,23 @@ h3 {
   .today-outfit {
     display: grid;
     grid-template-columns: clamp(260px, 36vh, 420px) minmax(0, 1fr);
-    column-gap: 28px;
-    align-items: start;
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: stretch;
     min-height: 0;
-    padding-top: 8px;
+    padding-top: 0;
   }
-  .today-outfit .figure {
+  .today-figure {
+    display: flex;
     grid-column: 1;
-    grid-row: 1 / -1;
-    align-self: stretch;
+    grid-row: 1 / span 2;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .today-figure .figure {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1442,22 +1485,31 @@ h3 {
     max-width: none;
     margin: 0;
     padding: 0;
-    min-height: 0;
   }
-  .today-outfit .figure svg {
+  .today-figure .figure svg {
     width: auto;
     height: auto;
     max-width: 100%;
     max-height: 100%;
   }
-  .today-outfit .eyebrow,
-  .today-outfit .step-title,
-  .today-outfit .lede,
-  .today-outfit .finale-grid,
-  .today-outfit .finale-line,
-  .today-outfit .action-bar { grid-column: 2; min-width: 0; }
-  .today-outfit .finale-grid,
-  .today-outfit .action-bar { overflow: auto; }
+  .today-lead, .today-follow {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    min-width: 0;
+    min-height: 0;
+  }
+  .today-lead { grid-row: 1; align-self: start; }
+  .today-follow {
+    grid-row: 2;
+    align-self: stretch;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .today-outfit .finale-grid { overflow: visible; }
+  .today-outfit .action-bar { position: static; overflow: visible; }
+  .filter-bar { flex-wrap: wrap; overflow: visible; }
+  .recipe-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .recipes.is-split {
     display: flex;
     flex-direction: column;
@@ -1466,10 +1518,11 @@ h3 {
   .recipes.is-split .recipes-split {
     flex: 1 1 auto;
     display: grid;
-    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+    grid-template-columns: 40% minmax(0, 1fr);
     gap: 28px;
     min-height: 0;
   }
+  .recipes.is-split .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recipes.is-split .recipes-master,
   .recipes.is-split .recipes-detail {
     display: block;
@@ -1486,4 +1539,9 @@ h3 {
     border-radius: 22px;
     padding-bottom: 12px;
   }
+}
+
+@media (min-width: 1180px) {
+  .recipe-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .recipes.is-split .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

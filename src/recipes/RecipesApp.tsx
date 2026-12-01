@@ -11,7 +11,7 @@ import {
 } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
 import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
-import { shareRecipeCard, type ShareFormat, type ShareResult } from "./shareCard";
+import { shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
 import {
@@ -90,7 +90,7 @@ export function RecipesApp() {
   const recipe = screen.name === "recipe" || screen.name === "edit" || screen.name === "cook"
     ? life.recipes.find((item) => item.id === ("id" in screen ? screen.id : "")) ?? null
     : null;
-  const split = wide && (screen.name === "library" || screen.name === "recipe" || screen.name === "edit");
+  const split = wide && (screen.name === "recipe" || screen.name === "edit");
   const selectedId = split && "id" in screen && screen.id ? screen.id : "";
   const showLibrary = screen.name === "library" || split;
 
@@ -116,12 +116,10 @@ export function RecipesApp() {
           Import
         </button>
       </div>
-      <p className="sync-line">{life.detail}</p>
       {showLibrary || screen.name === "recipe" || screen.name === "edit" ? (
         <div className="recipes-split">
           <div className="recipes-master">{showLibrary ? <Library selectedId={selectedId} onOpen={openRecipe} onCreate={() => setScreen({ name: "edit", id: null })} /> : null}</div>
           <div className="recipes-detail">
-            {split && screen.name === "library" ? <p className="lede recipes-placeholder">Choose a recipe.</p> : null}
             {screen.name === "recipe" && recipe ? (
               <RecipeView
                 recipe={recipe}
@@ -276,9 +274,7 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
           </button>
         </div>
       ) : null}
-      {shown.length === 0 ? (
-        <p className="lede">The kitchen is quiet. Add a recipe, or import the lot from Paprika.</p>
-      ) : (
+      {shown.length === 0 ? null : (
         <div className="recipe-grid">
           {shown.map((recipe) => {
             const photo = (recipe.imagePath && images[recipe.imagePath]) || recipe.imageUrl;
@@ -345,13 +341,6 @@ function PickerSheet({
   );
 }
 
-function shareStatus(result: ShareResult): string {
-  if (result === "shared") return "Shared.";
-  if (result === "copied") return "Saved the card on this phone. The words are copied as well.";
-  if (result === "downloaded") return "Saved the card on this phone.";
-  return "";
-}
-
 function RecipeView({
   recipe,
   image,
@@ -369,20 +358,17 @@ function RecipeView({
   const [servings, setServings] = useState(recipe.servings || 1);
   const [ticked, setTicked] = useState<string[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
-  const [shareMessage, setShareMessage] = useState("");
   const [sharing, setSharing] = useState(false);
   const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
   const photo = image || recipe.imageUrl;
 
   const share = async (format: ShareFormat) => {
     setSharing(true);
-    setShareMessage("");
     try {
-      const result = await shareRecipeCard({ recipe, servings, photo, format });
+      await shareRecipeCard({ recipe, servings, photo, format });
       setShareOpen(false);
-      setShareMessage(shareStatus(result));
     } catch {
-      setShareMessage("Could not make the card on this phone.");
+      life.reportError("Could not make the card on this phone.");
     } finally {
       setSharing(false);
     }
@@ -432,17 +418,11 @@ function RecipeView({
           Share
         </button>
       </div>
-      {shareMessage ? (
-        <p className="sync-line" role="status">
-          {shareMessage}
-        </p>
-      ) : null}
       {shareOpen ? (
         <div className="sheet-backdrop" onClick={() => setShareOpen(false)}>
           <div className="picker-sheet" role="dialog" aria-modal="true" aria-label="Share recipe" onClick={(event) => event.stopPropagation()}>
             <div className="sheet-grab" aria-hidden="true" />
             <p className="sheet-title">Share</p>
-            <p className="lede">A card made on this phone, with the words as well. Nothing is uploaded.</p>
             <div className="sheet-list">
               <button type="button" disabled={sharing} onClick={() => void share("a4")}>
                 PDF, A4
@@ -581,7 +561,6 @@ function Editor({
       }}
     >
       <h2 className="step-title">{review ? "Review recipe" : initial ? "Edit recipe" : "New recipe"}</h2>
-      {review ? <p className="lede">Check this draft, then save it.</p> : null}
       {photo || initial?.imageUrl ? <img className="draft-photo" src={photo || initial?.imageUrl} alt="" /> : null}
       <label className="field">
         <span>Name</span>
@@ -651,7 +630,6 @@ function Editor({
         Add step
       </button>
       <h3>Make-ahead</h3>
-      <p className="lede">Used by the dinner-party schedule. Day offset is how many days before the party.</p>
       {ahead.map((hint, index) => (
         <div className="editor-row" key={hint.id}>
           <label className="field">
@@ -822,13 +800,11 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
   const [url, setUrl] = useState("");
   const [video, setVideo] = useState("");
   const [paste, setPaste] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
-  const [summary, setSummary] = useState("");
 
   const openDraft = (recipe: Recipe | null, photo?: string) => {
     if (!recipe?.name.trim()) {
-      setNotice("Nothing in that text looked like a recipe.");
+      life.reportError("Nothing in that text looked like a recipe.");
       return;
     }
     const id = uniqueId(recipe.name, new Set(life.recipes.map((item) => item.id)));
@@ -836,41 +812,41 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
   };
 
   const fromUrl = async () => {
-    setNotice("");
+    life.reportError("");
     setBusy("Reading the page…");
     try {
       const body = await readRecipePage(url.trim());
       const draft = draftFromPage(body, url.trim());
       if (!draft) {
-        setNotice("That page had no recipe. Use Paste text instead.");
+        life.reportError("That page had no recipe.");
         return;
       }
       openDraft(draft);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not read that page.");
+      life.reportError(error instanceof Error ? error.message : "Could not read that page.");
     } finally {
       setBusy("");
     }
   };
 
   const fromVideo = async () => {
-    setNotice("");
+    life.reportError("");
     if (!youtubeVideoUrl(video)) {
-      setNotice("That does not look like a YouTube link.");
+      life.reportError("That does not look like a YouTube link.");
       return;
     }
     setBusy("Reading the video…");
     try {
       openDraft(await draftFromYouTube(video.trim()));
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not read that video.");
+      life.reportError(error instanceof Error ? error.message : "Could not read that video.");
     } finally {
       setBusy("");
     }
   };
 
   const fromPhoto = async (file: File) => {
-    setNotice("");
+    life.reportError("");
     setBusy("Reading the photo…");
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -888,19 +864,19 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
         await worker.terminate();
       }
       if (!text.trim()) {
-        setNotice("No words were found in that photo.");
+        life.reportError("No words were found in that photo.");
         return;
       }
       openDraft(recipeFromText(text), dataUrl);
     } catch {
-      setNotice("Could not read that photo.");
+      life.reportError("Could not read that photo.");
     } finally {
       setBusy("");
     }
   };
 
   const fromPaste = () => {
-    setNotice("");
+    life.reportError("");
     openDraft(recipeFromText(paste));
   };
 
@@ -911,15 +887,12 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
       result.imported,
       result.photos.map((photo) => ({ path: photo.id, dataUrl: photo.dataUrl })),
     );
-    setSummary(
-      `Imported ${result.imported.length}. Skipped ${result.skipped} already here by name and source. ${result.failed} couldn't be read. ${result.photos.length} photos kept.`,
-    );
+    if (result.failed > 0) life.reportError(`${result.failed} couldn't be read.`);
   };
 
   return (
     <section>
       <h2 className="step-title">Import</h2>
-      <p className="lede">These four make a draft. Check it, then save.</p>
       <h3>From a page</h3>
       <label className="field">
         <span>Recipe URL</span>
@@ -937,7 +910,6 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
         Read video
       </button>
       <h3>From a photo</h3>
-      <p className="lede">Take a photo or choose one. The words are read on this phone.</p>
       <div className="action-bar">
         <button type="button" className="btn btn-primary" onClick={() => cameraInput.current?.click()} disabled={Boolean(busy)}>
           Take a photo
@@ -979,18 +951,7 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
       <button type="button" className="btn btn-primary" onClick={fromPaste} disabled={!paste.trim() || Boolean(busy)}>
         Make a draft
       </button>
-      {busy ? (
-        <p className="fallback-note" role="status">
-          {busy}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="fallback-note" role="status">
-          {notice}
-        </p>
-      ) : null}
       <h3>Paprika</h3>
-      <p className="lede">Export a .paprikarecipes file. Photos come with it. Duplicates are name plus source.</p>
       <label className="field">
         <span>Paprika file</span>
         <input
@@ -1002,11 +963,6 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
           }}
         />
       </label>
-      {summary ? (
-        <p className="fallback-note" role="status">
-          {summary}
-        </p>
-      ) : null}
       <button type="button" className="btn btn-quiet" onClick={() => onDone(null)}>
         Back to library
       </button>
@@ -1189,22 +1145,18 @@ function Planner({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 function RemindersButton({ lines }: { lines: string[] }) {
-  const [message, setMessage] = useState("");
+  const life = useLife();
   const [help, setHelp] = useState(false);
   const text = reminderText(lines);
 
   const send = async () => {
-    if (!text) {
-      setMessage("Nothing to add.");
-      return;
-    }
+    if (!text) return;
     if (!shortcutsLikely()) {
       const copied = await copyList(text);
-      setMessage(copied ? "Copied. Shortcuts is not on this device, so paste the list into Reminders." : "Could not copy the list.");
+      if (!copied) life.reportError("Could not copy the list.");
       return;
     }
     window.location.href = shoppingShortcutUrl(text);
-    setMessage("Opening Add to Shopping.");
   };
 
   return (
@@ -1217,11 +1169,6 @@ function RemindersButton({ lines }: { lines: string[] }) {
           Set up once
         </button>
       </div>
-      {message ? (
-        <p className="sync-line" role="status">
-          {message}
-        </p>
-      ) : null}
       {help ? <RemindersHelp /> : null}
     </div>
   );
@@ -1283,9 +1230,8 @@ function ShopList() {
           From this week
         </button>
       </div>
-      <p className="lede">Same ingredient and unit are added together, then grouped by aisle.</p>
       <RemindersButton lines={life.shopping.items.map((item) => reminderLine(item.quantity, item.unit, item.item))} />
-      {groups.length === 0 ? <p className="lede">Nothing on the list. Plan a few meals first.</p> : null}
+      {groups.length === 0 ? <p className="lede">Nothing on the list.</p> : null}
       {groups.map(([aisle, items]) => (
         <section key={aisle}>
           <h3>{aisle}</h3>

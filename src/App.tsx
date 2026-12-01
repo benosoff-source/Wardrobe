@@ -146,6 +146,14 @@ function Home() {
         ))}
       </nav>
       <UpdateToast />
+      {life.detail ? (
+        <div className="error-toast" role="alert">
+          <p>{life.detail}</p>
+          <button type="button" onClick={() => life.clearError()}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }

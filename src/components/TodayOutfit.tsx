@@ -49,28 +49,34 @@ export function TodayOutfit({
   const resolved = resolveLook(look);
   return (
     <section className="today-outfit" data-screen="today">
-      <p className="eyebrow">This morning</p>
-      <h2 className="step-title">
-        Today's <em>outfit</em>
-      </h2>
-      <p className="lede">{look.name}</p>
-      <Figure look={resolved.figure} caption={look.name} />
-      <div className="finale-grid">
-        {resolved.items.map((item) => (
-          <div className="cell" key={item.id}>
-            <Swatch item={item} labeled />
-            <p>{item.name}</p>
-          </div>
-        ))}
+      <div className="today-lead">
+        <p className="eyebrow">This morning</p>
+        <h2 className="step-title">
+          Today's <em>outfit</em>
+        </h2>
+        <p className="lede">{look.name}</p>
       </div>
-      <p className="finale-line">{resolved.line}</p>
-      <div className="action-bar">
-        <button type="button" className="btn btn-primary" onClick={onChange}>
-          Change it
-        </button>
-        <button type="button" className="text-link today-fresh" onClick={onFresh}>
-          Start fresh
-        </button>
+      <div className="today-figure">
+        <Figure look={resolved.figure} caption={look.name} />
+      </div>
+      <div className="today-follow">
+        <div className="finale-grid">
+          {resolved.items.map((item) => (
+            <div className="cell" key={item.id}>
+              <Swatch item={item} labeled />
+              <p>{item.name}</p>
+            </div>
+          ))}
+        </div>
+        <p className="finale-line">{resolved.line}</p>
+        <div className="action-bar">
+          <button type="button" className="btn btn-primary" onClick={onChange}>
+            Change it
+          </button>
+          <button type="button" className="text-link today-fresh" onClick={onFresh}>
+            Start fresh
+          </button>
+        </div>
       </div>
     </section>
   );

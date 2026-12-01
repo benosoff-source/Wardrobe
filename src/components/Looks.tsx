@@ -38,8 +38,6 @@ export function Saves({
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const today = londonToday();
-  const note = diary.find((entry) => entry.date === today);
-  const nudge = diaryNudge(note?.kind);
 
   const commit = () => {
     const chosen = mode === "tomorrow" ? addDays(today, 1) : mode === "date" ? date : null;
@@ -63,7 +61,6 @@ export function Saves({
 
   return (
     <section className="looks">
-      {nudge ? <p className="sync-line">The diary says {nudge.toLowerCase()}.</p> : null}
       <div className="action-bar">
         <button type="button" className="btn btn-primary" onClick={() => { setOpen(true); setEditing(null); }}>
           Save this look

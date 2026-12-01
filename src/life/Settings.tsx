@@ -12,15 +12,13 @@ const STEPS = [
 export function Settings() {
   const life = useLife();
   const [token, setToken] = useState("");
-  const [message, setMessage] = useState(life.detail);
 
   const save = async () => {
     try {
       await life.connect(token);
       setToken("");
-      setMessage("Token saved on this phone.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Couldn't store the token.");
+    } catch {
+      /* The error toast already has the reason. */
     }
   };
 
@@ -56,18 +54,12 @@ export function Settings() {
           <button
             type="button"
             className="btn btn-quiet"
-            onClick={() => {
-              life.disconnect();
-              setMessage("Token removed from this phone.");
-            }}
+            onClick={() => life.disconnect()}
           >
             Forget token
           </button>
         ) : null}
       </div>
-      <p className="sync-line" role="status">
-        {message || life.detail}
-      </p>
       <p className="version-stamp">Version {__APP_VERSION__}</p>
     </section>
   );

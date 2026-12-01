@@ -24,6 +24,8 @@ type LifeValue = {
   connected: boolean;
   status: Status;
   detail: string;
+  reportError: (message: string) => void;
+  clearError: () => void;
   recipes: Recipe[];
   plan: MealPlan;
   shopping: ShoppingList;
@@ -63,7 +65,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false);
   const [profile] = useState<Profile>(wardrobeOwner);
   const [status, setStatus] = useState<Status>("local");
-  const [detail, setDetail] = useState("On this phone, until a token is saved.");
+  const [detail, setDetail] = useState("");
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [ready, setReady] = useState(false);
   const filesRef = useRef<StoredFile[]>([]);
@@ -158,11 +160,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     if (!token) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       setStatus("offline");
-      setDetail("Offline. Changes stay on this phone and sync later.");
       return;
     }
     setStatus("syncing");
-    setDetail("Syncing with life-data.");
     try {
       const readme = await ghGet(token, "README.md");
       if (!readme) {
@@ -209,9 +209,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         upsert(file);
       }
       setStatus("synced");
-      setDetail("Synced with life-data.");
+      setDetail("");
     } catch (error) {
-      const message = error instanceof GitHubError ? error.message : "Couldn't reach life-data. This phone still has its copy.";
+      const message = error instanceof GitHubError ? error.message : "Couldn't reach life-data.";
       setStatus(error instanceof GitHubError ? "error" : "offline");
       setDetail(message);
     }
@@ -238,16 +238,14 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       upsert(file);
       if (!tokenRef.current) {
         setStatus("local");
-        setDetail("Saved on this phone. Add a token in Settings to sync.");
         return;
       }
       try {
         await pushFile(file, message, image);
         setStatus("synced");
-        setDetail("Synced with life-data.");
       } catch (error) {
         setStatus(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
-        setDetail(error instanceof GitHubError ? error.message : "Saved on this phone. It will sync later.");
+        setDetail(error instanceof GitHubError ? error.message : "Couldn't reach life-data.");
       }
     },
     [pushFile, upsert],
@@ -309,6 +307,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       connected,
       status,
       detail,
+      reportError: (message: string) => setDetail(message),
+      clearError: () => setDetail(""),
       recipes,
       plan,
       shopping,
@@ -334,6 +334,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         try {
           localStorage.setItem(TOKEN_KEY, trimmed);
         } catch {
+          setDetail("This browser wouldn't store the token.");
           throw new Error("This browser wouldn't store the token.");
         }
         setConnected(true);
@@ -348,7 +349,6 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         }
         setConnected(false);
         setStatus("local");
-        setDetail("Token removed from this phone. The copy here remains.");
       },
       saveRecipe: async (recipe, photoDataUrl) => {
         const next: Recipe = {
@@ -370,14 +370,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         if (token && previous?.sha) {
           try {
             await ghDelete(token, path, previous.sha, `Remove ${id}`);
-            setDetail("Removed from this phone and from life-data.");
             return;
           } catch (error) {
-            setDetail(error instanceof GitHubError ? error.message : "Removed on this phone. life-data still has the file.");
+            setDetail(error instanceof GitHubError ? error.message : "Couldn't reach life-data.");
             return;
           }
         }
-        setDetail("Removed on this phone.");
       },
       savePlan: async (next) => {
         await write("mealplan.json", `${JSON.stringify({ ...next, schema: 1 }, null, 2)}\n`, "Update the meal plan");
