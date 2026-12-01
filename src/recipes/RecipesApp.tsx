@@ -10,6 +10,7 @@ import {
   youtubeVideoUrl,
 } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
+import { PHOTO_UNREAD, loadPhotoKey, prepareCookbookImage, recipeFromPhoto } from "../life/photoRecipe";
 import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
 import { shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
@@ -855,21 +856,15 @@ function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; on
         reader.onerror = () => reject(new Error("Could not read that photo."));
         reader.readAsDataURL(file);
       });
-      const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker("eng");
-      let text = "";
-      try {
-        text = (await worker.recognize(dataUrl)).data.text;
-      } finally {
-        await worker.terminate();
-      }
-      if (!text.trim()) {
-        life.reportError("No words were found in that photo.");
+      const prepared = await prepareCookbookImage(dataUrl);
+      const recipe = await recipeFromPhoto(dataUrl, prepared, loadPhotoKey());
+      if (!recipe) {
+        life.reportError(PHOTO_UNREAD);
         return;
       }
-      openDraft(recipeFromText(text), dataUrl);
+      openDraft(recipe, dataUrl);
     } catch {
-      life.reportError("Could not read that photo.");
+      life.reportError(PHOTO_UNREAD);
     } finally {
       setBusy("");
     }
