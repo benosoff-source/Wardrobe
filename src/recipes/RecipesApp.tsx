@@ -1,16 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useLife } from "../life/Life";
-import {
-  draftFromPage,
-  draftFromYouTube,
-  importPaprika,
-  readRecipePage,
-  recipeFromText,
-  uniqueId,
-  youtubeVideoUrl,
-} from "../life/importRecipe";
+import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
-import { PHOTO_UNREAD, loadPhotoKey, prepareCookbookImage, recipeFromPhoto } from "../life/photoRecipe";
 import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
 import { shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
@@ -37,9 +28,8 @@ import {
 type Screen =
   | { name: "library" }
   | { name: "recipe"; id: string }
-  | { name: "edit"; id: string | null; draft?: Recipe; photo?: string }
+  | { name: "edit"; id: string | null }
   | { name: "cook"; id: string }
-  | { name: "import" }
   | { name: "plan" }
   | { name: "calendar" }
   | { name: "shop" }
@@ -113,9 +103,6 @@ export function RecipesApp() {
         <button type="button" aria-pressed={screen.name === "parties" || screen.name === "party"} onClick={() => setScreen({ name: "parties" })}>
           Parties
         </button>
-        <button type="button" aria-pressed={screen.name === "import"} onClick={() => setScreen({ name: "import" })}>
-          Import
-        </button>
       </div>
       {showLibrary || screen.name === "recipe" || screen.name === "edit" ? (
         <div className="recipes-split">
@@ -138,11 +125,9 @@ export function RecipesApp() {
             ) : null}
             {screen.name === "edit" ? (
               <Editor
-                key={screen.draft?.id ?? screen.id ?? "new"}
-                initial={screen.draft ?? recipe}
-                review={Boolean(screen.draft)}
-                seedPhoto={screen.photo}
-                onCancel={() => setScreen(screen.draft ? { name: "import" } : recipe ? { name: "recipe", id: recipe.id } : { name: "library" })}
+                key={screen.id ?? "new"}
+                initial={recipe}
+                onCancel={() => setScreen(recipe ? { name: "recipe", id: recipe.id } : { name: "library" })}
                 onSave={async (next, photo) => {
                   await life.saveRecipe(next, photo);
                   if (history.state?.recipesView === "edit") history.replaceState({ recipesView: "recipe", id: next.id }, "");
@@ -155,19 +140,6 @@ export function RecipesApp() {
         </div>
       ) : null}
       {screen.name === "cook" && recipe ? <Cook recipe={recipe} onClose={goBack} /> : null}
-      {screen.name === "import" ? (
-        <Importer
-          onDone={(id) => {
-            if (!id) {
-              setScreen({ name: "library" });
-              return;
-            }
-            history.pushState({ recipesView: "recipe", id }, "");
-            setScreen({ name: "recipe", id });
-          }}
-          onDraft={(draft, photo) => setScreen({ name: "edit", id: null, draft, photo })}
-        />
-      ) : null}
       {screen.name === "plan" ? <Planner onOpen={openRecipe} /> : null}
       {screen.name === "calendar" ? <MonthCalendar onOpen={openRecipe} /> : null}
       {screen.name === "shop" ? <ShopList /> : null}
@@ -492,14 +464,10 @@ function RecipeView({
 
 function Editor({
   initial,
-  review,
-  seedPhoto,
   onSave,
   onCancel,
 }: {
   initial: Recipe | null;
-  review?: boolean;
-  seedPhoto?: string;
   onSave: (recipe: Recipe, photo?: string) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -519,7 +487,7 @@ function Editor({
   );
   const [steps, setSteps] = useState(initial?.steps.length ? initial.steps : [{ id: newId("step"), text: "" }]);
   const [ahead, setAhead] = useState(initial?.makeAhead ?? []);
-  const [photo, setPhoto] = useState<string | undefined>(seedPhoto);
+  const [photo, setPhoto] = useState<string | undefined>();
 
   const save = () => {
     const taken = new Set(recipes.map((recipe) => recipe.id));
@@ -561,7 +529,7 @@ function Editor({
         save();
       }}
     >
-      <h2 className="step-title">{review ? "Review recipe" : initial ? "Edit recipe" : "New recipe"}</h2>
+      <h2 className="step-title">{initial ? "Edit recipe" : "New recipe"}</h2>
       {photo || initial?.imageUrl ? <img className="draft-photo" src={photo || initial?.imageUrl} alt="" /> : null}
       <label className="field">
         <span>Name</span>
@@ -792,177 +760,6 @@ function formatClock(total: number): string {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-function Importer({ onDone, onDraft }: { onDone: (id: string | null) => void; onDraft: (recipe: Recipe, photo?: string) => void }) {
-  const life = useLife();
-  const cameraInput = useRef<HTMLInputElement>(null);
-  const photoInput = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState("");
-  const [video, setVideo] = useState("");
-  const [paste, setPaste] = useState("");
-  const [busy, setBusy] = useState("");
-
-  const openDraft = (recipe: Recipe | null, photo?: string) => {
-    if (!recipe?.name.trim()) {
-      life.reportError("Nothing in that text looked like a recipe.");
-      return;
-    }
-    const id = uniqueId(recipe.name, new Set(life.recipes.map((item) => item.id)));
-    onDraft({ ...recipe, id }, photo);
-  };
-
-  const fromUrl = async () => {
-    life.reportError("");
-    setBusy("Reading the page…");
-    try {
-      const body = await readRecipePage(url.trim());
-      const draft = draftFromPage(body, url.trim());
-      if (!draft) {
-        life.reportError("That page had no recipe.");
-        return;
-      }
-      openDraft(draft);
-    } catch (error) {
-      life.reportError(error instanceof Error ? error.message : "Could not read that page.");
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const fromVideo = async () => {
-    life.reportError("");
-    if (!youtubeVideoUrl(video)) {
-      life.reportError("That does not look like a YouTube link.");
-      return;
-    }
-    setBusy("Reading the video…");
-    try {
-      openDraft(await draftFromYouTube(video.trim()));
-    } catch (error) {
-      life.reportError(error instanceof Error ? error.message : "Could not read that video.");
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const fromPhoto = async (file: File) => {
-    life.reportError("");
-    setBusy("Reading the photo…");
-    try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error("Could not read that photo."));
-        reader.readAsDataURL(file);
-      });
-      const prepared = await prepareCookbookImage(dataUrl);
-      const recipe = await recipeFromPhoto(dataUrl, prepared, loadPhotoKey());
-      if (!recipe) {
-        life.reportError(PHOTO_UNREAD);
-        return;
-      }
-      openDraft(recipe, dataUrl);
-    } catch {
-      life.reportError(PHOTO_UNREAD);
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const fromPaste = () => {
-    life.reportError("");
-    openDraft(recipeFromText(paste));
-  };
-
-  const fromPaprika = async (file: File) => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const result = importPaprika(bytes, life.recipes);
-    await life.importRecipes(
-      result.imported,
-      result.photos.map((photo) => ({ path: photo.id, dataUrl: photo.dataUrl })),
-    );
-    if (result.failed > 0) life.reportError(`${result.failed} couldn't be read.`);
-  };
-
-  return (
-    <section>
-      <h2 className="step-title">Import</h2>
-      <h3>From a page</h3>
-      <label className="field">
-        <span>Recipe URL</span>
-        <input value={url} placeholder="https://" onChange={(event) => setUrl(event.target.value)} />
-      </label>
-      <button type="button" className="btn btn-primary" onClick={() => void fromUrl()} disabled={!url.trim() || Boolean(busy)}>
-        Read page
-      </button>
-      <h3>From a YouTube link</h3>
-      <label className="field">
-        <span>Video URL</span>
-        <input value={video} placeholder="https://www.youtube.com/watch?v=" onChange={(event) => setVideo(event.target.value)} />
-      </label>
-      <button type="button" className="btn btn-primary" onClick={() => void fromVideo()} disabled={!video.trim() || Boolean(busy)}>
-        Read video
-      </button>
-      <h3>From a photo</h3>
-      <div className="action-bar">
-        <button type="button" className="btn btn-primary" onClick={() => cameraInput.current?.click()} disabled={Boolean(busy)}>
-          Take a photo
-        </button>
-        <button type="button" className="btn btn-quiet" onClick={() => photoInput.current?.click()} disabled={Boolean(busy)}>
-          Choose a photo
-        </button>
-      </div>
-      <input
-        ref={cameraInput}
-        className="visually-hidden"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        aria-label="Take a photo of a recipe"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void fromPhoto(file);
-          event.target.value = "";
-        }}
-      />
-      <input
-        ref={photoInput}
-        className="visually-hidden"
-        type="file"
-        accept="image/*"
-        aria-label="Choose a photo of a recipe"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void fromPhoto(file);
-          event.target.value = "";
-        }}
-      />
-      <h3>Paste text</h3>
-      <label className="field">
-        <span>Recipe text</span>
-        <textarea value={paste} onChange={(event) => setPaste(event.target.value)} rows={8} placeholder="Ingredients, then the method" />
-      </label>
-      <button type="button" className="btn btn-primary" onClick={fromPaste} disabled={!paste.trim() || Boolean(busy)}>
-        Make a draft
-      </button>
-      <h3>Paprika</h3>
-      <label className="field">
-        <span>Paprika file</span>
-        <input
-          type="file"
-          accept=".paprikarecipes,.zip,application/zip"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void fromPaprika(file);
-          }}
-        />
-      </label>
-      <button type="button" className="btn btn-quiet" onClick={() => onDone(null)}>
-        Back to library
-      </button>
-    </section>
-  );
 }
 
 function MonthCalendar({ onOpen }: { onOpen: (id: string) => void }) {

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useLife } from "./Life";
-import { forgetPhotoKey, loadPhotoKey, savePhotoKey } from "./photoRecipe";
 
 const STEPS = [
   "On GitHub, open Settings, then Developer settings, then Personal access tokens, then Fine-grained tokens. Generate a new token.",
@@ -13,8 +12,6 @@ const STEPS = [
 export function Settings() {
   const life = useLife();
   const [token, setToken] = useState("");
-  const [photoKey, setPhotoKey] = useState("");
-  const [photoSaved, setPhotoSaved] = useState(() => Boolean(loadPhotoKey()));
 
   const save = async () => {
     try {
@@ -60,44 +57,6 @@ export function Settings() {
             onClick={() => life.disconnect()}
           >
             Forget token
-          </button>
-        ) : null}
-      </div>
-      <label className="field">
-        <span>Photo key</span>
-        <input
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          value={photoKey}
-          placeholder={photoSaved ? "A photo key is saved" : "Optional"}
-          onChange={(event) => setPhotoKey(event.target.value)}
-        />
-      </label>
-      <div className="action-bar">
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!photoKey.trim()}
-          onClick={() => {
-            savePhotoKey(photoKey);
-            setPhotoKey("");
-            setPhotoSaved(true);
-          }}
-        >
-          Save photo key
-        </button>
-        {photoSaved ? (
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={() => {
-              forgetPhotoKey();
-              setPhotoKey("");
-              setPhotoSaved(false);
-            }}
-          >
-            Forget photo key
           </button>
         ) : null}
       </div>

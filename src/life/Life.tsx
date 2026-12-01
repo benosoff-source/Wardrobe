@@ -43,7 +43,6 @@ type LifeValue = {
   saveShopping: (list: ShoppingList) => Promise<void>;
   saveParty: (party: Party) => Promise<void>;
   deleteParty: (id: string) => Promise<void>;
-  importRecipes: (recipes: Recipe[], photos: Array<{ path: string; dataUrl: string }>) => Promise<void>;
 };
 
 const LifeContext = createContext<LifeValue | null>(null);
@@ -395,29 +394,6 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         const path = `parties/${id}.json`;
         remember(filesRef.current.filter((file) => file.path !== path));
         await fileCache.remove(path).catch(() => undefined);
-      },
-      importRecipes: async (incoming, photos) => {
-        const taken = new Set(recipes.map((recipe) => recipe.id));
-        const photoFor = new Map(photos.map((photo) => [photo.path, photo.dataUrl]));
-        for (const recipe of incoming) {
-          let id = recipe.id;
-          if (taken.has(id)) {
-            let n = 2;
-            while (taken.has(`${recipe.id}-${n}`)) n += 1;
-            id = `${recipe.id}-${n}`;
-          }
-          taken.add(id);
-          const ext = recipe.imagePath?.match(/\.(jpe?g|png|gif|webp)$/i)?.[0]?.toLowerCase().replace("jpeg", "jpg") ?? ".jpg";
-          const imagePath = recipe.imagePath ? `recipes/images/${id}${ext}` : undefined;
-          await write(
-            `recipes/${id}.json`,
-            `${JSON.stringify({ ...recipe, id, imagePath }, null, 2)}\n`,
-            `Import ${recipe.name}`,
-          );
-          if (recipe.imagePath && imagePath && photoFor.has(recipe.imagePath)) {
-            await write(imagePath, photoFor.get(recipe.imagePath) ?? "", "Import a recipe photo", true);
-          }
-        }
       },
     }),
     [connected, detail, diary, files, images, looks, parties, plan, profile, ready, recipes, remember, shopping, status, sync, write],
