@@ -126,8 +126,9 @@ export const TROUSERS: Trouser[] = [
   {
     id: "banana-republic-aiden",
     name: "Banana Republic Aiden trousers",
-    color: "#2A3140",
-    colorName: "Charcoal navy marl",
+    color: "#3C3C3C",
+    motif: "#6E6E6E",
+    colorName: "Charcoal grey",
     texture: "weave",
     group: "work",
     alsoOffDuty: true,

@@ -37,6 +37,12 @@ function coversTheTee(item: Item): boolean {
   return item.id.startsWith("knit-") || Boolean(item.fleece || item.jacket);
 }
 
+/** Charcoal trousers score as a grey neutral. */
+function isCharcoal(trousers: Trouser | null | undefined): boolean {
+  if (!trousers) return false;
+  return trousers.id === "banana-republic-aiden" || /charcoal/i.test(trousers.colorName);
+}
+
 /** Uniqlo navy sweats, Vuori joggers, and Edwin jeans. */
 function isNavyBottom(trousers: Trouser | null | undefined): boolean {
   if (!trousers) return false;
@@ -115,7 +121,7 @@ export function knitScore(trousers: Trouser | null, tee: Item | null, knit: Item
   if (knit.favourite) score += 2;
   if (trousers?.id === "uniqlo-jersey-barrel-olive" && knit.id === "knit-oatmeal") score += 6;
   if (
-    (trousers?.id === "grey-service-works" || trousers?.id === "uniqlo-wide-grey" || isNavyBottom(trousers)) &&
+    (trousers?.id === "grey-service-works" || trousers?.id === "uniqlo-wide-grey" || isCharcoal(trousers) || isNavyBottom(trousers)) &&
     (knit.pop === "yellow" || knit.pop === "mustard")
   ) {
     score += 5;
@@ -148,7 +154,8 @@ function creamBase(trousers: Trouser | null | undefined): boolean {
     isGreenBase(trousers) ||
     trousers.id === "uniqlo-wide-grey" ||
     trousers.id === "grey-service-works" ||
-    trousers.id === "uniqlo-pleated-barrel-brown"
+    trousers.id === "uniqlo-pleated-barrel-brown" ||
+    isCharcoal(trousers)
   );
 }
 
@@ -160,7 +167,8 @@ function burgundyGround(trousers: Trouser | null, tee: Item | null): boolean {
     isNavyBottom(trousers) ||
     isGreenBase(trousers) ||
     trousers.id === "uniqlo-wide-grey" ||
-    trousers.id === "grey-service-works"
+    trousers.id === "grey-service-works" ||
+    isCharcoal(trousers)
   );
 }
 
@@ -185,7 +193,7 @@ export function coatScore(trousers: Trouser | null, coat: Coat, look: CoatLook =
   const group = look.group ?? trousers?.group ?? "off-duty";
   let score = 2;
   if (trousers?.id === "black-herringbone" && coat.id === "coat-barbour") score = 5;
-  else if (trousers?.id === "grey-service-works" && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
+  else if ((trousers?.id === "grey-service-works" || isCharcoal(trousers)) && (coat.id === "coat-barbour" || coat.id === "coat-reiss")) score = 5;
   else if (trousers?.greenMain && (coat.id === "coat-sheepskin" || coat.id === "coat-reiss")) score = 5;
   else if (trousers?.id === "uniqlo-pleated-barrel-brown" && coat.id === "coat-sheepskin") score = 6;
   else if (trousers?.id === "uniqlo-jersey-barrel-olive" && coat.id === "coat-sheepskin") score = 5;
@@ -197,7 +205,7 @@ export function coatScore(trousers: Trouser | null, coat: Coat, look: CoatLook =
   if (coat.id === "coat-reiss") score += 1;
   if (trousers?.id === "edwin-jeans" && coat.id === "coat-reiss" && isLightMid(look)) score += 1;
   if (
-    (trousers?.id === "black-herringbone" || trousers?.id === "grey-service-works" || trousers?.id === "uniqlo-wide-grey") &&
+    (trousers?.id === "black-herringbone" || trousers?.id === "grey-service-works" || trousers?.id === "uniqlo-wide-grey" || isCharcoal(trousers)) &&
     coat.id === "coat-barbour"
   ) {
     score += 4;
@@ -296,7 +304,7 @@ export function hatScore(trousers: Trouser | null, hat: Item, look: HatLook = {}
   if (isNavyBottom(trousers)) return navyWheelScore(hat);
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-green") return 5;
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-yankees") return 4;
-  if (trousers?.id === "black-herringbone" || trousers?.id === "grey-service-works") return tonalHatScore(hat);
+  if (trousers?.id === "black-herringbone" || trousers?.id === "grey-service-works" || isCharcoal(trousers)) return tonalHatScore(hat);
   if (hat.pop) return 2;
   return 3;
 }
@@ -327,7 +335,8 @@ export function shoeScore(
     (trousers?.id === "black-herringbone" ||
       trousers?.id === "grey-service-works" ||
       trousers?.id === "uniqlo-wide-navy" ||
-      trousers?.id === "uniqlo-wide-grey") &&
+      trousers?.id === "uniqlo-wide-grey" ||
+      isCharcoal(trousers)) &&
     shoes.id === "shoes-vivos"
   ) {
     return 5;
@@ -765,7 +774,7 @@ export function sockAllowed(look: SockLook, sock: Sock): boolean {
 
   if (look.group === "work") {
     if (sock.pop && !(sock.id === "sock-matcha" && look.trousers?.greenMain)) return false;
-    if (isLightSock(sock) && !(sock.id === "sock-earl-grey" && look.trousers?.id === "grey-service-works")) return false;
+    if (isLightSock(sock) && !(sock.id === "sock-earl-grey" && (look.trousers?.id === "grey-service-works" || isCharcoal(look.trousers)))) return false;
   }
   return true;
 }
@@ -781,7 +790,8 @@ function tonalBoost(look: SockLook, sock: Sock): number {
       trousers?.id === "uniqlo-wide-navy" ||
       trousers?.id === "uniqlo-wide-grey" ||
       trousers?.id === "vuori-joggers" ||
-      trousers?.id === "edwin-jeans")
+      trousers?.id === "edwin-jeans" ||
+      isCharcoal(trousers))
   ) {
     score += 6;
   }

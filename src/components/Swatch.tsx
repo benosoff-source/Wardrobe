@@ -107,6 +107,7 @@ export function TexturePattern({
       <pattern id={id} width="8" height="8" patternUnits="userSpaceOnUse">
         <path d="M0 4 H8 M4 0 V8" stroke={hi} strokeWidth="0.7" fill="none" />
         <path d="M0 0 H8 M0 8 H8 M0 0 V8 M8 0 V8" stroke={lo} strokeWidth="0.4" fill="none" />
+        {motif ? <circle cx="2" cy="6" r="0.45" fill={mark} /> : null}
       </pattern>
     );
   }

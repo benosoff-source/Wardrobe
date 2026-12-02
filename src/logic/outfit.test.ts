@@ -218,6 +218,10 @@ describe("colour rules", () => {
     expect(TROUSERS.find((item) => item.id === "uniqlo-wide-grey")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-wide-grey")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-wide-grey")?.colorName).toBe("Dark grey");
+    const aiden = TROUSERS.find((item) => item.id === "banana-republic-aiden");
+    expect(aiden?.colorName).toBe("Charcoal grey");
+    expect(aiden?.color).toBe("#3C3C3C");
+    expect(`${aiden?.colorName} ${aiden?.name}`.toLowerCase()).not.toContain("navy");
     expect(KNITS.find((item) => item.id === "knit-oatmeal")?.arriving).toBeUndefined();
   });
 
@@ -444,7 +448,13 @@ describe("colour rules", () => {
     expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")!)).toBe("barrel");
     expect(trouserShape(TROUSERS.find((item) => item.id === "vuori-joggers")!)).toBe("jogger");
     expect(trouserShape(TROUSERS.find((item) => item.id === "edwin-jeans")!)).toBe("slim");
-    expect(trouserShape(TROUSERS.find((item) => item.id === "banana-republic-aiden")!)).toBe("slim");
+    const aiden = TROUSERS.find((item) => item.id === "banana-republic-aiden")!;
+    expect(trouserShape(aiden)).toBe("slim");
+    const aidenHats = hatChoices(aiden, null, null).map((item) => item.id);
+    expect(aidenHats.indexOf("hat-black-beanie")).toBeLessThan(aidenHats.indexOf("hat-orange"));
+    const aidenShoes = shoeChoices(aiden).map((item) => item.id);
+    expect(aidenShoes[0]).toBe("shoes-vivos");
+    expect(aidenShoes.indexOf("shoes-vivos")).toBeLessThan(aidenShoes.indexOf("shoes-boots"));
     expect(skippedLine(["No knit", "No coat"])).toBe("No knit. No coat.");
   });
 
