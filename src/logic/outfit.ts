@@ -74,14 +74,53 @@ export function popsOf(trousers: Trouser | null, items: Array<Item | null | unde
   return pops;
 }
 
-/** One pop in the whole outfit. A green or olive pair does not use that pop. */
+export type AccentFamily = "green" | "orange" | "rust" | "red" | "yellow" | "teal" | "blue" | "pattern";
+
+/** Checks and plaids. A dark triangle sock is not one of these. */
+export function isPatterned(item: Item): boolean {
+  if (item.patterned) return true;
+  return /\b(checks?|checked|plaids?|gingham|tartan)\b/i.test(`${item.name} ${item.colorName}`);
+}
+
+/**
+ * The accent colour, or null for a solid neutral.
+ * Green and olive are one family. A check takes its colour as that family.
+ */
+export function accentFamily(item: Item): AccentFamily | null {
+  if (item.pop === "orange") return "orange";
+  if (item.pop === "rust") return "rust";
+  if (item.pop === "yellow" || item.pop === "mustard") return "yellow";
+  if (item.pop === "teal") return "teal";
+  if (item.pop === "red") return "red";
+  if (item.pop === "green") return "green";
+  const name = item.colorName.split(",")[0].trim().toLowerCase();
+  if (/olive|green|mint|matcha/.test(name)) return "green";
+  if (/burgundy|maroon/.test(name)) return "red";
+  if (/rust/.test(name)) return "rust";
+  if (/mustard|yellow/.test(name)) return "yellow";
+  if (/orange/.test(name)) return "orange";
+  if (/teal|turquoise/.test(name)) return "teal";
+  if (/(royal|bright|cobalt|electric)/.test(name) && /blue/.test(name)) return "blue";
+  if (isPatterned(item)) return "pattern";
+  return null;
+}
+
+/** A second accent family. The same family, including several greens, is one accent. */
+export function familyClash(trousers: Trouser | null, chosen: Array<Item | null | undefined>, candidate: Item): boolean {
+  const next = accentFamily(candidate);
+  if (!next) return false;
+  for (const item of [trousers, ...chosen]) {
+    if (!item || item.id === candidate.id) continue;
+    const family = accentFamily(item);
+    if (family && family !== next) return true;
+  }
+  return false;
+}
+
+/** Neutrals plus one accent family. A different family is left out. */
 export function blocked(trousers: Trouser, chosen: Item[], candidate: Item): boolean {
   if (candidate.id === "knit-grey" && trousers.noGreyJumper) return true;
-  if ((trousers.skipGreenCap || isGreenBase(trousers)) && candidate.id === "hat-green") return true;
-  if ((trousers.greenMain || trousers.skipGreenCap) && candidate.id === "tee-green") return true;
-  if (isGreenBase(trousers) && candidate.pop === "teal") return true;
-  const pops = popsOf(trousers, chosen);
-  if (candidate.pop && pops.length > 0) return true;
+  if (familyClash(trousers, chosen, candidate)) return true;
   return false;
 }
 
@@ -90,7 +129,6 @@ export function washesOut(tee: Item, knit: Item): boolean {
   if (tee.id === "tee-cream" && knit.id === "knit-oatmeal") return true;
   if (tee.id === "tee-blue" && (knit.id === "fleece-columbia" || knit.id === "knit-blue-melange-cardigan")) return true;
   if (tee.id === "tee-blue" && knit.id === "knit-passenger") return true;
-  if (tee.id === "tee-green" && knit.id === "knit-olive-cardigan") return true;
   return false;
 }
 
@@ -297,6 +335,7 @@ function tonalHatScore(hat: Item): number {
 }
 
 export function hatScore(trousers: Trouser | null, hat: Item, look: HatLook = {}): number {
+  if (accentFamily(hat)) return 1;
   const earth = isEarthLayer(look.knit) || isEarthLayer(look.fleece) || isEarthLayer(look.coat);
   if (isGreenBase(trousers) && earth) return earthHatScore(hat);
   if (isGreenBase(trousers)) return greenWheelScore(hat);
@@ -425,7 +464,7 @@ export function hatChoices(
   fleece: Item | null = null,
   coat: Item | null = null,
 ): Item[] {
-  const chosen = [tee, knit, fleece].filter((item): item is Item => item != null);
+  const chosen = [tee, knit, fleece, coat].filter((item): item is Item => item != null);
   const filtered = HATS.filter((item) => !blocked(trousers, chosen, item));
   const look: HatLook = { tee, knit, fleece, coat };
   return shown(
@@ -476,16 +515,7 @@ function present(items: Array<Item | null | undefined>): Item[] {
 
 /** A candidate pop is blocked when the outfit already has its one pop. */
 function popBlocks(trousers: Trouser | null, chosen: Array<Item | null | undefined>, candidate: Item): boolean {
-  if (!candidate.pop) return false;
-  const pops = popsOf(trousers, chosen);
-  if (candidate.id === "sock-matcha") {
-    const foreign = pops.filter((pop) => pop !== "green");
-    if (foreign.length > 0) return true;
-    if (pops.includes("green") && !trousers?.greenMain) return true;
-    return false;
-  }
-  if (isGreenBase(trousers) && candidate.pop === "teal") return true;
-  return pops.length > 0;
+  return familyClash(trousers, chosen, candidate);
 }
 
 function preferring<T extends Item>(items: T[], trousers: Trouser | null, chosen: Array<Item | null | undefined>): T[] {
@@ -749,25 +779,8 @@ function isLightSock(sock: Sock): boolean {
   return LIGHT_SOCKS.has(sock.id) || luminance(sock.color) > 0.62;
 }
 
-/**
- * Matcha may sit with the green cords (it tones, it is not a second pop)
- * and may be the muted pop when nothing else is. Any other pop blocks it.
- */
-function matchaAllowed(look: SockLook, pops: PopKind[]): boolean {
-  const foreign = pops.filter((pop) => pop !== "green");
-  if (foreign.length > 0) return false;
-  if (pops.includes("green") && !look.trousers?.greenMain) return false;
-  return true;
-}
-
 export function sockAllowed(look: SockLook, sock: Sock): boolean {
-  if (isGreenBase(look.trousers) && sock.pop === "teal") return false;
-  const pops = popsOf(look.trousers, [look.tee, look.knit, look.fleece, look.hat]);
-  if (sock.id === "sock-matcha") {
-    if (!matchaAllowed(look, pops)) return false;
-  } else if (sock.pop && pops.length > 0) {
-    return false;
-  }
+  if (familyClash(look.trousers, [look.tee, look.knit, look.fleece, look.hat], sock)) return false;
 
   const shoe = look.shoe;
   if (shoe?.id === "shoes-galaxy") return true;

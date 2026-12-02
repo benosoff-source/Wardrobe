@@ -53,6 +53,8 @@ export type Item = {
   colorName: string;
   texture: Texture;
   pop?: PopKind;
+  /** A check, plaid, or other pattern. Its colour is the outfit's one accent. */
+  patterned?: boolean;
   favourite?: boolean;
   note?: string;
   /** White or cream at work, only sometimes. */

@@ -15,7 +15,7 @@ const POPS: Array<[string, string]> = [
   ["Orange", "Orange jumper, orange cap, orange socks."],
   ["Rust", "Carhartt fleece, rust-red socks."],
   ["Yellow", "Only the yellow in the blue Passenger knit. The jumper is the mustard one."],
-  ["Green", "Green trousers as the main, or a green tee, cap, or mint sock as the pop."],
+  ["Green", "Green and olive are one accent: trousers, tee, cap, cardigan, blouson."],
   ["Teal", "Beanie, turquoise socks, Paul Smith teal. A colour, not a navy neutral."],
   ["Red", "The Yankees logo, Paul Smith blue/red, burgundy socks. One red is enough."],
 ];
@@ -25,7 +25,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
     <div className="guide">
       <p className="eyebrow">The rules</p>
       <h2 className="step-title">Your colours</h2>
-      <p className="lede">Neutrals first, then one pop. Neighbours on the wheel blend. Opposites get louder.</p>
+      <p className="lede">Neutrals, then one accent colour. Greens and olives count as that one colour.</p>
       <ColourWheel theme={theme} />
 
       <ol className="rules">
@@ -42,7 +42,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         <li>
           <span>03</span>
           <h3>One pop</h3>
-          <p>The 10%. One of orange, yellow, mustard, rust, green, teal, or the Yankees red. Not two.</p>
+          <p>One accent colour. Greens and olives sit together. A second colour, such as orange with green, does not.</p>
         </li>
       </ol>
 
@@ -67,8 +67,8 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
       </div>
 
       <blockquote className="callout">
-        Don’t stack the orange jumper, the rust fleece, and the orange cap. Same for yellow or mustard with the orange cap,
-        and a green cap over green trousers. The Yankees red logo counts, so it stays away from yellow, mustard, orange, rust, and green.
+        A green check, a green tee, and a green cap are one accent. An orange hat is a second colour, so it stays off that outfit.
+        The Yankees red logo counts, so it stays away from yellow, mustard, orange, rust, and green.
       </blockquote>
 
       <h3 className="guide-h">Coats</h3>
