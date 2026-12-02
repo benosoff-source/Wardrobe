@@ -4,7 +4,7 @@ const NEUTRALS: Array<[string, string]> = [
   ["Black", "Herringbone trousers, Barbour, cardigan, tees, Vivos, beanie, No Problemo cap."],
   ["Navy", "Reiss coat, long, below the hip. Also the Vuori joggers and navy wide sweats. The teal beanie is not navy."],
   ["Blue", "Edwin jeans, tees, Columbia fleece, Passenger jumper."],
-  ["Grey sweats", "Grey Uniqlo wide sweats, arriving soon. Not the work trousers."],
+  ["Grey sweats", "Grey Uniqlo wide sweats. Not the work trousers."],
   ["Olive", "Uniqlo jersey barrel-leg trousers, shirt-collar cardigan, blouson."],
   ["Brown", "Uniqlo pleated barrel-leg trousers, sheepskin, boots. Chocolate loafers once they land."],
   ["Grey", "Grey Service Works, sometimes, at work. Grey wool jumper, often."],

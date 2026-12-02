@@ -195,7 +195,8 @@ describe("colour rules", () => {
     expect(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-barrel-brown")?.arriving).toBeUndefined();
-    expect(TROUSERS.find((item) => item.id === "uniqlo-wide-grey")?.arriving).toBe(true);
+    expect(TROUSERS.find((item) => item.id === "uniqlo-wide-grey")?.arriving).toBeUndefined();
+    expect(KNITS.find((item) => item.id === "knit-oatmeal")?.arriving).toBeUndefined();
   });
 
   it("leads with the grey wool jumper wherever it is not grey on grey", () => {

@@ -168,8 +168,7 @@ export const TROUSERS: Trouser[] = [
     colorName: "Grey",
     texture: "jersey",
     group: "off-duty",
-    caption: "Arriving soon.",
-    arriving: true,
+    caption: "Owned. Off duty.",
   },
   {
     id: "vuori-joggers",
