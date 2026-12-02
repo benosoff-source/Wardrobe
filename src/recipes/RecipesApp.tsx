@@ -330,6 +330,7 @@ function RecipeView({
   const life = useLife();
   const [servings, setServings] = useState(recipe.servings || 1);
   const [ticked, setTicked] = useState<string[]>([]);
+  const [added, setAdded] = useState<string[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
@@ -412,12 +413,16 @@ function RecipeView({
       ) : null}
       <h3>Ingredients</h3>
       <RemindersButton
+        label="Add to shopping list"
         lines={recipe.ingredients
           .filter((ingredient) => !isIngredientHeading(ingredient))
           .map((ingredient) => {
             const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
             return reminderLine(scaled.quantity, scaled.unit, ingredient.item);
           })}
+        onSent={() =>
+          setAdded(recipe.ingredients.filter((ingredient) => !isIngredientHeading(ingredient)).map((ingredient) => ingredient.id))
+        }
       />
       <ul className="tick-list">
         {recipe.ingredients.map((ingredient) => {
@@ -430,8 +435,10 @@ function RecipeView({
           }
           const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
           const done = ticked.includes(ingredient.id);
+          const onList = added.includes(ingredient.id);
+          const line = reminderLine(scaled.quantity, scaled.unit, ingredient.item);
           return (
-            <li key={ingredient.id}>
+            <li key={ingredient.id} className="ingredient-row">
               <label>
                 <input
                   type="checkbox"
@@ -442,6 +449,19 @@ function RecipeView({
                   {formatMeasure(scaled.quantity, scaled.unit)} {ingredient.item}
                 </span>
               </label>
+              <button
+                type="button"
+                className={onList ? "ing-add is-added" : "ing-add"}
+                aria-pressed={onList}
+                aria-label={onList ? `${ingredient.item} added to shopping list` : `Add ${ingredient.item} to shopping list`}
+                onClick={() =>
+                  void sendShoppingLines([line], life.reportError).then((ok) => {
+                    if (ok) setAdded((current) => (current.includes(ingredient.id) ? current : [...current, ingredient.id]));
+                  })
+                }
+              >
+                {onList ? <AddedMark /> : <AddMark />}
+              </button>
             </li>
           );
         })}
@@ -936,26 +956,52 @@ function Planner({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function RemindersButton({ lines }: { lines: string[] }) {
+function RemindersButton({ lines, label = "Add to Reminders", onSent }: { lines: string[]; label?: string; onSent?: () => void }) {
   const life = useLife();
   const text = reminderText(lines);
 
   const send = async () => {
-    if (!text) return;
-    if (!shortcutsLikely()) {
-      const copied = await copyList(text);
-      if (!copied) life.reportError("Could not copy the list.");
-      return;
-    }
-    window.location.href = shoppingShortcutUrl(text);
+    const ok = await sendShoppingLines(lines, life.reportError);
+    if (ok) onSent?.();
   };
 
   return (
     <div className="reminders">
       <button type="button" className="btn btn-quiet" onClick={() => void send()} disabled={!text}>
-        Add to Reminders
+        {label}
       </button>
     </div>
+  );
+}
+
+async function sendShoppingLines(lines: string[], reportError: (message: string) => void): Promise<boolean> {
+  const text = reminderText(lines);
+  if (!text) return false;
+  if (!shortcutsLikely()) {
+    const copied = await copyList(text);
+    if (!copied) {
+      reportError("Could not copy the list.");
+      return false;
+    }
+    return true;
+  }
+  window.location.href = shoppingShortcutUrl(text);
+  return true;
+}
+
+function AddMark() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path d="M8 3 V13 M3 8 H13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function AddedMark() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path d="M3.2 8.3 L6.4 11.4 L12.8 4.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 

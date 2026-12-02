@@ -32,6 +32,6 @@ If you already have a list with that exact name, leave it.
 
 ## Use it
 
-On a recipe, set the servings, then tap **Add to Reminders**. On the shopping list, tap **Add to Reminders**. The first time, tap **Allow** if the phone asks.
+On a recipe, set the servings, then tap **Add to shopping list**, or the button beside one ingredient. On the shopping list, tap **Add to Reminders**. The first time, tap **Allow** if the phone asks.
 
 If Shortcuts cannot open, the list is copied instead. Paste it into Reminders yourself.
