@@ -32,7 +32,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         <li>
           <span>01</span>
           <h3>Trousers</h3>
-          <p>The 60%. Service Works at work. Off duty: Uniqlo, the Edwin jeans, or Vuori joggers. Green cords can do both.</p>
+          <p>The 60%. Service Works at work. Edwin jeans usually stay off duty, and can come to work sometimes. Green cords can do both.</p>
         </li>
         <li>
           <span>02</span>

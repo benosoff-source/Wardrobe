@@ -575,6 +575,8 @@ function agreementScore(trousers: Trouser, worn: Worn): number {
       worn.sock,
     );
   }
+  if (group === "work" && trousers.group === "work") score += 6;
+  if (group === "work" && trousers.occasionalWork) score -= 3;
   return score;
 }
 

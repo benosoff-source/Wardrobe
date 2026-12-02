@@ -181,8 +181,23 @@ describe("colour rules", () => {
       "black-herringbone",
       "grey-service-works",
       "dark-green-cords",
-      "uniqlo-pleated-barrel-brown",
+      "edwin-jeans",
     ]);
+    const blank: Worn = {
+      trousers: null,
+      tee: null,
+      knit: null,
+      fleece: null,
+      coat: null,
+      hat: null,
+      shoe: null,
+      sock: null,
+      group: "work",
+    };
+    const workOrder = trouserChoices("work", blank).map((item) => item.id);
+    expect(workOrder.at(-1)).toBe("edwin-jeans");
+    expect(workOrder.indexOf("black-herringbone")).toBeLessThan(workOrder.indexOf("edwin-jeans"));
+    expect(workOrder).not.toContain("uniqlo-pleated-barrel-brown");
     const off = trousersFor("off-duty").map((item) => item.id);
     expect(off).not.toContain("black-herringbone");
     expect(off).not.toContain("grey-service-works");
@@ -191,6 +206,8 @@ describe("colour rules", () => {
     expect(off).toContain("dark-green-cords");
     expect(off).toContain("uniqlo-jersey-barrel-olive");
     expect(off).toContain("uniqlo-pleated-barrel-brown");
+    expect(off).toContain("edwin-jeans");
+    expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-barrel-brown")?.alsoWork).toBeUndefined();
     expect(off).toContain("uniqlo-pleated-wide-grey");
     expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
     expect(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")?.arriving).toBeUndefined();
