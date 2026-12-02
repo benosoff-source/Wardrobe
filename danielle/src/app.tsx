@@ -5,7 +5,7 @@ import { keyPageUrl, ownerFromSpace } from "./key";
 import { forgetKey, loadSpace, saveGitHubSpace, saveLocalSpace, type Mode } from "./storage";
 import { CLOTH_TYPES, COLOURS, emptyWardrobe, newId, TYPE_LABELS, type ClothItem, type ClothType } from "./types";
 
-const VERSION = "Clothes 2";
+const VERSION = "Clothes 3";
 const SPACE_PAGE = "https://github.com/new";
 
 type Screen = "welcome" | "outfits" | "clothes" | "recipes" | "budget" | "settings";
