@@ -191,11 +191,14 @@ describe("colour rules", () => {
     expect(off).toContain("dark-green-cords");
     expect(off).toContain("uniqlo-jersey-barrel-olive");
     expect(off).toContain("uniqlo-pleated-barrel-brown");
+    expect(off).toContain("uniqlo-pleated-wide-grey");
     expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
     expect(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-barrel-brown")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-wide-grey")?.arriving).toBeUndefined();
+    expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-wide-grey")?.arriving).toBeUndefined();
+    expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-wide-grey")?.colorName).toBe("Dark grey");
     expect(KNITS.find((item) => item.id === "knit-oatmeal")?.arriving).toBeUndefined();
   });
 
@@ -418,6 +421,7 @@ describe("colour rules", () => {
     expect(sockDisplayName(SOCKS.find((sock) => sock.id === "sock-turquoise")!)).toBe("Turquoise");
     expect(sockDisplayName(SOCKS.find((sock) => sock.id === "sock-orange")!)).toBe("Orange");
     expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-wide-navy")!)).toBe("wide");
+    expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-pleated-wide-grey")!)).toBe("wide");
     expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")!)).toBe("barrel");
     expect(trouserShape(TROUSERS.find((item) => item.id === "vuori-joggers")!)).toBe("jogger");
     expect(trouserShape(TROUSERS.find((item) => item.id === "edwin-jeans")!)).toBe("slim");

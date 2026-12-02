@@ -171,6 +171,15 @@ export const TROUSERS: Trouser[] = [
     caption: "Owned. Off duty.",
   },
   {
+    id: "uniqlo-pleated-wide-grey",
+    name: "Uniqlo pleated wide trousers",
+    color: "#3A3E42",
+    colorName: "Dark grey",
+    texture: "weave",
+    group: "off-duty",
+    caption: "Owned. Off duty, smart casual.",
+  },
+  {
     id: "vuori-joggers",
     name: "Vuori joggers",
     color: "#1F2A44",

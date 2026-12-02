@@ -923,7 +923,7 @@ export function popLine(trousers: Trouser, items: Item[]): string {
 export function trouserShape(trousers: Trouser | null): "slim" | "wide" | "barrel" | "jogger" {
   if (!trousers) return "slim";
   if (trousers.lounge || trousers.id === "vuori-joggers") return "jogger";
-  if (trousers.id === "uniqlo-wide-navy" || trousers.id === "uniqlo-wide-grey") return "wide";
+  if (trousers.id.includes("wide")) return "wide";
   if (trousers.id.includes("barrel")) return "barrel";
   return "slim";
 }
