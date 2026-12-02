@@ -181,6 +181,7 @@ describe("colour rules", () => {
       "black-herringbone",
       "grey-service-works",
       "dark-green-cords",
+      "banana-republic-aiden",
       "edwin-jeans",
     ]);
     const blank: Worn = {
@@ -204,6 +205,7 @@ describe("colour rules", () => {
     expect(off).not.toContain("green-wide-legs");
     expect(TROUSERS.some((item) => item.id === "green-wide-legs" || item.name === "Green wide-legs")).toBe(false);
     expect(off).toContain("dark-green-cords");
+    expect(off).toContain("banana-republic-aiden");
     expect(off).toContain("uniqlo-jersey-barrel-olive");
     expect(off).toContain("uniqlo-pleated-barrel-brown");
     expect(off).toContain("edwin-jeans");
@@ -442,6 +444,7 @@ describe("colour rules", () => {
     expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")!)).toBe("barrel");
     expect(trouserShape(TROUSERS.find((item) => item.id === "vuori-joggers")!)).toBe("jogger");
     expect(trouserShape(TROUSERS.find((item) => item.id === "edwin-jeans")!)).toBe("slim");
+    expect(trouserShape(TROUSERS.find((item) => item.id === "banana-republic-aiden")!)).toBe("slim");
     expect(skippedLine(["No knit", "No coat"])).toBe("No knit. No coat.");
   });
 
