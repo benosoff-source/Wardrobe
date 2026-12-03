@@ -89,6 +89,8 @@ export type Party = {
   serveTime: string;
   guests: string[];
   menu: Array<{ recipeId: string; servings: number }>;
+  /** A PDF in life-data, under parties/attachments/. Empty string keeps the generated menu. */
+  menuFile?: string;
   notes: string;
   tasks: PartyTask[];
   shopping: ShopItem[];

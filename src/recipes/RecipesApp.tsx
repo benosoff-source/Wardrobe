@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
@@ -6,6 +6,7 @@ import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, rec
 import { shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
+import { CHRISTMAS_LUNCH_MENU, menuPath, openPdf, partyMenu } from "../life/menu";
 import {
   addDays,
   buildSchedule,
@@ -1149,6 +1150,113 @@ function PartyList({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
+function readDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read that file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => void }) {
+  const life = useLife();
+  const input = useRef<HTMLInputElement>(null);
+  const path = menuPath(party);
+  const groups = partyMenu(party, life.recipes);
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    if (!life.connected) {
+      life.reportError("Connect life-data to save a menu.");
+      return;
+    }
+    if (file.type && file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      life.reportError("The menu needs to be a PDF.");
+      return;
+    }
+    try {
+      const dataUrl = await readDataUrl(file);
+      const nextPath = `parties/attachments/${party.id}.pdf`;
+      const saved = await life.saveAttachment(nextPath, dataUrl);
+      if (!saved) return;
+      onSave({ ...party, menuFile: nextPath });
+    } catch {
+      life.reportError("Could not read that file.");
+    }
+  };
+
+  const remove = () => {
+    if (!life.connected) life.reportError("Connect life-data to save a menu.");
+    if (path && path !== CHRISTMAS_LUNCH_MENU) void life.deleteAttachment(path);
+    onSave({ ...party, menuFile: "" });
+  };
+
+  return (
+    <section className="party-menu">
+      <div className="library-head">
+        <h3>Menu</h3>
+        {path ? (
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              const cached = life.images[path];
+              if (cached) {
+                openPdf(cached);
+                return;
+              }
+              void life.openAttachment(path).then((data) => {
+                if (data) openPdf(data);
+              });
+            }}
+          >
+            Open
+          </button>
+        ) : (
+          <button type="button" className="btn btn-quiet" onClick={() => window.print()}>
+            Print
+          </button>
+        )}
+        <button type="button" className="btn btn-quiet" onClick={() => input.current?.click()}>
+          Upload
+        </button>
+        {path ? (
+          <button type="button" className="btn btn-quiet" onClick={remove}>
+            Remove
+          </button>
+        ) : null}
+        <input
+          ref={input}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            void upload(file);
+          }}
+        />
+      </div>
+      {path
+        ? null
+        : groups.map((group) => (
+            <div key={group.course || "dishes"}>
+              {group.course ? <h3>{group.course}</h3> : null}
+              <ul className="menu-dishes">
+                {group.dishes.map((dish) => (
+                  <li key={dish.id}>
+                    <p>{dish.name}</p>
+                    {dish.description ? <p>{dish.description}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+    </section>
+  );
+}
+
 function PartyDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const life = useLife();
   const party = life.parties.find((item) => item.id === id);
@@ -1171,6 +1279,7 @@ function PartyDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <button type="button" className="btn btn-quiet" onClick={() => downloadIcs(`${party.id}.ics`, eventsForParty(party))}>
         Add all days
       </button>
+      <PartyMenu party={party} onSave={save} />
       {offsets.map((offset) => (
         <section key={offset}>
           <div className="library-head">

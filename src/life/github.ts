@@ -72,6 +72,7 @@ export async function ghGet(token: string, path: string): Promise<RemoteFile | n
 }
 
 function mimeFor(path: string): string {
+  if (path.endsWith(".pdf")) return "application/pdf";
   if (path.endsWith(".png")) return "image/png";
   if (path.endsWith(".webp")) return "image/webp";
   if (path.endsWith(".gif")) return "image/gif";

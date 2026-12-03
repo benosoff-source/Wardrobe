@@ -13,6 +13,7 @@ import {
 } from "./types";
 import { LOOKS_STORAGE_KEY, emptyLooks, parseDiary, parseLooks, type DiaryEntry, type LooksFile, type SavedLook } from "./looks";
 import { wardrobeOwner } from "./owner";
+import { withMenuFile } from "./menu";
 import { mondayOf } from "./plan";
 
 const TOKEN_KEY = "life-github-token";
@@ -43,6 +44,9 @@ type LifeValue = {
   saveShopping: (list: ShoppingList) => Promise<void>;
   saveParty: (party: Party) => Promise<void>;
   deleteParty: (id: string) => Promise<void>;
+  saveAttachment: (path: string, dataUrl: string) => Promise<boolean>;
+  deleteAttachment: (path: string) => Promise<void>;
+  openAttachment: (path: string) => Promise<string | null>;
 };
 
 const LifeContext = createContext<LifeValue | null>(null);
@@ -181,6 +185,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         if (entry.type === "file" && !entry.path.startsWith("recipes/images/")) paths.push(entry.path);
       }
       const imageDirs = recipeEntries.filter((entry) => entry.type === "dir" && entry.path.replace(/\/$/, "") === "recipes/images");
+      const attachments = await ghList(token, "parties/attachments");
       const listedImages = [
         ...recipeEntries.filter((entry) => entry.type === "file" && entry.path.startsWith("recipes/images/")),
         ...(
@@ -197,7 +202,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await fileCache.put(file);
         upsert(file);
       }
-      for (const entry of listedImages) {
+      for (const entry of [...listedImages, ...attachments]) {
         if (entry.type === "dir") continue;
         const local = filesRef.current.find((file) => file.path === entry.path);
         if (local?.text.startsWith("data:") && local.sha === entry.sha) continue;
@@ -276,6 +281,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         .filter((file) => file.path.startsWith("parties/") && file.path.endsWith(".json"))
         .map((file) => parseJson<Party | null>(file.text, null))
         .filter((party): party is Party => !!party && Boolean(party.id))
+        .map((party) => withMenuFile(party))
         .sort((a, b) => a.date.localeCompare(b.date)),
     [files],
   );
@@ -395,8 +401,56 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         remember(filesRef.current.filter((file) => file.path !== path));
         await fileCache.remove(path).catch(() => undefined);
       },
+      saveAttachment: async (path, dataUrl) => {
+        if (!tokenRef.current) {
+          setDetail("Connect life-data to save a menu.");
+          return false;
+        }
+        await write(path, dataUrl, "Save a menu", true);
+        const saved = filesRef.current.find((file) => file.path === path);
+        return Boolean(saved && !saved.pending);
+      },
+      deleteAttachment: async (path) => {
+        const previous = filesRef.current.find((file) => file.path === path);
+        remember(filesRef.current.filter((file) => file.path !== path));
+        await fileCache.remove(path).catch(() => undefined);
+        const token = tokenRef.current;
+        if (!token) {
+          setDetail("Connect life-data to save a menu.");
+          return;
+        }
+        if (!previous?.sha) return;
+        try {
+          await ghDelete(token, path, previous.sha, "Remove a menu");
+        } catch (error) {
+          setDetail(error instanceof GitHubError ? error.message : "Couldn't reach life-data.");
+        }
+      },
+      openAttachment: async (path) => {
+        const cached = filesRef.current.find((file) => file.path === path && file.text.startsWith("data:"));
+        if (cached) return cached.text;
+        const token = tokenRef.current;
+        if (!token) {
+          setDetail("Connect life-data to open the menu.");
+          return null;
+        }
+        try {
+          const remote = await ghGetDataUrl(token, path);
+          if (!remote) {
+            setDetail("life-data has no file there yet.");
+            return null;
+          }
+          const file = { path, sha: remote.sha, text: remote.text, pending: false };
+          await fileCache.put(file).catch(() => undefined);
+          upsert(file);
+          return remote.text;
+        } catch (error) {
+          setDetail(error instanceof GitHubError ? error.message : "Couldn't reach life-data.");
+          return null;
+        }
+      },
     }),
-    [connected, detail, diary, files, images, looks, parties, plan, profile, ready, recipes, remember, shopping, status, sync, write],
+    [connected, detail, diary, files, images, looks, parties, plan, profile, ready, recipes, remember, shopping, status, sync, upsert, write],
   );
 
   return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;

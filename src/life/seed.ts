@@ -12,6 +12,7 @@ Ben and Grace share everything here except wardrobes. Each person uses their own
 - \`mealplan.json\` the shared week
 - \`shopping.json\` the shared list
 - \`parties/<id>.json\` a dinner party
+- \`parties/attachments/<id>.pdf\` an optional menu PDF. The plan's \`menuFile\` points at it
 - \`looks.json\` saved outfits for Ben and for Grace
 - \`calendar.json\` optional. An array of \`{ date, title, start, end, kind }\` with kind \`work\`, \`social\`, or \`off\`. If the file is missing, the app carries on.
 
