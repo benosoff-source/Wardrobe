@@ -282,7 +282,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     if (
       sock &&
       shoe &&
-      !sockChoices({ trousers, tee, knit, fleece, hat, shoe, group: next }).some((item) => item.id === sock.id)
+      !sockChoices({ trousers, tee, knit, fleece, coat, hat, shoe, group: next }).some((item) => item.id === sock.id)
     ) {
       setSockId(null);
       if (step === 5) setStep(4);

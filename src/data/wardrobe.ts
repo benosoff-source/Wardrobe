@@ -6,7 +6,7 @@
  *
  * Socks are the list most likely to grow. Copy a sock, then set:
  *   thickness: "thin" | "regular" | "thick"
- *   pop: only if this sock should be the outfit's single accent
+ *   pop: when this sock is a strong colour (orange, rust, red, teal, yellow, green)
  *   texture: "fine-rib" (dress), "rib" (thick), "triangles", or "stripe"
  *   accent / accentAt: "foot" when the toe or foot is a second colour
  * The 3AM Latte bundle is owned. Each colour is its own sock.
@@ -53,7 +53,7 @@ export type Item = {
   colorName: string;
   texture: Texture;
   pop?: PopKind;
-  /** A check, plaid, or other pattern. Its colour is the outfit's one accent. */
+  /** A check, plaid, or other pattern. Its colour counts as a strong family. */
   patterned?: boolean;
   favourite?: boolean;
   note?: string;

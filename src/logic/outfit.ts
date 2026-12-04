@@ -9,6 +9,7 @@ import {
   TROUSERS,
   isCoat,
   isSock,
+  isTrouser,
   type Coat,
   type Item,
   type PairGroup,
@@ -76,56 +77,148 @@ export function popsOf(trousers: Trouser | null, items: Array<Item | null | unde
 
 export type AccentFamily = "green" | "orange" | "rust" | "red" | "yellow" | "teal" | "blue" | "pattern";
 
+/** Every cloth colour the area rule counts. Navy includes denim and ordinary blue. */
+type ClothFamily = AccentFamily | "navy" | "grey" | "black" | "cream" | "brown";
+
+const STRONG_FAMILIES = new Set<ClothFamily>(["green", "orange", "rust", "red", "yellow", "teal", "pattern"]);
+
 /** Checks and plaids. A dark triangle sock is not one of these. */
 export function isPatterned(item: Item): boolean {
   if (item.patterned) return true;
   return /\b(checks?|checked|plaids?|gingham|tartan)\b/i.test(`${item.name} ${item.colorName}`);
 }
 
+/** Ground colour, before the comma. A logo or trim after the comma is not a family. */
+function groundName(item: Item): string {
+  return item.colorName.split(",")[0].trim().toLowerCase();
+}
+
 /**
- * The accent colour, or null for a solid neutral.
- * Green and olive are one family. A check takes its colour as that family.
+ * One family per piece. Green and olive are one. Cream, oatmeal, off-white, and white are one.
+ * Navy, denim, and ordinary blue are one. A check takes its ground colour.
  */
-export function accentFamily(item: Item): AccentFamily | null {
+function clothFamily(item: Item): ClothFamily {
   if (item.pop === "orange") return "orange";
   if (item.pop === "rust") return "rust";
   if (item.pop === "yellow" || item.pop === "mustard") return "yellow";
   if (item.pop === "teal") return "teal";
   if (item.pop === "red") return "red";
   if (item.pop === "green") return "green";
-  const name = item.colorName.split(",")[0].trim().toLowerCase();
+  const name = groundName(item);
   if (/olive|green|mint|matcha/.test(name)) return "green";
   if (/burgundy|maroon/.test(name)) return "red";
   if (/rust/.test(name)) return "rust";
   if (/mustard|yellow/.test(name)) return "yellow";
   if (/orange/.test(name)) return "orange";
   if (/teal|turquoise/.test(name)) return "teal";
-  if (/(royal|bright|cobalt|electric)/.test(name) && /blue/.test(name)) return "blue";
+  if (/charcoal|grey|gray/.test(name)) return "grey";
+  if (/navy|denim|\bblue\b/.test(name)) return "navy";
+  if (/black/.test(name)) return "black";
+  if (/brown|chocolate|mocha/.test(name)) return "brown";
+  if (/oatmeal|cream|off-white|sand|tan|vanilla|white|latte/.test(name)) return "cream";
   if (isPatterned(item)) return "pattern";
+  const bright = /(royal|bright|cobalt|electric)/.test(name) && /blue/.test(name);
+  return bright ? "blue" : "grey";
+}
+
+/**
+ * The strong accent, or null for a neutral.
+ * Green and olive are one family. A check takes its colour as that family.
+ */
+export function accentFamily(item: Item): AccentFamily | null {
+  const family = clothFamily(item);
+  if (STRONG_FAMILIES.has(family)) return family as AccentFamily;
+  const name = groundName(item);
+  if (/(royal|bright|cobalt|electric)/.test(name) && /blue/.test(name)) return "blue";
   return null;
 }
 
-/** A second accent family. The same family, including several greens, is one accent. */
-export function familyClash(trousers: Trouser | null, chosen: Array<Item | null | undefined>, candidate: Item): boolean {
-  const next = accentFamily(candidate);
-  if (!next) return false;
-  for (const item of [trousers, ...chosen]) {
-    if (!item || item.id === candidate.id) continue;
-    const family = accentFamily(item);
-    if (family && family !== next) return true;
+function isStrongPiece(item: Item): boolean {
+  return isPatterned(item) || STRONG_FAMILIES.has(clothFamily(item));
+}
+
+/**
+ * Visible share of the outfit.
+ * Trousers are the usual base. A long coat covers the torso and the leg, so it is the larger area.
+ * A waist coat, fleece, or knit does not.
+ */
+function visibleArea(item: Item): number {
+  if (isTrouser(item)) return 60;
+  if (isCoat(item) && item.length === "long") return 72;
+  if (isCoat(item)) return 36;
+  if (item.fleece || item.jacket) return 34;
+  if (item.id.startsWith("knit-")) return 28;
+  if (item.id.startsWith("tee-")) return 22;
+  if (item.id.startsWith("hat-")) return 4;
+  if (isSock(item)) return 3;
+  return 8;
+}
+
+function isTorsoLayer(item: Item): boolean {
+  return isCoat(item) || Boolean(item.fleece || item.jacket) || item.id.startsWith("knit-") || item.id.startsWith("tee-");
+}
+
+/** Trousers, unless the outermost torso layer covers more of the outfit. */
+function outfitBase(trousers: Trouser | null, items: Item[]): Item | null {
+  let torso: Item | null = null;
+  for (const item of items) {
+    if (!isTorsoLayer(item)) continue;
+    if (!torso || visibleArea(item) > visibleArea(torso)) torso = item;
   }
+  if (trousers && (!torso || visibleArea(trousers) >= visibleArea(torso))) return trousers;
+  return torso;
+}
+
+/**
+ * Most of the outfit is one base colour. Two further families may join, the smaller one often a cap.
+ * Pieces in the base family are free, and the same family counts once.
+ * On a neutral base, only one of those two may be a strong colour. The other stays neutral.
+ */
+function colourBlocked(trousers: Trouser | null, chosen: Array<Item | null | undefined>, candidate: Item): boolean {
+  const seen = new Set<string>();
+  const outfit: Item[] = [];
+  for (const item of [trousers, ...chosen, candidate]) {
+    if (!item || seen.has(item.id)) continue;
+    seen.add(item.id);
+    outfit.push(item);
+  }
+  const base = outfitBase(trousers, outfit);
+  if (!base) return false;
+  const baseFamily = clothFamily(base);
+  if (clothFamily(candidate) === baseFamily) return false;
+  const without = outfit.filter((item) => item.id !== candidate.id);
+  const next = furtherFamilies(outfit, baseFamily);
+  const prev = furtherFamilies(without, baseFamily);
+  const family = clothFamily(candidate);
+  const addedFamily = !prev.has(family);
+  if (addedFamily && next.size > 2) return true;
+  if (!isStrongPiece(base) && strongFamilies(next) > 1 && strongFamilies(next) > strongFamilies(prev)) return true;
   return false;
 }
 
-/** Neutrals plus one accent family. A different family is left out. */
+function furtherFamilies(items: Item[], baseFamily: ClothFamily): Map<ClothFamily, boolean> {
+  const further = new Map<ClothFamily, boolean>();
+  for (const item of items) {
+    const family = clothFamily(item);
+    if (family === baseFamily) continue;
+    further.set(family, (further.get(family) ?? false) || isStrongPiece(item));
+  }
+  return further;
+}
+
+function strongFamilies(further: Map<ClothFamily, boolean>): number {
+  let strong = 0;
+  for (const value of further.values()) if (value) strong += 1;
+  return strong;
+}
+
+/** Area rule, plus no grey jumper on grey trousers. */
 export function blocked(trousers: Trouser, chosen: Item[], candidate: Item): boolean {
   if (candidate.id === "knit-grey" && trousers.noGreyJumper) return true;
-  if (familyClash(trousers, chosen, candidate)) return true;
-  return false;
+  return colourBlocked(trousers, chosen, candidate);
 }
 
 export function washesOut(tee: Item, knit: Item): boolean {
-  if (tee.id === "tee-cream" && knit.id === "fleece-cream") return true;
   if (tee.id === "tee-cream" && knit.id === "knit-oatmeal") return true;
   if (tee.id === "tee-blue" && (knit.id === "fleece-columbia" || knit.id === "knit-blue-melange-cardigan")) return true;
   if (tee.id === "tee-blue" && knit.id === "knit-passenger") return true;
@@ -139,7 +232,12 @@ function byScore<T>(items: T[], score: (item: T) => number): T[] {
     .map((row) => row.item);
 }
 
-export function teeScore(trousers: Trouser | null, tee: Item, group: PairGroup = trousers?.group ?? "off-duty"): number {
+export function teeScore(
+  trousers: Trouser | null,
+  tee: Item,
+  group: PairGroup = trousers?.group ?? "off-duty",
+  cover: Item | null = null,
+): number {
   let score = 4;
   if (group === "work" && tee.occasionalWork) score -= 3;
   if (tee.id === "tee-black") score += 3;
@@ -149,6 +247,7 @@ export function teeScore(trousers: Trouser | null, tee: Item, group: PairGroup =
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && tee.id === "tee-green") score += 6;
   if (creamBase(trousers) && tee.id === "tee-cream") score += 4;
   if (trousers?.id === "black-herringbone" && tee.id === "tee-white") score += 4;
+  if (cover?.id === "fleece-cream" && tee.id === "tee-cream") score -= 6;
   score -= popPenalty(tee);
   return score;
 }
@@ -275,7 +374,7 @@ export function coatScore(trousers: Trouser | null, coat: Coat, look: CoatLook =
 
 /**
  * Against a green or olive base, opposites (orange, red-orange, red) score highest.
- * Neighbours such as yellow sit lower. Teal is kept out in blocked().
+ * The Yankees cap sits just under them. Teal, a neighbour, sits low.
  */
 function greenWheelScore(hat: Item): number {
   if (hat.pop === "orange" || hat.pop === "rust") return 9;
@@ -335,10 +434,10 @@ function tonalHatScore(hat: Item): number {
 }
 
 export function hatScore(trousers: Trouser | null, hat: Item, look: HatLook = {}): number {
-  if (accentFamily(hat)) return 1;
   const earth = isEarthLayer(look.knit) || isEarthLayer(look.fleece) || isEarthLayer(look.coat);
   if (isGreenBase(trousers) && earth) return earthHatScore(hat);
   if (isGreenBase(trousers)) return greenWheelScore(hat);
+  if (accentFamily(hat)) return 1;
   if (isTonalNavy(trousers, look) || (trousers?.id === "uniqlo-pleated-barrel-brown" && earth)) return tonalHatScore(hat);
   if (isNavyBottom(trousers)) return navyWheelScore(hat);
   if (trousers?.id === "uniqlo-pleated-barrel-brown" && hat.id === "hat-green") return 5;
@@ -392,14 +491,20 @@ function shown<T extends Item>(items: T[], group: PairGroup): T[] {
   return spreadVibes(items, group);
 }
 
-export function teeChoices(trousers: Trouser, knit: Item | null, group: PairGroup = trousers.group): Item[] {
-  const chosen = knit ? [knit] : [];
+export function teeChoices(
+  trousers: Trouser,
+  knit: Item | null,
+  group: PairGroup = trousers.group,
+  fleece: Item | null = null,
+): Item[] {
+  const chosen = [knit, fleece].filter((item): item is Item => item != null);
+  const cover = fleece?.id === "fleece-cream" ? fleece : knit;
   const filtered = TEES.filter((item) => !blocked(trousers, chosen, item)).filter(
-    (item) => !(knit && washesOut(item, knit)),
+    (item) => !(knit && washesOut(item, knit)) && !(fleece && washesOut(item, fleece)),
   );
   return shown(
     orFallback(
-      byScore(filtered, (item) => teeScore(trousers, item, group)),
+      byScore(filtered, (item) => teeScore(trousers, item, group, cover)),
       TEES.filter((item) => item.id === "tee-black"),
     ),
     group,
@@ -431,6 +536,7 @@ function midScore(trousers: Trouser | null, item: Item, tee: Item | null, group:
   }
   let score = knitScore(trousers, tee, item, group);
   if (isNavyBottom(trousers) && item.id === "fleece-rust") score += 8;
+  if (item.id === "fleece-cream" && tee?.id === "tee-cream") score -= 4;
   if (trousers?.id === "edwin-jeans" && item.id === "fleece-cream") score += 5;
   if (trousers?.id === "edwin-jeans" && item.id === "fleece-columbia") score -= 6;
   if (item.id === "fleece-burgundy-boucle" && burgundyGround(trousers, tee)) score += 7;
@@ -513,9 +619,10 @@ function present(items: Array<Item | null | undefined>): Item[] {
   return items.filter((item): item is Item => item != null);
 }
 
-/** A candidate pop is blocked when the outfit already has its one pop. */
+/** Same area rule as blocked(), including a grey jumper on grey trousers. */
 function popBlocks(trousers: Trouser | null, chosen: Array<Item | null | undefined>, candidate: Item): boolean {
-  return familyClash(trousers, chosen, candidate);
+  if (trousers && candidate.id === "knit-grey" && trousers.noGreyJumper) return true;
+  return colourBlocked(trousers, chosen, candidate);
 }
 
 function preferring<T extends Item>(items: T[], trousers: Trouser | null, chosen: Array<Item | null | undefined>): T[] {
@@ -523,11 +630,14 @@ function preferring<T extends Item>(items: T[], trousers: Trouser | null, chosen
   return filtered.length > 0 ? filtered : items;
 }
 
-function openTees(group: PairGroup, knit: Item | null): Item[] {
-  const filtered = TEES.filter((item) => !popBlocks(null, [knit], item)).filter((item) => !(knit && washesOut(item, knit)));
+function openTees(group: PairGroup, knit: Item | null, fleece: Item | null = null): Item[] {
+  const cover = fleece?.id === "fleece-cream" ? fleece : knit;
+  const filtered = TEES.filter((item) => !popBlocks(null, [knit, fleece], item)).filter(
+    (item) => !(knit && washesOut(item, knit)) && !(fleece && washesOut(item, fleece)),
+  );
   return shown(
     orFallback(
-      byScore(filtered, (item) => teeScore(null, item, group)),
+      byScore(filtered, (item) => teeScore(null, item, group, cover)),
       TEES.filter((item) => item.id === "tee-black"),
     ),
     group,
@@ -557,8 +667,8 @@ function openFleeces(group: PairGroup, tee: Item | null, knit: Item | null): Ite
   );
 }
 
-function openHats(tee: Item | null, knit: Item | null, fleece: Item | null): Item[] {
-  const chosen = present([tee, knit, fleece]);
+function openHats(tee: Item | null, knit: Item | null, fleece: Item | null, coat: Item | null = null): Item[] {
+  const chosen = present([tee, knit, fleece, coat]);
   const filtered = HATS.filter((item) => !popBlocks(null, chosen, item));
   return shown(
     orFallback(
@@ -578,7 +688,7 @@ function agrees(trousers: Trouser, worn: Worn): boolean {
   if (worn.knit && !knitChoices(trousers, worn.tee, group).some((item) => item.id === worn.knit!.id)) return false;
   if (worn.tee && !teeChoices(trousers, worn.knit, group).some((item) => item.id === worn.tee!.id)) return false;
   if (worn.fleece && !fleeceChoices(trousers, worn.tee, worn.knit, group).some((item) => item.id === worn.fleece!.id)) return false;
-  if (worn.hat && !hatChoices(trousers, worn.tee, worn.knit, worn.fleece).some((item) => item.id === worn.hat!.id)) return false;
+  if (worn.hat && !hatChoices(trousers, worn.tee, worn.knit, worn.fleece, worn.coat).some((item) => item.id === worn.hat!.id)) return false;
   if (worn.shoe && !shoeChoices(trousers, group).some((item) => item.id === worn.shoe!.id)) return false;
   if (
     worn.sock &&
@@ -587,6 +697,7 @@ function agrees(trousers: Trouser, worn: Worn): boolean {
       tee: worn.tee,
       knit: worn.knit,
       fleece: worn.fleece,
+      coat: worn.coat,
       hat: worn.hat,
       shoe: worn.shoe,
       group,
@@ -600,7 +711,7 @@ function agrees(trousers: Trouser, worn: Worn): boolean {
 function agreementScore(trousers: Trouser, worn: Worn): number {
   const { group } = worn;
   let score = 0;
-  if (worn.tee) score += teeScore(trousers, worn.tee, group);
+  if (worn.tee) score += teeScore(trousers, worn.tee, group, worn.fleece ?? worn.knit);
   if (worn.knit) score += knitScore(trousers, worn.tee, worn.knit, group);
   if (worn.fleece) score += knitScore(trousers, worn.tee, worn.fleece, group);
   if (worn.coat) score += coatScore(trousers, worn.coat, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group });
@@ -630,8 +741,10 @@ export function trouserChoices(group: PairGroup, worn: Worn): Trouser[] {
 }
 
 export function suggestedTees(worn: Worn): Item[] {
-  const base = worn.trousers ? teeChoices(worn.trousers, worn.knit, worn.group) : openTees(worn.group, worn.knit);
-  return preferring(base, worn.trousers, [worn.fleece, worn.hat, worn.sock]);
+  const base = worn.trousers
+    ? teeChoices(worn.trousers, worn.knit, worn.group, worn.fleece)
+    : openTees(worn.group, worn.knit, worn.fleece);
+  return preferring(base, worn.trousers, [worn.hat, worn.sock]);
 }
 
 export function suggestedKnits(worn: Worn): Item[] {
@@ -661,7 +774,7 @@ export function suggestedCoats(worn: Worn): Coat[] {
 export function suggestedHats(worn: Worn): Item[] {
   const base = worn.trousers
     ? hatChoices(worn.trousers, worn.tee, worn.knit, worn.fleece, worn.coat)
-    : openHats(worn.tee, worn.knit, worn.fleece);
+    : openHats(worn.tee, worn.knit, worn.fleece, worn.coat);
   return preferring(base, worn.trousers, [worn.sock]);
 }
 
@@ -676,6 +789,7 @@ export function suggestedSocks(worn: Worn): { suggested: Sock[]; more: Sock[] } 
     tee: worn.tee,
     knit: worn.knit,
     fleece: worn.fleece,
+    coat: worn.coat,
     hat: worn.hat,
     shoe: worn.shoe,
     group: worn.group,
@@ -689,9 +803,9 @@ function reconcileOpen(state: OutfitSelection): OutfitSelection {
   if (tee && knit && !openTees(group, knit).some((item) => item.id === tee!.id)) knit = null;
   tee = kept(tee, openTees(group, knit));
   const fleece = kept(state.fleece, openFleeces(group, tee, knit));
-  const hat = kept(state.hat, openHats(tee, knit, fleece));
+  const hat = kept(state.hat, openHats(tee, knit, fleece, state.coat));
   const shoe = kept(state.shoe, openShoes(group));
-  const sock = kept(state.sock, sockChoices({ trousers: null, tee, knit, fleece, hat, shoe, group }));
+  const sock = kept(state.sock, sockChoices({ trousers: null, tee, knit, fleece, coat: state.coat, hat, shoe, group }));
   return {
     trousers: null,
     tee,
@@ -726,13 +840,13 @@ export function reconcile(state: OutfitSelection): OutfitSelection {
   const coat = kept(state.coat, coatChoices(trousers, { knit, fleece, shoe: state.shoe, group }));
   const coatSkipped = state.coat == null && state.coatSkipped;
 
-  let hat = kept(state.hat, hatChoices(trousers, tee, knit, fleece));
+  let hat = kept(state.hat, hatChoices(trousers, tee, knit, fleece, coat));
   const hatSkipped = state.hat == null && state.hatSkipped;
 
   const shoe = kept(state.shoe, shoeChoices(trousers, group));
   const sock = kept(
     state.sock,
-    sockChoices({ trousers, tee, knit, fleece, hat, shoe, group }),
+    sockChoices({ trousers, tee, knit, fleece, coat, hat, shoe, group }),
   );
 
   return {
@@ -768,6 +882,7 @@ export type SockLook = {
   tee?: Item | null;
   knit?: Item | null;
   fleece?: Item | null;
+  coat?: Item | null;
   hat?: Item | null;
   shoe?: Item | null;
   group: PairGroup;
@@ -780,7 +895,7 @@ function isLightSock(sock: Sock): boolean {
 }
 
 export function sockAllowed(look: SockLook, sock: Sock): boolean {
-  if (familyClash(look.trousers, [look.tee, look.knit, look.fleece, look.hat], sock)) return false;
+  if (colourBlocked(look.trousers, [look.tee, look.knit, look.fleece, look.coat, look.hat], sock)) return false;
 
   const shoe = look.shoe;
   if (shoe?.id === "shoes-galaxy") return true;
@@ -942,7 +1057,8 @@ export function popLine(trousers: Trouser, items: Item[]): string {
   const pops = popsOf(trousers, items);
   const unique = [...new Set(pops)];
   if (unique.length === 0) return "Neutrals only.";
-  return `One pop: ${unique[0]}.`;
+  if (unique.length === 1) return `One pop: ${unique[0]}.`;
+  return `Pops: ${unique.join(", ")}.`;
 }
 
 export function trouserShape(trousers: Trouser | null): "slim" | "wide" | "barrel" | "jogger" {

@@ -25,7 +25,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
     <div className="guide">
       <p className="eyebrow">The rules</p>
       <h2 className="step-title">Your colours</h2>
-      <p className="lede">Neutrals, then one accent colour. Greens and olives count as that one colour.</p>
+      <p className="lede">Most of the outfit in one colour. A second colour, then a smaller third, such as a cap.</p>
       <ColourWheel theme={theme} />
 
       <ol className="rules">
@@ -41,8 +41,11 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         </li>
         <li>
           <span>03</span>
-          <h3>One pop</h3>
-          <p>One accent colour. Greens and olives sit together. A second colour, such as orange with green, does not.</p>
+          <h3>Further colours</h3>
+          <p>
+            Pieces in the main colour are free. Green and olive count as that colour. Two other families can join. On navy,
+            denim, grey, black, cream, or brown, only one of those may be a strong colour.
+          </p>
         </li>
       </ol>
 
@@ -67,8 +70,8 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
       </div>
 
       <blockquote className="callout">
-        A green check, a green tee, and a green cap are one accent. An orange hat is a second colour, so it stays off that outfit.
-        The Yankees red logo counts, so it stays away from yellow, mustard, orange, rust, and green.
+        Dark green cords, a green tee, and the cream fleece can take an orange cap or the Yankees cap. Blue jeans with a green
+        tee and a green check still leave the orange cap off. The Yankees red logo counts as red.
       </blockquote>
 
       <h3 className="guide-h">Coats</h3>
@@ -91,7 +94,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         <li>Camel or stone trousers.</li>
         <li>Navy Abercrombie full zip, L. Still in the Zalando bag, not ordered.</li>
       </ul>
-      <p className="footnote">Updated 30 November 2026.</p>
+      <p className="footnote">Updated 4 December 2026.</p>
     </div>
   );
 }
