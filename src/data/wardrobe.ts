@@ -9,7 +9,7 @@
  *   pop: only if this sock should be the outfit's single accent
  *   texture: "fine-rib" (dress), "rib" (thick), "triangles", or "stripe"
  *   accent / accentAt: "foot" when the toe or foot is a second colour
- * The 3AM Latte bundle is marked arriving, and can still be chosen.
+ * The 3AM Latte bundle is owned. Each colour is its own sock.
  */
 
 export type PopKind = "orange" | "rust" | "yellow" | "mustard" | "green" | "teal" | "red";
@@ -527,7 +527,6 @@ export const SOCKS: Sock[] = [
     texture: "rib",
     thickness: "thick",
     pop: "green",
-    arriving: true,
   },
   {
     id: "sock-mocha",
@@ -536,7 +535,6 @@ export const SOCKS: Sock[] = [
     colorName: "Dark brown",
     texture: "rib",
     thickness: "thick",
-    arriving: true,
   },
   {
     id: "sock-latte",
@@ -545,7 +543,6 @@ export const SOCKS: Sock[] = [
     colorName: "Tan",
     texture: "rib",
     thickness: "thick",
-    arriving: true,
   },
   {
     id: "sock-vanilla",
@@ -554,7 +551,6 @@ export const SOCKS: Sock[] = [
     colorName: "Cream",
     texture: "rib",
     thickness: "thick",
-    arriving: true,
   },
   {
     id: "sock-earl-grey",
@@ -563,7 +559,6 @@ export const SOCKS: Sock[] = [
     colorName: "Pale blue-grey",
     texture: "rib",
     thickness: "thick",
-    arriving: true,
   },
   {
     id: "sock-americano",
@@ -572,7 +567,6 @@ export const SOCKS: Sock[] = [
     colorName: "Black",
     texture: "rib",
     thickness: "thick",
-    arriving: true,
   },
   {
     id: "sock-milk",
@@ -581,7 +575,6 @@ export const SOCKS: Sock[] = [
     colorName: "White",
     texture: "rib",
     thickness: "thick",
-    arriving: true,
   },
 ];
 

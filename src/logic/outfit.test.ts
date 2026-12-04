@@ -122,7 +122,12 @@ describe("wardrobe data", () => {
     for (const gone of ["sock-argyle", "sock-white-sports", "sock-red", "sock-grey", "sock-black-ms"]) {
       expect(ids).not.toContain(gone);
     }
-    expect(SOCKS.filter((sock) => sock.arriving)).toHaveLength(7);
+    expect(SOCKS.filter((sock) => sock.arriving)).toHaveLength(0);
+    for (const id of ["sock-matcha", "sock-mocha", "sock-latte", "sock-vanilla", "sock-earl-grey", "sock-americano", "sock-milk"]) {
+      expect(SOCKS.find((sock) => sock.id === id)?.arriving, id).toBeUndefined();
+    }
+    expect(SHOES.find((item) => item.id === "shoes-galaxy")?.arriving).toBe(true);
+    expect(SHOES.find((item) => item.id === "shoes-brisbane")?.arriving).toBe(true);
     expect(SOCKS.find((sock) => sock.id === "sock-orange")?.note).toBe("Two pairs");
     expect(SOCKS.find((sock) => sock.id === "sock-ms-navy-triangle")?.pop).toBeUndefined();
     expect(SOCKS.find((sock) => sock.id === "sock-ps-blue-red")?.pop).toBe("red");
