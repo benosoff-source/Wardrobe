@@ -6,9 +6,9 @@ const NEUTRALS: Array<[string, string]> = [
   ["Blue", "Edwin jeans, tees, Columbia fleece, Passenger jumper."],
   ["Grey sweats", "Grey Uniqlo wide sweats. Not the work trousers."],
   ["Olive", "Uniqlo jersey barrel-leg trousers, shirt-collar cardigan, blouson."],
-  ["Brown", "Uniqlo pleated barrel-leg trousers, sheepskin, boots. Chocolate loafers once they land."],
+  ["Brown", "Uniqlo pleated barrel-leg trousers, sheepskin, boots, chocolate loafers."],
   ["Grey", "Grey Service Works, sometimes, at work. Grey wool jumper, often. Dark grey Uniqlo pleated wide trousers, off duty. Banana Republic Aiden trousers, flecked charcoal, work and smart casual."],
-  ["White, cream, oatmeal", "Tees, Passenger fleece, off-white beanie, Next knitted jacket. Galaxy trainers on the way. At work, only occasionally."],
+  ["White, cream, oatmeal", "Tees, Passenger fleece, off-white beanie, Next knitted jacket, Galaxy trainers. At work, only occasionally."],
 ];
 
 const POPS: Array<[string, string]> = [

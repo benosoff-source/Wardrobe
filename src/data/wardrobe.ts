@@ -370,7 +370,6 @@ export const SHOES: Item[] = [
     color: "#FFFFFF",
     colorName: "White",
     texture: "plain",
-    arriving: true,
   },
   {
     id: "shoes-brisbane",
@@ -378,7 +377,6 @@ export const SHOES: Item[] = [
     color: "#5C3A24",
     colorName: "Chocolate suede",
     texture: "suede",
-    arriving: true,
   },
 ];
 

@@ -787,11 +787,6 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
                 <div className="pair">
                   <section>
                     <h3>Shoes</h3>
-                    <p className="lede">
-                      {trousers?.lounge
-                        ? "Vivos, or the white Galaxys once they land."
-                        : "The loafers and the Galaxys can go in once they land."}
-                    </p>
                     <div className="tiles">
                       {shoes.map((item) => (
                         <Tile key={item.id} item={item} selected={shoeId === item.id} group={group} onSelect={() => pickShoe(item)} />

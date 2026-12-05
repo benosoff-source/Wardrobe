@@ -127,8 +127,8 @@ describe("wardrobe data", () => {
     for (const id of ["sock-matcha", "sock-mocha", "sock-latte", "sock-vanilla", "sock-earl-grey", "sock-americano", "sock-milk"]) {
       expect(SOCKS.find((sock) => sock.id === id)?.arriving, id).toBeUndefined();
     }
-    expect(SHOES.find((item) => item.id === "shoes-galaxy")?.arriving).toBe(true);
-    expect(SHOES.find((item) => item.id === "shoes-brisbane")?.arriving).toBe(true);
+    expect(SHOES.find((item) => item.id === "shoes-galaxy")?.arriving).toBeUndefined();
+    expect(SHOES.find((item) => item.id === "shoes-brisbane")?.arriving).toBeUndefined();
     expect(SOCKS.find((sock) => sock.id === "sock-orange")?.note).toBe("Two pairs");
     expect(SOCKS.find((sock) => sock.id === "sock-ms-navy-triangle")?.pop).toBeUndefined();
     expect(SOCKS.find((sock) => sock.id === "sock-ps-blue-red")?.pop).toBe("red");
