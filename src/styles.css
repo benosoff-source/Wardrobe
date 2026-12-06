@@ -979,7 +979,7 @@ h3 {
 
 .field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
 .field span { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 650; }
-.field input, .field textarea, .inline-edit {
+.field input, .field textarea, .field select, .inline-edit {
   width: 100%;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -1615,4 +1615,64 @@ h3 {
 @media (min-width: 1180px) {
   .recipe-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .recipes.is-split .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.budget { width: min(100%, 46rem); margin-inline: auto; padding-top: 8px; }
+.budget-nav { margin-top: 4px; }
+.budget-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.budget-figures div {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 12px 14px;
+}
+.budget-figures dt {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 650;
+}
+.budget-figures dd {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-size: clamp(22px, 4vw, 32px);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.budget-list { list-style: none; margin: 0; padding: 0; }
+.budget-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.budget-list p { margin: 0; }
+.budget-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.budget-amount { text-align: right; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.budget-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+.budget-open {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+.budget-file { align-self: end; margin-bottom: 12px; }
+@media (min-width: 740px) {
+  .budget { width: min(100%, 54rem); }
+  .budget-form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .budget-form .span-2 { grid-column: 1 / -1; }
 }

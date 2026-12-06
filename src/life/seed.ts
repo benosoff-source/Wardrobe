@@ -15,6 +15,7 @@ Ben and Grace share everything here except wardrobes. Each person uses their own
 - \`parties/attachments/<id>.pdf\` an optional menu PDF. The plan's \`menuFile\` points at it
 - \`looks.json\` saved outfits for Ben and for Grace
 - \`calendar.json\` optional. An array of \`{ date, title, start, end, kind }\` with kind \`work\`, \`social\`, or \`off\`. If the file is missing, the app carries on.
+- \`budget/household.json\` bills, income, statement lines, and category rules. \`hoff\` is reserved for a later shared tab and is left unused.
 
 The field-by-field schema, including \`makeAhead.dayOffset\`, is in the public repo at \`docs/recipe-schema.md\`. A recipe added by committing a JSON file is picked up on the next sync. If the phone has also edited that file, the app refetches, merges lists by id, and keeps the newer plain fields.
 

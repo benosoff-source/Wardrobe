@@ -14,6 +14,7 @@ import {
 import { LOOKS_STORAGE_KEY, emptyLooks, parseDiary, parseLooks, type DiaryEntry, type LooksFile, type SavedLook } from "./looks";
 import { wardrobeOwner } from "./owner";
 import { withMenuFile } from "./menu";
+import { emptyHousehold, parseHousehold, BUDGET_PATH, type Household } from "../budget/money";
 import { mondayOf } from "./plan";
 
 const TOKEN_KEY = "life-github-token";
@@ -34,6 +35,7 @@ type LifeValue = {
   images: Record<string, string>;
   looks: SavedLook[];
   diary: DiaryEntry[];
+  household: Household;
   ready: boolean;
   saveLooks: (looks: SavedLook[]) => Promise<void>;
   connect: (token: string) => Promise<void>;
@@ -47,6 +49,7 @@ type LifeValue = {
   saveAttachment: (path: string, dataUrl: string) => Promise<boolean>;
   deleteAttachment: (path: string) => Promise<void>;
   openAttachment: (path: string) => Promise<string | null>;
+  saveHousehold: (next: Household) => Promise<void>;
 };
 
 const LifeContext = createContext<LifeValue | null>(null);
@@ -178,7 +181,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       for (const file of pending) {
         await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
       }
-      const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json"];
+      const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json"];
       const recipeEntries = await ghList(token, "recipes");
       const partyEntries = await ghList(token, "parties");
       for (const entry of [...recipeEntries, ...partyEntries]) {
@@ -298,6 +301,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     return file ? parseDiary(file.text) : [];
   }, [files]);
 
+  const household = useMemo(() => {
+    const file = files.find((item) => item.path === BUDGET_PATH);
+    return file ? parseHousehold(parseJson(file.text, null)) : emptyHousehold();
+  }, [files]);
+
   const images = useMemo(() => {
     const found: Record<string, string> = {};
     for (const file of files) {
@@ -321,6 +329,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       images,
       looks,
       diary,
+      household,
       ready,
       saveLooks: async (next) => {
         const doc: LooksFile = { schema: 1, updatedAt: new Date().toISOString(), looks: next };
@@ -449,8 +458,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           return null;
         }
       },
+      saveHousehold: async (next) => {
+        const doc: Household = { ...next, schema: 1, hoff: next.hoff ?? [], updatedAt: new Date().toISOString() };
+        await write(BUDGET_PATH, `${JSON.stringify(doc, null, 2)}\n`, "Save the household budget");
+      },
     }),
-    [connected, detail, diary, files, images, looks, parties, plan, profile, ready, recipes, remember, shopping, status, sync, upsert, write],
+    [connected, detail, diary, files, household, images, looks, parties, plan, profile, ready, recipes, remember, shopping, status, sync, upsert, write],
   );
 
   return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;
