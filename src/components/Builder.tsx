@@ -668,7 +668,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
                 <p className="lede">
                   {group === "work"
                     ? "Service Works at work. Herringbone and grey stay here. Darker layers; white or cream only occasionally."
-                    : "Edwin jeans, Uniqlo, Vuori joggers. The green cords come off duty too."}
+                    : "Edwin fitted and wide jeans, Uniqlo, Vuori joggers. The green cords come off duty too."}
                 </p>
                 <div className="segment" role="group" aria-label="Where you're wearing them">
                   {(

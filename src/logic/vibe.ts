@@ -26,6 +26,7 @@ function blazerVibe(group: PairGroup, context?: VibeContext): Vibe {
   if (context?.shoe?.id === "shoes-galaxy") return "Casual";
   if (
     context?.trousers?.id === "edwin-jeans" ||
+    context?.trousers?.id === "edwin-wide-jeans" ||
     context?.trousers?.id === "uniqlo-wide-navy" ||
     context?.trousers?.id === "uniqlo-wide-grey" ||
     context?.trousers?.id === "vuori-joggers"

@@ -138,7 +138,7 @@ export const TROUSERS: Trouser[] = [
   },
   {
     id: "edwin-jeans",
-    name: "Edwin jeans",
+    name: "Edwin fitted jeans",
     color: "#1A3658",
     colorName: "Dark blue",
     texture: "denim",
@@ -146,6 +146,17 @@ export const TROUSERS: Trouser[] = [
     alsoWork: true,
     occasionalWork: true,
     caption: "Dark blue. Off duty, sometimes work.",
+  },
+  {
+    id: "edwin-wide-jeans",
+    name: "Edwin wide jeans",
+    color: "#1F2A44",
+    colorName: "Dark blue",
+    texture: "denim",
+    group: "off-duty",
+    alsoWork: true,
+    occasionalWork: true,
+    caption: "Dark rinsed indigo. Wide leg. Off duty, sometimes work.",
   },
   {
     id: "uniqlo-wide-navy",

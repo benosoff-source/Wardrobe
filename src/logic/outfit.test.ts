@@ -187,6 +187,7 @@ describe("colour rules", () => {
       "dark-green-cords",
       "banana-republic-aiden",
       "edwin-jeans",
+      "edwin-wide-jeans",
     ]);
     const blank: Worn = {
       trousers: null,
@@ -200,7 +201,8 @@ describe("colour rules", () => {
       group: "work",
     };
     const workOrder = trouserChoices("work", blank).map((item) => item.id);
-    expect(workOrder.at(-1)).toBe("edwin-jeans");
+    expect(workOrder.at(-1)).toBe("edwin-wide-jeans");
+    expect(workOrder.indexOf("edwin-jeans")).toBeLessThan(workOrder.indexOf("edwin-wide-jeans"));
     expect(workOrder.indexOf("black-herringbone")).toBeLessThan(workOrder.indexOf("edwin-jeans"));
     expect(workOrder).not.toContain("uniqlo-pleated-barrel-brown");
     const off = trousersFor("off-duty").map((item) => item.id);
@@ -213,6 +215,9 @@ describe("colour rules", () => {
     expect(off).toContain("uniqlo-jersey-barrel-olive");
     expect(off).toContain("uniqlo-pleated-barrel-brown");
     expect(off).toContain("edwin-jeans");
+    expect(off).toContain("edwin-wide-jeans");
+    expect(TROUSERS.find((item) => item.id === "edwin-jeans")?.name).toBe("Edwin fitted jeans");
+    expect(TROUSERS.find((item) => item.id === "edwin-wide-jeans")?.name).toBe("Edwin wide jeans");
     expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-barrel-brown")?.alsoWork).toBeUndefined();
     expect(off).toContain("uniqlo-pleated-wide-grey");
     expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
@@ -470,6 +475,7 @@ describe("colour rules", () => {
     expect(trouserShape(TROUSERS.find((item) => item.id === "uniqlo-jersey-barrel-olive")!)).toBe("barrel");
     expect(trouserShape(TROUSERS.find((item) => item.id === "vuori-joggers")!)).toBe("jogger");
     expect(trouserShape(TROUSERS.find((item) => item.id === "edwin-jeans")!)).toBe("slim");
+    expect(trouserShape(TROUSERS.find((item) => item.id === "edwin-wide-jeans")!)).toBe("wide");
     const aiden = TROUSERS.find((item) => item.id === "banana-republic-aiden")!;
     expect(trouserShape(aiden)).toBe("slim");
     const aidenHats = hatChoices(aiden, null, null).map((item) => item.id);
@@ -558,6 +564,21 @@ describe("colour rules", () => {
     expect(jeansHats).toContain("hat-orange");
     expect(jeansHats.indexOf("hat-black-beanie")).toBeLessThan(jeansHats.indexOf("hat-orange"));
     expect(jeansHats.indexOf("hat-black-beanie")).toBeLessThan(jeansHats.indexOf("hat-teal"));
+    const wide = TROUSERS.find((item) => item.id === "edwin-wide-jeans")!;
+    const wideHats = hatChoices(wide, blue, greyKnit).map((item) => item.id);
+    expect(["hat-black-beanie", "hat-offwhite", "hat-noproblemo"]).toContain(wideHats[0]);
+    expect(wideHats).toContain("hat-orange");
+    expect(wideHats.indexOf("hat-black-beanie")).toBeLessThan(wideHats.indexOf("hat-orange"));
+    const greenTee = TEES.find((item) => item.id === "tee-green")!;
+    const greenCheck: Item = {
+      id: "green-check-overshirt",
+      name: "Green check overshirt",
+      color: "#2F4F2F",
+      colorName: "Green",
+      texture: "weave",
+      patterned: true,
+    };
+    expect(blocked(wide, [greenTee, greenCheck], HATS.find((item) => item.id === "hat-orange")!)).toBe(true);
 
     const coats = coatChoices(edwin, { knit: greyKnit, group: "off-duty" }).map((item) => item.id);
     expect(coats.indexOf("coat-sheepskin")).toBeLessThan(coats.indexOf("coat-barbour"));

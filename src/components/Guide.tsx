@@ -3,7 +3,7 @@ import { ColourWheel } from "./ColourWheel";
 const NEUTRALS: Array<[string, string]> = [
   ["Black", "Herringbone trousers, Barbour, cardigan, tees, Vivos, beanie, No Problemo cap."],
   ["Navy", "Reiss coat, long, below the hip. Also the Vuori joggers and navy wide sweats. The teal beanie is not navy."],
-  ["Blue", "Edwin jeans, tees, Columbia fleece, Passenger jumper."],
+  ["Blue", "Edwin fitted jeans, Edwin wide jeans, tees, Columbia fleece, Passenger jumper."],
   ["Grey sweats", "Grey Uniqlo wide sweats. Not the work trousers."],
   ["Olive", "Uniqlo jersey barrel-leg trousers, shirt-collar cardigan, blouson."],
   ["Brown", "Uniqlo pleated barrel-leg trousers, sheepskin, boots, chocolate loafers."],
@@ -32,7 +32,7 @@ export function Guide({ theme }: { theme: "light" | "dark" }) {
         <li>
           <span>01</span>
           <h3>Trousers</h3>
-          <p>The 60%. Service Works at work. Edwin jeans usually stay off duty, and can come to work sometimes. Green cords can do both.</p>
+          <p>The 60%. Service Works at work. Edwin fitted and wide jeans usually stay off duty, and can come to work sometimes. Green cords can do both.</p>
         </li>
         <li>
           <span>02</span>
