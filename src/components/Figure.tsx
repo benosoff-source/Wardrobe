@@ -79,7 +79,7 @@ function shortSleeves(_neck: number, hem: number): string {
 
 function legPath(leg: ReturnType<typeof trouserShape>): string {
   if (leg === "wide") return "M62 190 L40 328 L86 330 L98 200 L102 200 L114 330 L160 328 L138 190 Z";
-  if (leg === "barrel") return "M70 190 C48 236 44 286 64 328 L90 330 C98 292 100 246 98 200 L102 200 C100 246 102 292 110 330 L136 328 C156 286 152 236 130 190 Z";
+  if (leg === "barrel") return "M74 190 C66 228 64 272 72 328 L96 330 L99 206 L101 206 L104 330 L128 328 C136 272 134 228 126 190 Z";
   if (leg === "jogger") return "M72 190 C60 240 72 292 82 318 L96 330 L100 200 L100 200 L104 330 L118 318 C128 292 140 240 128 190 Z";
   return "M74 190 L66 328 L92 330 L99 200 L101 200 L108 330 L134 328 L126 190 Z";
 }
@@ -114,7 +114,6 @@ const TEE_HEM = 198;
 export function Figure({ look, caption }: { look: FigureLook; caption?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const leg = trouserShape(look.trousers);
-  const teeOnly = !!look.tee && !look.knit && !look.fleece && !look.coat;
   const closed = look.knit ?? look.tee;
   const teeTrim = look.tee && look.knit ? look.tee : null;
   const beanie = look.hat?.id.includes("beanie");
@@ -139,7 +138,6 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
           {look.trousers ? <Cloth d={legPath(leg)} item={look.trousers} pid={`${uid}leg`} /> : null}
           {look.sock ? <SockBands item={look.sock} pid={`${uid}sock`} /> : null}
           {look.shoe ? <Shoes item={look.shoe} pid={`${uid}shoe`} /> : null}
-          {teeOnly ? <SkinArms /> : null}
           {look.knit ? <Cloth d={longSleeves(KNIT_NECK, KNIT_HEM)} item={look.knit} pid={`${uid}knit`} /> : null}
           {!look.knit && look.tee ? <Cloth d={shortSleeves(TEE_NECK, TEE_HEM)} item={look.tee} pid={`${uid}tee`} /> : null}
           {look.fleece ? <OpenLayer item={look.fleece} pid={`${uid}mid`} hem={216} /> : null}
@@ -164,42 +162,46 @@ function Collar({ item, pid }: { item: Item; pid: string }) {
  * shoulder and armpit. The centre is left open.
  */
 function OpenLayer({ item, pid, hem }: { item: Item; pid: string; hem: number }) {
+  const blazer = item.id === "jacket-navy-blazer";
   return (
     <g data-open-item={item.id}>
-      <Cloth d={jacketSide(hem, false)} item={item} pid={`${pid}l`} />
-      <Cloth d={jacketSide(hem, true)} item={item} pid={`${pid}r`} />
+      <Cloth d={jacketSide(hem, false, blazer)} item={item} pid={`${pid}l`} />
+      <Cloth d={jacketSide(hem, true, blazer)} item={item} pid={`${pid}r`} />
     </g>
   );
 }
 
-/** Sleeve plus the front panel, the same joined shape as the live figure. The cuff stops at the wrist. */
-function jacketSide(hem: number, flip: boolean): string {
+/**
+ * Same flat shoulder as the closed knit, then a straight sleeve. A blazer opens
+ * into lapels at the chest. Anything else worn open leaves a narrow strip.
+ */
+function jacketSide(hem: number, flip: boolean, blazer: boolean): string {
   const x = (value: number) => (flip ? 200 - value : value);
-  const front = Math.min(hem - 16, 168);
+  const front = blazer
+    ? [
+        `L ${x(94)} ${hem}`,
+        `L ${x(96)} 152`,
+        `L ${x(78)} 126`,
+        `L ${x(88)} 108`,
+      ]
+    : [
+        `L ${x(92)} ${hem}`,
+        `L ${x(93)} 150`,
+        `L ${x(88)} 114`,
+        `L ${x(88)} 104`,
+      ];
   return [
-    `M ${x(86)} 104`,
-    `C ${x(76)} 98 ${x(64)} 100 ${x(60)} 106`,
-    `C ${x(50)} 116 ${x(42)} 130 ${x(44)} 146`,
-    `L ${x(50)} 184`,
-    `C ${x(52)} 194 ${x(64)} 196 ${x(66)} 186`,
-    `L ${x(60)} 154`,
-    `C ${x(64)} 140 ${x(68)} 130 ${x(70)} 142`,
-    `L ${x(68)} ${hem}`,
-    `L ${x(90)} ${hem}`,
-    `L ${x(96)} ${front}`,
-    `L ${x(78)} 124`,
-    `L ${x(86)} 110`,
+    `M ${x(88)} 100`,
+    `C ${x(80)} 98 ${x(74)} 100 ${x(66)} 103`,
+    `C ${x(56)} 112 ${x(48)} 126 ${x(48)} 140`,
+    `L ${x(54)} 184`,
+    `C ${x(56)} 194 ${x(64)} 196 ${x(66)} 186`,
+    `L ${x(64)} 150`,
+    `L ${x(72)} 146`,
+    `L ${x(72)} ${hem}`,
+    ...front,
     "Z",
   ].join(" ");
-}
-
-function SkinArms() {
-  return (
-    <g data-arms="skin">
-      <path d="M48 146 L52 154 L58 188 C60 196 66 198 68 188 L64 156 L62 146 Z" fill={SKIN} />
-      <path d="M152 146 L148 154 L142 188 C140 196 134 198 132 188 L136 156 L138 146 Z" fill={SKIN} />
-    </g>
-  );
 }
 
 /** Slim-leg hems sit at about y=330, centred on x=79 and x=121. */
