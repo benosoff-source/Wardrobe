@@ -3,7 +3,7 @@ import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
 import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
-import { shareRecipeCard, type ShareFormat } from "./shareCard";
+import { distinctSteps, shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
 import { CHRISTMAS_LUNCH_MENU, menuPath, openPdf, partyMenu } from "../life/menu";
@@ -335,6 +335,7 @@ function RecipeView({
   const [shareOpen, setShareOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
+  const method = distinctSteps(recipe.steps);
   const photo = image || recipe.imageUrl;
 
   const share = async (format: ShareFormat) => {
@@ -469,7 +470,7 @@ function RecipeView({
       </ul>
       <h3>Method</h3>
       <ol className="method">
-        {recipe.steps.map((step) => (
+        {method.map((step) => (
           <li key={step.id}>{step.text}</li>
         ))}
       </ol>
@@ -699,7 +700,8 @@ function splitList(value: string): string[] {
 function Cook({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const [awake, setAwake] = useState<"on" | "off" | "unknown">("unknown");
-  const step = recipe.steps[index];
+  const steps = distinctSteps(recipe.steps);
+  const step = steps[index];
   const timers = step ? timersIn(step.text) : [];
 
   useEffect(() => {
@@ -733,7 +735,7 @@ function Cook({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
   return (
     <div className="cook" role="dialog" aria-label="Cook mode">
       <p className="eyebrow">
-        Step {index + 1} of {Math.max(recipe.steps.length, 1)}
+        Step {index + 1} of {Math.max(steps.length, 1)}
         {awake === "on" ? " · Screen stays on" : awake === "off" ? " · This browser may dim the screen" : ""}
       </p>
       <h2>{step?.text ?? "No steps yet."}</h2>
@@ -749,8 +751,8 @@ function Cook({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => setIndex((value) => Math.min(recipe.steps.length - 1, value + 1))}
-          disabled={index >= recipe.steps.length - 1}
+          onClick={() => setIndex((value) => Math.min(steps.length - 1, value + 1))}
+          disabled={index >= steps.length - 1}
         >
           Next step
         </button>

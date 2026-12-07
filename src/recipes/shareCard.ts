@@ -1,3 +1,4 @@
+import { menuBlurb } from "../life/menu";
 import { formatMeasure, isIngredientHeading, tidyMeasure } from "../life/measure";
 import type { Recipe } from "../life/types";
 import { recipeChef } from "./filters";
@@ -24,6 +25,51 @@ function formatMinutes(value: number | null): string {
   return `${hours} hr ${minutes} min`;
 }
 
+/** Drop a step whose text is the same as the step before it. */
+export function distinctSteps<T extends { text: string }>(steps: T[]): T[] {
+  const kept: T[] = [];
+  for (const step of steps) {
+    const text = step.text.replace(/\s+/g, " ").trim();
+    const previous = kept.length ? kept[kept.length - 1].text.replace(/\s+/g, " ").trim() : "";
+    if (text && text === previous) continue;
+    kept.push(step);
+  }
+  return kept;
+}
+
+/** Notes split so a yield line and a source line can be drawn on the card. */
+export function cardFootnotes(notes: string): { makes: string[]; source: string[]; notes: string[] } {
+  const makes: string[] = [];
+  const source: string[] = [];
+  const rest: string[] = [];
+  for (const line of (notes ?? "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (/^makes\b/i.test(trimmed)) makes.push(trimmed);
+    else if (/^source\s*:/i.test(trimmed)) source.push(trimmed);
+    else rest.push(trimmed);
+  }
+  return { makes, source, notes: rest };
+}
+
+const CAPTION_MAX = 280;
+
+/** Short enough for a WhatsApp image caption. The card and the clipboard keep the rest. */
+export function recipeShareCaption(recipe: Recipe, servings: number): string {
+  const name = recipe.name.trim() || "Recipe";
+  const chef = recipeChef(recipe);
+  const count = servings === 1 ? "1 serving" : `${servings} servings`;
+  const lines = [name];
+  if (chef) lines.push(chef);
+  lines.push(count);
+  const footnotes = cardFootnotes(recipe.notes ?? "");
+  const extra = footnotes.makes[0] || menuBlurb(recipe);
+  if (extra) lines.push(extra);
+  let caption = lines.join("\n");
+  if (caption.length > CAPTION_MAX) caption = `${caption.slice(0, CAPTION_MAX - 1).trimEnd()}…`;
+  return caption;
+}
+
 export function recipeShareText(recipe: Recipe, servings: number): string {
   const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
   const lines = [recipe.name.trim() || "Recipe"];
@@ -45,10 +91,11 @@ export function recipeShareText(recipe: Recipe, servings: number): string {
     lines.push(measure ? `${measure} ${ingredient.item}` : ingredient.item);
   }
   lines.push("", "Method");
-  recipe.steps.forEach((step, index) => {
+  distinctSteps(recipe.steps).forEach((step, index) => {
     lines.push(`${index + 1}. ${step.text.trim()}`);
   });
-  if (recipe.notes.trim()) lines.push("", recipe.notes.trim());
+  const notes = recipe.notes?.trim();
+  if (notes) lines.push("", notes);
   return lines.join("\n");
 }
 
@@ -247,6 +294,24 @@ function cardBlocks(recipe: Recipe, servings: number, photo: CanvasImageSource |
     });
   };
 
+  const footnotes = cardFootnotes(recipe.notes ?? "");
+  if (footnotes.makes.length) {
+    gap(Math.round(10 * scale));
+    for (const line of footnotes.makes) {
+      pen.font = sans(metaSize, 560);
+      const lines = wrap(pen, line, content);
+      const lineHeight = metaSize * 1.35;
+      blocks.push({
+        height: lines.length * lineHeight,
+        draw: (ctx, y) => {
+          ctx.fillStyle = INK;
+          ctx.font = sans(metaSize, 560);
+          lines.forEach((row, index) => ctx.fillText(row, margin, y + metaSize + index * lineHeight));
+        },
+      });
+    }
+  }
+
   rule();
   heading("Ingredients");
   const body = Math.round(28 * scale);
@@ -271,7 +336,7 @@ function cardBlocks(recipe: Recipe, servings: number, photo: CanvasImageSource |
 
   rule();
   heading("Method");
-  recipe.steps.forEach((step, index) => {
+  distinctSteps(recipe.steps).forEach((step, index) => {
     const number = `${index + 1}`;
     pen.font = sans(body);
     const lines = wrap(pen, step.text.trim(), content - Math.round(48 * scale));
@@ -288,6 +353,27 @@ function cardBlocks(recipe: Recipe, servings: number, photo: CanvasImageSource |
       },
     });
   });
+
+  const prose = (label: string, paragraphs: string[]) => {
+    if (!paragraphs.length) return;
+    rule();
+    heading(label);
+    for (const paragraph of paragraphs) {
+      pen.font = sans(body);
+      const lines = wrap(pen, paragraph, content);
+      const lineHeight = body * 1.35;
+      blocks.push({
+        height: lines.length * lineHeight + Math.round(8 * scale),
+        draw: (ctx, y) => {
+          ctx.fillStyle = INK;
+          ctx.font = sans(body);
+          lines.forEach((row, index) => ctx.fillText(row, margin, y + body + index * lineHeight));
+        },
+      });
+    }
+  };
+  prose("Notes", footnotes.notes);
+  prose("Source", footnotes.source);
   gap(Math.round(36 * scale));
   return blocks;
 }
@@ -368,7 +454,8 @@ async function readyFonts() {
 
 export async function shareRecipeCard(args: { recipe: Recipe; servings: number; photo?: string; format: ShareFormat }): Promise<ShareResult> {
   await readyFonts();
-  const text = recipeShareText(args.recipe, args.servings);
+  const caption = recipeShareCaption(args.recipe, args.servings);
+  const fullText = recipeShareText(args.recipe, args.servings);
   const photo = await loadPhoto(args.photo);
   const slug = fileSlug(args.recipe.name);
   let file: File;
@@ -388,7 +475,7 @@ export async function shareRecipeCard(args: { recipe: Recipe; servings: number; 
     file = new File([copy], `${slug}.pdf`, { type: "application/pdf" });
   }
 
-  const payload = { files: [file], title: args.recipe.name, text };
+  const payload = { files: [file], title: args.recipe.name, text: caption };
   if (typeof navigator.share === "function" && navigator.canShare?.(payload)) {
     try {
       await navigator.share(payload);
@@ -399,7 +486,7 @@ export async function shareRecipeCard(args: { recipe: Recipe; servings: number; 
   }
   downloadFile(file);
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(fullText);
     return "copied";
   } catch {
     return "downloaded";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankRecipe } from "../life/importRecipe";
-import { buildPdf, recipeShareText } from "./shareCard";
+import { buildPdf, cardFootnotes, distinctSteps, recipeShareCaption, recipeShareText } from "./shareCard";
 
 describe("recipe share card", () => {
   it("writes scaled ingredients and a numbered method as plain text", () => {
@@ -24,6 +24,42 @@ describe("recipe share card", () => {
     expect(text).toContain("200 g flour");
     expect(text).toContain("1. Bake until set.");
     expect(text).not.toContain("adapted");
+  });
+
+  it("keeps the share caption short and drops a step copied from the one before", () => {
+    const recipe = blankRecipe("Pickle liquor");
+    recipe.author = "Adam Byatt";
+    recipe.servings = 1;
+    recipe.notes = `Source: Adam Byatt\n\nMakes: as needed\n\n${"fruits that might be served ".repeat(40)}`;
+    const step = "Combine all the ingredients in a saucepan and bring to the boil.";
+    recipe.steps = [
+      { id: "a", text: step },
+      { id: "b", text: `  ${step}  ` },
+      { id: "c", text: "Leave it to cool." },
+    ];
+    const caption = recipeShareCaption(recipe, 1);
+    expect(caption.length).toBeLessThan(300);
+    expect(caption).toContain("Pickle liquor");
+    expect(caption).toContain("Adam Byatt");
+    expect(caption).toContain("1 serving");
+    expect(caption).toContain("Makes: as needed");
+    expect(caption).not.toContain("fruits that might be served fruits");
+    recipe.name = `${"Pickle liquor ".repeat(30)}batch`;
+    const longCaption = recipeShareCaption(recipe, 1);
+    expect(longCaption.length).toBeLessThan(300);
+    expect(longCaption.endsWith("…")).toBe(true);
+    const full = recipeShareText(recipe, 1);
+    expect(full).toContain("Pickle liquor");
+    expect(full).toContain("Makes: as needed");
+    expect(full).toContain("Source: Adam Byatt");
+    expect(full).toContain("1. Combine all the ingredients");
+    expect(full).toContain("2. Leave it to cool.");
+    expect(full).not.toContain("3.");
+    expect(distinctSteps(recipe.steps).map((item) => item.id)).toEqual(["a", "c"]);
+    const notes = cardFootnotes(recipe.notes);
+    expect(notes.makes).toEqual(["Makes: as needed"]);
+    expect(notes.source).toEqual(["Source: Adam Byatt"]);
+    expect(notes.notes.join(" ")).toContain("fruits that might be served");
   });
 
   it("builds a PDF on the device from the card images", () => {
