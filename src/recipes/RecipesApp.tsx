@@ -189,10 +189,10 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
 
   return (
     <section>
-      <div className="library-head">
+      <div className="library-head library-title">
         <h2 className="step-title">Recipes</h2>
-        <button type="button" className="btn btn-primary" onClick={onCreate}>
-          New recipe
+        <button type="button" className="filter-chip new-recipe" aria-label="New recipe" onClick={onCreate}>
+          + New
         </button>
       </div>
       <label className="field">
