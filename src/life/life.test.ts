@@ -131,4 +131,23 @@ describe("merge", () => {
     expect(merged.notes).toBe("new");
     expect(merged.ingredients.map((item) => item.id).sort()).toEqual(["a", "b"]);
   });
+
+  it("replaces a stale local recipe when the remote copy is newer", () => {
+    const remote = {
+      updatedAt: "2026-12-07T20:45:00.000Z",
+      notes: "fresh",
+      steps: [{ id: "step-1", text: "Boil." }],
+    };
+    const local = {
+      updatedAt: "2026-12-02T10:50:00.000Z",
+      notes: "User-supplied recipe photograph",
+      steps: [
+        { id: "step-1", text: "Boil." },
+        { id: "step-2", text: "Boil." },
+      ],
+    };
+    const merged = mergeDoc(remote, local) as { notes: string; steps: Array<{ id: string }> };
+    expect(merged.notes).toBe("fresh");
+    expect(merged.steps.map((step) => step.id)).toEqual(["step-1"]);
+  });
 });

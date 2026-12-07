@@ -62,6 +62,13 @@ function parseJson<T>(text: string, fallback: T): T {
   }
 }
 
+function updatedAtOf(text: string): number {
+  const value = parseJson<unknown>(text, null);
+  if (!value || typeof value !== "object") return 0;
+  const stamp = Date.parse(String((value as { updatedAt?: unknown }).updatedAt ?? ""));
+  return Number.isFinite(stamp) ? stamp : 0;
+}
+
 function isRecipe(value: Recipe): boolean {
   return Boolean(value && value.id && value.name && Array.isArray(value.ingredients) && Array.isArray(value.steps));
 }
@@ -179,6 +186,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       }
       const pending = filesRef.current.filter((file) => file.pending && !file.deleted);
       for (const file of pending) {
+        if (!file.text.startsWith("data:")) {
+          const remote = await ghGet(token, file.path);
+          if (remote && updatedAtOf(remote.text) > updatedAtOf(file.text)) {
+            const adopted = { path: file.path, sha: remote.sha, text: remote.text, pending: false };
+            await fileCache.put(adopted);
+            upsert(adopted);
+            continue;
+          }
+        }
         await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
       }
       const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json"];

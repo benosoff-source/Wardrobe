@@ -23,6 +23,7 @@ export function mergeDoc(remote: unknown, local: unknown): unknown {
   if (!isRecord(remote) || !isRecord(local)) return local ?? remote;
   const remoteAt = Date.parse(String(remote.updatedAt ?? "")) || 0;
   const localAt = Date.parse(String(local.updatedAt ?? "")) || 0;
+  if (remoteAt > localAt) return remote;
   const preferLocal = localAt >= remoteAt;
   const out: Record<string, unknown> = {};
   for (const key of new Set([...Object.keys(remote), ...Object.keys(local)])) {
