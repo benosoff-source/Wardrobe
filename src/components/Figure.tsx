@@ -12,6 +12,17 @@ const FIGURE_STYLE = {
 
 const SKIN = "#d7c2ae";
 
+/**
+ * Shared body, in the figure's own coordinates (the svg group is shifted down by 28).
+ * Broad, fairly square shoulders, wider than the waist. Arms drop from the shoulder
+ * points and hang close to the torso. Every garment uses these edges so layers stack
+ * and the trousers meet the hem with no gap.
+ */
+const BODY = {
+  cuffY: 268,
+  ankleY: 344,
+} as const;
+
 export type FigureLook = {
   trousers: Trouser | null;
   tee: Item | null;
@@ -23,51 +34,185 @@ export type FigureLook = {
   sock: Sock | null;
 };
 
+type LegShape = ReturnType<typeof trouserShape>;
+
+type Ankle = { outer: number; inner: number };
+
+function xOf(value: number, flip: boolean): number {
+  return flip ? 200 - value : value;
+}
+
+/** Commands are [op, x, y, x, y, ...]. X is mirrored when flip is set. */
+function outline(flip: boolean, commands: Array<Array<string | number>>): string {
+  return commands
+    .map((command) => {
+      const [op, ...nums] = command;
+      if (op === "Z") return "Z";
+      if (op === "H") return `H ${xOf(nums[0] as number, flip)}`;
+      if (op === "V") return `V ${nums[0]}`;
+      const bits: Array<string | number> = [op as string];
+      for (let i = 0; i < nums.length; i += 2) bits.push(xOf(nums[i] as number, flip), nums[i + 1] as number);
+      return bits.join(" ");
+    })
+    .join(" ");
+}
+
 /**
- * One filled silhouette: crew neck, shoulders flowing into the sleeves, then the side seams.
- * The path does not cross itself, so the garment colour fills the torso rather than only the trim.
+ * Crew neck and a flat shoulder line, then sleeves that drop straight down
+ * beside the torso. The shoulder is the widest part; the waist is narrower.
  */
-function longSleeves(neck: number, hem: number): string {
+function closedTop(short: boolean): string {
+  if (short) {
+    return [
+      "M 88 102",
+      "H 48",
+      "C 42 102 40 110 42 122",
+      "L 46 154",
+      "L 66 150",
+      "L 70 200",
+      "L 130 200",
+      "L 134 150",
+      "L 154 154",
+      "C 160 110 158 102 152 102",
+      "H 112",
+      "C 106 114 94 114 88 102",
+      "Z",
+    ].join(" ");
+  }
   return [
-    `M 86 ${neck + 2}`,
-    `C 78 ${neck - 2} 62 ${neck + 6} 50 ${neck + 18}`,
-    `C 36 ${neck + 40} 32 ${hem - 28} 36 ${hem - 8}`,
-    `L 52 ${hem - 2}`,
-    `C 48 ${hem - 24} 58 ${neck + 36} 72 ${neck + 24}`,
-    `L 74 ${hem}`,
-    `L 126 ${hem}`,
-    `L 128 ${neck + 24}`,
-    `C 142 ${neck + 36} 152 ${hem - 24} 148 ${hem - 2}`,
-    `L 164 ${hem - 8}`,
-    `C 168 ${hem - 28} 164 ${neck + 40} 150 ${neck + 18}`,
-    `C 138 ${neck + 6} 122 ${neck} 114 ${neck + 2}`,
-    `L 86 ${neck + 2}`,
+    "M 88 102",
+    "H 48",
+    "C 40 102 38 110 38 122",
+    "L 38 266",
+    "C 42 276 58 278 62 268",
+    "L 66 200",
+    "L 134 200",
+    "L 138 268",
+    "C 142 278 158 276 162 266",
+    "L 162 122",
+    "C 162 110 160 102 152 102",
+    "H 112",
+    "C 106 114 94 114 88 102",
     "Z",
   ].join(" ");
 }
 
-function shortSleeves(neck: number, hem: number): string {
-  return [
-    `M 86 ${neck + 2}`,
-    `C 76 ${neck} 64 ${neck + 10} 58 ${neck + 22}`,
-    `L 64 ${neck + 40}`,
-    `L 76 ${neck + 36}`,
-    `L 78 ${hem}`,
-    `L 122 ${hem}`,
-    `L 124 ${neck + 36}`,
-    `L 136 ${neck + 40}`,
-    `L 142 ${neck + 22}`,
-    `C 136 ${neck + 10} 124 ${neck} 114 ${neck + 2}`,
-    `L 86 ${neck + 2}`,
-    "Z",
-  ].join(" ");
+/**
+ * Open fleece, jacket or coat. Each side is the sleeve plus a front panel, so the
+ * sleeve leaves the shoulder instead of floating beside it. A yoke covers the shoulders.
+ */
+function openSide(hem: number, flip: boolean): string {
+  const sleeveHangsPastHem = hem < BODY.cuffY;
+  const below: Array<Array<string | number>> = sleeveHangsPastHem
+    ? [
+        ["L", 32, 266],
+        ["C", 36, 278, 54, 280, 58, 268],
+        ["L", 60, hem],
+      ]
+    : [["L", 34, hem]];
+  return outline(flip, [
+    ["M", 86, 100],
+    ["H", 44],
+    ["C", 34, 100, 32, 110, 32, 122],
+    ...below,
+    ["L", 92, hem],
+    ["L", 94, 158],
+    ["L", 82, 126],
+    ["L", 84, 106],
+    ["Z"],
+  ]);
 }
 
-function legPath(leg: ReturnType<typeof trouserShape>): string {
-  if (leg === "wide") return "M62 198 L40 328 L86 330 L98 200 L102 200 L114 330 L160 328 L138 198 Z";
-  if (leg === "barrel") return "M70 198 C48 236 44 286 64 328 L90 330 C98 292 100 246 98 200 L102 200 C100 246 102 292 110 330 L136 328 C156 286 152 236 130 198 Z";
-  if (leg === "jogger") return "M72 198 C60 240 72 292 82 318 L96 330 L100 200 L100 200 L104 330 L118 318 C128 292 140 240 128 198 Z";
-  return "M74 198 L66 328 L92 330 L99 200 L101 200 L108 330 L134 328 L126 198 Z";
+function yokePath(): string {
+  return "M 80 98 H 120 V 110 H 80 Z";
+}
+
+function handPath(flip: boolean): string {
+  return outline(flip, [
+    ["M", 40, 266],
+    ["C", 38, 272, 44, 284, 52, 286],
+    ["C", 60, 286, 62, 274, 58, 266],
+    ["Z"],
+  ]);
+}
+
+function skinArm(flip: boolean): string {
+  return outline(flip, [
+    ["M", 44, 146],
+    ["L", 40, 266],
+    ["C", 44, 278, 66, 280, 70, 268],
+    ["L", 74, 150],
+    ["Z"],
+  ]);
+}
+
+function legLayout(shape: LegShape): { d: string; ankles: [Ankle, Ankle] } {
+  if (shape === "wide") {
+    return {
+      d: [
+        "M 72 184",
+        "L 70 208",
+        "L 68 250",
+        "C 64 290 58 330 56 344",
+        "L 88 344",
+        "L 96 250",
+        "L 99 216",
+        "L 101 216",
+        "L 104 250",
+        "L 112 344",
+        "L 144 344",
+        "C 142 330 136 290 132 250",
+        "L 130 208",
+        "L 128 184",
+        "Z",
+      ].join(" "),
+      ankles: [
+        { outer: 56, inner: 88 },
+        { outer: 144, inner: 112 },
+      ],
+    };
+  }
+  if (shape === "barrel") {
+    return {
+      d: [
+        "M 72 184",
+        "L 70 206",
+        "C 52 228 40 258 44 292",
+        "C 48 322 56 340 64 344",
+        "L 92 344",
+        "L 98 230",
+        "L 99 214",
+        "L 101 214",
+        "L 102 230",
+        "L 108 344",
+        "L 136 344",
+        "C 144 340 152 322 156 292",
+        "C 160 258 148 228 130 206",
+        "L 128 184",
+        "Z",
+      ].join(" "),
+      ankles: [
+        { outer: 64, inner: 92 },
+        { outer: 136, inner: 108 },
+      ],
+    };
+  }
+  if (shape === "jogger") {
+    return {
+      d: "M72 184 L70 208 C68 270 78 318 84 332 L98 344 L99 216 L101 216 L102 344 L116 332 C122 318 132 270 130 208 L128 184 Z",
+      ankles: [
+        { outer: 84, inner: 98 },
+        { outer: 116, inner: 102 },
+      ],
+    };
+  }
+  return {
+    d: "M72 184 L78 344 L96 344 L99 216 L101 216 L104 344 L122 344 L128 184 Z",
+    ankles: [
+      { outer: 78, inner: 96 },
+      { outer: 122, inner: 104 },
+    ],
+  };
 }
 
 /** Cream, white and ecru sit on a cream page, so their edge has to be darker than the cloth. */
@@ -92,26 +237,22 @@ function Cloth({ d, item, pid }: { d: string; item: Item; pid: string }) {
   );
 }
 
-const KNIT_NECK = 106;
-const KNIT_HEM = 188;
-const TEE_NECK = 100;
-const TEE_HEM = 184;
-
 export function Figure({ look, caption }: { look: FigureLook; caption?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const leg = trouserShape(look.trousers);
+  const legs = legLayout(leg);
   const teeOnly = !!look.tee && !look.knit && !look.fleece && !look.coat;
-  const closed = look.knit ?? look.tee;
+  const coveredArms = !!look.knit || !!look.fleece || !!look.coat;
   const teeTrim = look.tee && look.knit ? look.tee : null;
   const beanie = look.hat?.id.includes("beanie");
   const cap = !!look.hat && !beanie;
-  const coatHem = look.coat?.length === "long" ? 266 : 216;
+  const coatHem = look.coat?.length === "long" ? 312 : 226;
 
   return (
     <figure
       className="figure"
       data-figure={leg}
-      data-body={closed?.id ?? ""}
+      data-body={look.knit?.id ?? look.tee?.id ?? ""}
       data-trim={teeTrim?.id ?? ""}
       data-tee={look.tee?.id ?? ""}
       data-knit={look.knit?.id ?? ""}
@@ -121,24 +262,31 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
     >
       <svg viewBox="0 0 200 460" role="img" aria-label={caption ?? "Outfit on a figure"}>
         <g transform="translate(0 28)">
-          <ellipse cx="100" cy="400" rx="46" ry="6" fill="#1b1915" opacity="0.08" />
-          {look.trousers ? <Cloth d={legPath(leg)} item={look.trousers} pid={`${uid}leg`} /> : null}
-          {look.sock ? <SockBands item={look.sock} pid={`${uid}sock`} /> : null}
-          {look.shoe ? <Shoes item={look.shoe} pid={`${uid}shoe`} /> : null}
-          {teeOnly ? <SkinArms /> : null}
-          {look.knit ? <Cloth d={longSleeves(KNIT_NECK, KNIT_HEM)} item={look.knit} pid={`${uid}knit`} /> : null}
-          {!look.knit && look.tee ? <Cloth d={shortSleeves(TEE_NECK, TEE_HEM)} item={look.tee} pid={`${uid}tee`} /> : null}
-          {teeTrim ? <HemStrip item={teeTrim} hem={KNIT_HEM} pid={`${uid}hem`} /> : null}
-          {look.fleece ? (
-            <OpenLayer item={look.fleece} pid={`${uid}mid`} neck={KNIT_NECK} hem={200} openX={90} />
+          <ellipse cx="100" cy={BODY.ankleY + 28} rx="54" ry="6" fill="#1b1915" opacity="0.08" />
+          {look.trousers ? <Cloth d={legs.d} item={look.trousers} pid={`${uid}leg`} /> : null}
+          {look.sock ? <SockBands item={look.sock} pid={`${uid}sock`} ankles={legs.ankles} /> : null}
+          {look.shoe ? <Shoes item={look.shoe} pid={`${uid}shoe`} ankles={legs.ankles} /> : null}
+          {teeOnly ? (
+            <g data-arms="skin">
+              <path d={skinArm(false)} fill={SKIN} />
+              <path d={skinArm(true)} fill={SKIN} />
+            </g>
           ) : null}
-          {look.coat ? (
-            <OpenLayer item={look.coat} pid={`${uid}coat`} neck={KNIT_NECK} hem={coatHem} openX={78} />
+          {look.knit ? <Cloth d={closedTop(false)} item={look.knit} pid={`${uid}knit`} /> : null}
+          {!look.knit && look.tee ? <Cloth d={closedTop(true)} item={look.tee} pid={`${uid}tee`} /> : null}
+          {teeTrim ? <HemStrip item={teeTrim} pid={`${uid}hem`} /> : null}
+          {look.fleece ? <OpenLayer item={look.fleece} pid={`${uid}mid`} hem={226} /> : null}
+          {look.coat ? <OpenLayer item={look.coat} pid={`${uid}coat`} hem={coatHem} /> : null}
+          {coveredArms ? (
+            <g data-hands="skin">
+              <path d={handPath(false)} fill={SKIN} />
+              <path d={handPath(true)} fill={SKIN} />
+            </g>
           ) : null}
-          <path d="M91 78 H109 V100 Q100 108 91 100 Z" fill={SKIN} />
-          {teeTrim ? <Collar item={teeTrim} neck={KNIT_NECK} pid={`${uid}col`} /> : null}
-          <circle cx="100" cy="52" r="28" fill={SKIN} />
-          {beanie && look.hat ? <Cloth d="M73 48 C73 18 127 18 127 48 C127 60 73 60 73 48 Z" item={look.hat} pid={`${uid}hat`} /> : null}
+          <path d="M88 94 H112 V104 Q100 110 88 104 Z" fill={SKIN} />
+          {teeTrim ? <Collar item={teeTrim} pid={`${uid}col`} /> : null}
+          <circle cx="100" cy="62" r="34" fill={SKIN} />
+          {beanie && look.hat ? <Cloth d="M68 60 C68 26 132 26 132 60 C132 72 68 72 68 60 Z" item={look.hat} pid={`${uid}hat`} /> : null}
           {cap && look.hat ? <Cap item={look.hat} pid={`${uid}hat`} /> : null}
         </g>
       </svg>
@@ -146,92 +294,45 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
   );
 }
 
-function Collar({ item, neck, pid }: { item: Item; neck: number; pid: string }) {
-  return <Cloth d={`M 84 ${neck - 10} H 116 V ${neck + 4} H 84 Z`} item={item} pid={pid} />;
+function Collar({ item, pid }: { item: Item; pid: string }) {
+  return <Cloth d="M90 96 H110 V108 H90 Z" item={item} pid={pid} />;
 }
 
-function HemStrip({ item, hem, pid }: { item: Item; hem: number; pid: string }) {
+function HemStrip({ item, pid }: { item: Item; pid: string }) {
   return (
     <g data-trim-item={item.id}>
-      <Cloth d={`M 80 ${hem} H 120 V 201 H 80 Z`} item={item} pid={pid} />
+      <Cloth d="M76 198 H124 V212 H76 Z" item={item} pid={pid} />
     </g>
   );
 }
 
-/**
- * An open fleece, jacket or coat: two front panels and two sleeves.
- * Nothing is drawn in the central opening.
- */
-function OpenLayer({
-  item,
-  pid,
-  neck,
-  hem,
-  openX,
-}: {
-  item: Item;
-  pid: string;
-  neck: number;
-  hem: number;
-  openX: number;
-}) {
+function OpenLayer({ item, pid, hem }: { item: Item; pid: string; hem: number }) {
+  const stroke = clothStroke(item.color);
   return (
     <g data-open-item={item.id}>
-      <Cloth d={sleevePath(neck, false)} item={item} pid={`${pid}ls`} />
-      <Cloth d={sleevePath(neck, true)} item={item} pid={`${pid}rs`} />
-      <Cloth d={panelPath(neck, hem, openX, false)} item={item} pid={`${pid}lp`} />
-      <Cloth d={panelPath(neck, hem, openX, true)} item={item} pid={`${pid}rp`} />
+      <Cloth d={yokePath()} item={item} pid={`${pid}y`} />
+      <Cloth d={openSide(hem, false)} item={item} pid={`${pid}l`} />
+      <Cloth d={openSide(hem, true)} item={item} pid={`${pid}r`} />
+      {hem > BODY.cuffY ? (
+        <g fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeLinecap="round">
+          <path d="M34 268 H58" />
+          <path d="M142 268 H166" />
+        </g>
+      ) : null}
     </g>
   );
 }
 
-function sleevePath(neck: number, flip: boolean): string {
-  const x = (value: number) => (flip ? 200 - value : value);
-  const cuff = KNIT_HEM;
-  return [
-    `M ${x(84)} ${neck + 2}`,
-    `C ${x(76)} ${neck - 1} ${x(62)} ${neck + 6} ${x(50)} ${neck + 18}`,
-    `C ${x(36)} ${neck + 40} ${x(32)} ${cuff - 28} ${x(36)} ${cuff - 8}`,
-    `L ${x(52)} ${cuff - 2}`,
-    `C ${x(48)} ${cuff - 24} ${x(58)} ${neck + 36} ${x(72)} ${neck + 24}`,
-    `L ${x(84)} ${neck + 2}`,
-    "Z",
-  ].join(" ");
-}
-
-function panelPath(neck: number, hem: number, openX: number, flip: boolean): string {
-  const x = (value: number) => (flip ? 200 - value : value);
-  const edge = flip ? 200 - openX : openX;
-  return [
-    `M ${x(84)} ${neck + 2}`,
-    `L ${edge} ${neck + 10}`,
-    `L ${edge} ${hem}`,
-    `L ${x(74)} ${hem}`,
-    `L ${x(72)} ${neck + 26}`,
-    "Z",
-  ].join(" ");
-}
-
-function SkinArms() {
-  return (
-    <g data-arms="skin">
-      <path d="M52 132 C44 160 42 200 46 236 L60 236 C56 198 58 160 66 136 Z" fill={SKIN} />
-      <path d="M148 132 C156 160 158 200 154 236 L140 236 C144 198 142 160 134 136 Z" fill={SKIN} />
-    </g>
-  );
-}
-
-/** Slim-leg hems sit at about y=330, centred on x=79 and x=121. */
-const HEM = 330;
-const LEFT = 79;
-const RIGHT = 121;
-
-function SockBands({ item, pid }: { item: Item; pid: string }) {
-  const band = (cx: number) => `M ${cx - 6} ${HEM - 1} H ${cx + 6} V ${HEM + 3} H ${cx - 6} Z`;
+function SockBands({ item, pid, ankles }: { item: Item; pid: string; ankles: [Ankle, Ankle] }) {
+  const band = (ankle: Ankle) => {
+    const x1 = Math.min(ankle.outer, ankle.inner) + 3;
+    const x2 = Math.max(ankle.outer, ankle.inner) - 3;
+    return `M ${x1} ${BODY.ankleY - 1} H ${x2} V ${BODY.ankleY + 8} H ${x1} Z`;
+  };
   return (
     <g data-socks>
-      <Cloth d={band(LEFT)} item={item} pid={`${pid}l`} />
-      <Cloth d={band(RIGHT)} item={item} pid={`${pid}r`} />
+      <Cloth d={band(ankles[0])} item={item} pid={`${pid}l`} />
+      <Cloth d={band(ankles[1])} item={item} pid={`${pid}r`} />
     </g>
   );
 }
@@ -240,9 +341,9 @@ function Cap({ item, pid }: { item: Item; pid: string }) {
   const stroke = clothStroke(item.color);
   return (
     <g>
-      <Cloth d="M74 42 C74 20 126 20 126 44 C126 56 74 56 74 42 Z" item={item} pid={pid} />
-      <path d="M64 48 H150 Q154 58 144 60 H68 Q58 58 64 48 Z" fill={item.color} stroke={stroke.color} strokeWidth={stroke.width} />
-      {item.accent ? <path d="M92 30 H108 L106 46 H94 Z" fill={item.accent} /> : null}
+      <Cloth d="M68 58 C68 28 132 28 132 60 C132 72 68 72 68 58 Z" item={item} pid={pid} />
+      <path d="M56 62 H144 Q152 74 136 78 H64 Q48 74 56 62 Z" fill={item.color} stroke={stroke.color} strokeWidth={stroke.width} />
+      {item.accent ? <path d="M92 44 H108 L106 58 H94 Z" fill={item.accent} /> : null}
     </g>
   );
 }
@@ -275,7 +376,7 @@ function taperedShoe(x: number, top: number, width: number, height: number): str
   ].join(" ");
 }
 
-function Shoes({ item, pid }: { item: Item; pid: string }) {
+function Shoes({ item, pid, ankles }: { item: Item; pid: string; ankles: [Ankle, Ankle] }) {
   const kind = shoeKind(item.id);
   const { hi, lo } = threadColors(item.color);
   const sole = kind === "trainer" ? lo : hi;
@@ -287,8 +388,9 @@ function Shoes({ item, pid }: { item: Item; pid: string }) {
         : kind === "loafer"
           ? { width: 22, height: 9, sole: 1.1 }
           : { width: 22, height: 11, sole: 1.2 };
-  const top = HEM + 3;
-  const draw = (cx: number, side: string) => {
+  const top = BODY.ankleY + 2;
+  const draw = (ankle: Ankle, side: string) => {
+    const cx = (ankle.outer + ankle.inner) / 2;
     const x = cx - spec.width / 2;
     const right = x + spec.width;
     const bottom = top + spec.height;
@@ -320,8 +422,8 @@ function Shoes({ item, pid }: { item: Item; pid: string }) {
   };
   return (
     <g data-shoe={kind}>
-      {draw(LEFT, "l")}
-      {draw(RIGHT, "r")}
+      {draw(ankles[0], "l")}
+      {draw(ankles[1], "r")}
     </g>
   );
 }
