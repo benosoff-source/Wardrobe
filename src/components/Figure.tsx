@@ -23,50 +23,43 @@ export type FigureLook = {
   sock: Sock | null;
 };
 
-/** Shoulder points x=64 and x=136 (width 72). Waist x=76 to x=124 (width 48), 1.5 times. */
+/**
+ * Shoulder corners x=64 and x=136 (width 72). The chest between the sleeves is
+ * x=76 to x=124 (width 48), so the shoulder is 1.5 times the waist. Sleeves hang
+ * in the strip outside that chest.
+ */
 const SHOULDER_Y = 104;
-const SHOULDER = 64;
+const OUTER = 64;
+const SLEEVE_IN = 76;
 const NECK_L = 90;
-const WAIST_L = 76;
 
-/** Inverted trapezoid: a horizontal shoulder line, then the sides taper to the waist. */
+/** The chest only. Sleeves are separate shapes beside it. */
 function torsoPath(hem: number): string {
   return [
-    `M ${SHOULDER} ${SHOULDER_Y}`,
+    `M ${SLEEVE_IN} ${SHOULDER_Y}`,
     `L ${NECK_L} ${SHOULDER_Y}`,
     `Q 100 ${SHOULDER_Y + 12} ${200 - NECK_L} ${SHOULDER_Y}`,
-    `L ${200 - SHOULDER} ${SHOULDER_Y}`,
-    `L ${200 - WAIST_L} ${hem}`,
-    `L ${WAIST_L} ${hem}`,
+    `L ${200 - SLEEVE_IN} ${SHOULDER_Y}`,
+    `L ${200 - SLEEVE_IN} ${hem}`,
+    `L ${SLEEVE_IN} ${hem}`,
     "Z",
   ].join(" ");
 }
 
-/**
- * A straight sleeve lying on the torso. The outer edge drops from the shoulder
- * point; the inner edge sits on the body, so no background shows between them.
- */
+/** Straight sleeve outside the chest, from the shoulder corner down to the wrist. */
 function sleevePath(cuff: number, flip: boolean, hemmed: boolean): string {
   const x = (value: number) => (flip ? 200 - value : value);
-  const outerTop = SHOULDER;
-  const outerBot = SHOULDER + 4;
-  const innerTop = WAIST_L + 2;
-  const innerBot = WAIST_L + 6;
+  const outerBot = OUTER + 4;
+  const innerBot = SLEEVE_IN + 2;
   const end = hemmed
-    ? `L ${x(innerBot)} ${cuff}`
-    : `Q ${x((outerBot + innerBot) / 2)} ${cuff + 5} ${x(innerBot)} ${cuff}`;
-  return [
-    `M ${x(outerTop)} ${SHOULDER_Y}`,
-    `L ${x(outerBot)} ${cuff}`,
-    end,
-    `L ${x(innerTop)} ${SHOULDER_Y}`,
-    "Z",
-  ].join(" ");
+    ? `L ${x(SLEEVE_IN)} ${cuff}`
+    : `Q ${x((outerBot + innerBot) / 2)} ${cuff + 6} ${x(innerBot)} ${cuff}`;
+  return [`M ${x(OUTER)} ${SHOULDER_Y}`, `L ${x(outerBot)} ${cuff}`, end, `L ${x(SLEEVE_IN)} ${SHOULDER_Y}`, "Z"].join(" ");
 }
 
 function legPath(leg: ReturnType<typeof trouserShape>): string {
   if (leg === "wide") return "M62 190 L40 328 L86 330 L98 200 L102 200 L114 330 L160 328 L138 190 Z";
-  if (leg === "barrel") return "M76 190 C70 224 68 268 74 328 L96 330 L99 206 L101 206 L104 330 L126 328 C132 268 130 224 124 190 Z";
+  if (leg === "barrel") return "M78 190 C66 232 70 278 84 328 L98 330 L99 208 L101 208 L102 330 L116 328 C130 278 134 232 122 190 Z";
   if (leg === "jogger") return "M72 190 C60 240 72 292 82 318 L96 330 L100 200 L100 200 L104 330 L118 318 C128 292 140 240 128 190 Z";
   return "M74 190 L66 328 L92 330 L99 200 L101 200 L108 330 L134 328 L126 190 Z";
 }
@@ -127,10 +120,10 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
           {!look.knit && look.tee ? <ClosedTop item={look.tee} pid={`${uid}tee`} hem={TEE_HEM} cuff={150} short /> : null}
           {look.fleece ? <OpenLayer item={look.fleece} pid={`${uid}mid`} hem={216} /> : null}
           {look.coat ? <OpenLayer item={look.coat} pid={`${uid}coat`} hem={coatHem} /> : null}
-          <path d="M90 90 H110 V103 Q100 108 90 103 Z" fill={SKIN} />
+          <path d="M92 100 H108 V106 Q100 110 92 106 Z" fill={SKIN} />
           {teeTrim ? <Collar item={teeTrim} pid={`${uid}col`} /> : null}
-          <circle cx="100" cy="66" r="26" fill={SKIN} />
-          {beanie && look.hat ? <Cloth d="M74 58 C74 32 126 32 126 60 C126 70 74 70 74 58 Z" item={look.hat} pid={`${uid}hat`} /> : null}
+          <circle cx="100" cy="74" r="26" fill={SKIN} />
+          {beanie && look.hat ? <Cloth d="M74 66 C74 40 126 40 126 68 C126 78 74 78 74 66 Z" item={look.hat} pid={`${uid}hat`} /> : null}
           {cap && look.hat ? <Cap item={look.hat} pid={`${uid}hat`} /> : null}
         </g>
       </svg>
@@ -161,7 +154,7 @@ function ClosedTop({
 }
 
 function Collar({ item, pid }: { item: Item; pid: string }) {
-  return <Cloth d="M 90 100 H 110 V 108 H 90 Z" item={item} pid={pid} />;
+  return <Cloth d="M 92 102 H 108 V 110 H 92 Z" item={item} pid={pid} />;
 }
 
 /**
@@ -180,23 +173,23 @@ function OpenLayer({ item, pid, hem }: { item: Item; pid: string; hem: number })
   );
 }
 
-/** Flat shoulder, sides tapering in, and a narrow front. A blazer breaks into lapels at the chest. */
+/** Chest panel only. The sleeve is a separate shape outside this edge. */
 function jacketPanel(hem: number, flip: boolean, blazer: boolean): string {
   const x = (value: number) => (flip ? 200 - value : value);
   const front = blazer
-    ? [`L ${x(94)} ${hem}`, `L ${x(96)} 154`, `L ${x(82)} 128`, `L ${x(90)} 108`]
-    : [`L ${x(92)} ${hem}`, `L ${x(93)} 150`, `L ${x(90)} 110`];
-  return [`M ${x(90)} 108`, `L ${x(90)} ${SHOULDER_Y}`, `L ${x(62)} ${SHOULDER_Y}`, `L ${x(74)} ${hem}`, ...front, "Z"].join(" ");
+    ? [`L ${x(94)} ${hem}`, `L ${x(96)} 154`, `L ${x(84)} 128`, `L ${x(90)} 108`]
+    : [`L ${x(92)} ${hem}`, `L ${x(92)} 148`, `L ${x(90)} 110`];
+  return [`M ${x(90)} 108`, `L ${x(90)} ${SHOULDER_Y}`, `L ${x(SLEEVE_IN)} ${SHOULDER_Y}`, `L ${x(SLEEVE_IN)} ${hem}`, ...front, "Z"].join(" ");
 }
 
-/** Straight sleeve, two pixels outside the knit sleeve, inner edge on the jacket body. */
+/** Sleeve outside the jacket chest, from the shoulder corner. */
 function jacketSleeve(flip: boolean): string {
   const x = (value: number) => (flip ? 200 - value : value);
   return [
-    `M ${x(62)} ${SHOULDER_Y}`,
-    `L ${x(66)} 186`,
-    `Q ${x(72)} 192 ${x(78)} 186`,
-    `L ${x(76)} ${SHOULDER_Y}`,
+    `M ${x(OUTER - 4)} ${SHOULDER_Y}`,
+    `L ${x(OUTER)} 186`,
+    `Q ${x(OUTER + 8)} 192 ${x(SLEEVE_IN + 2)} 186`,
+    `L ${x(SLEEVE_IN)} ${SHOULDER_Y}`,
     "Z",
   ].join(" ");
 }
@@ -220,9 +213,9 @@ function Cap({ item, pid }: { item: Item; pid: string }) {
   const stroke = clothStroke(item.color);
   return (
     <g>
-      <Cloth d="M74 56 C74 32 126 32 126 58 C126 68 74 68 74 56 Z" item={item} pid={pid} />
-      <path d="M62 58 H138 Q146 68 130 70 H70 Q54 68 62 58 Z" fill={item.color} stroke={stroke.color} strokeWidth={stroke.width} />
-      {item.accent ? <path d="M92 40 H108 L106 54 H94 Z" fill={item.accent} /> : null}
+      <Cloth d="M74 64 C74 40 126 40 126 66 C126 76 74 76 74 64 Z" item={item} pid={pid} />
+      <path d="M62 66 H138 Q146 76 130 78 H70 Q54 76 62 66 Z" fill={item.color} stroke={stroke.color} strokeWidth={stroke.width} />
+      {item.accent ? <path d="M92 48 H108 L106 62 H94 Z" fill={item.accent} /> : null}
     </g>
   );
 }
