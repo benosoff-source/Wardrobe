@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   accruals,
+  billPartsInMonth,
   billsInMonth,
+  budgetInsight,
   categoryFor,
   findMap,
   guessMap,
+  isNonSpend,
   leftAfterIncome,
   mapFits,
   monthlySetAside,
@@ -14,12 +17,17 @@ import {
   parseHousehold,
   parseMoney,
   parseUkDate,
+  partialMonths,
+  payeeName,
   rowsToTransactions,
+  smoothedBills,
   spendByMonth,
   upcomingBills,
   type Bill,
   type CategoryRule,
+  type Household,
   type Income,
+  type SpendTx,
 } from "./money";
 
 function bill(partial: Partial<Bill> & Pick<Bill, "id" | "frequency" | "dueDate" | "amountPence">): Bill {
@@ -145,5 +153,97 @@ describe("statement CSV", () => {
       "2026-12",
     );
     expect(month).toEqual([{ category: "Groceries", pence: 4250, previousPence: 2000 }]);
+  });
+});
+
+describe("budget insight", () => {
+  const today = "2026-12-08";
+  const income: Income[] = [
+    { id: "alex", owner: "ben", amountPence: 200000, payDay: 1 },
+    { id: "sam", owner: "grace", amountPence: 300000, payDay: 15 },
+  ];
+  const bills = [
+    bill({ id: "rent", name: "Rent", frequency: "monthly", dueDate: "2026-12-01", amountPence: 100000, category: "Home" }),
+    bill({ id: "bins", name: "Bins", frequency: "weekly", dueDate: "2026-12-01", amountPence: 1000, category: "Home" }),
+    bill({ id: "cover", name: "Cover", frequency: "annual", dueDate: "2026-06-01", amountPence: 120000, category: "Insurance" }),
+    bill({ id: "tv", name: "Television", frequency: "quarterly", dueDate: "2026-12-20", amountPence: 9000, category: "Subscriptions" }),
+  ];
+
+  function tx(partial: Partial<SpendTx> & Pick<SpendTx, "id" | "date" | "description" | "amountPence">): SpendTx {
+    return { account: "Current", category: "", ...partial };
+  }
+
+  const transactions: SpendTx[] = [
+    tx({ id: "s1", date: "2026-09-02", description: "Market greengrocer", amountPence: -4000 }),
+    tx({ id: "s2", date: "2026-10-03", description: "Market greengrocer", amountPence: -9000 }),
+    tx({ id: "s3", date: "2026-10-04", description: "Cafe north", amountPence: -2000 }),
+    tx({ id: "s4", date: "2026-11-05", description: "Market greengrocer", amountPence: -1000 }),
+    tx({ id: "move", date: "2026-10-06", description: "Transfer to Holiday pot", amountPence: -50000 }),
+    tx({ id: "card", date: "2026-10-07", description: "Payment to American Express", amountPence: -80000 }),
+    tx({ id: "bounce", date: "2026-10-08", description: "Returned payment Market", amountPence: -1500 }),
+    tx({ id: "fee", date: "2026-10-08", description: "Returned payment fee", amountPence: -400 }),
+    tx({ id: "shop", date: "2026-10-09", description: "Card Payment to Corner Shop", amountPence: -700 }),
+    tx({ id: "late", date: "2026-08-23", description: "Market greengrocer", amountPence: -500 }),
+    tx({ id: "cut", date: "2026-11-24", description: "Cafe north", amountPence: -300, account: "Card" }),
+    tx({ id: "now", date: "2026-12-02", description: "Cafe north", amountPence: -600 }),
+  ];
+  for (let day = 1; day <= 20; day += 1) {
+    transactions.push(tx({ id: `fill-${day}`, date: `2026-09-${String(day).padStart(2, "0")}`, description: "Cafe north", amountPence: -10, account: "Card" }));
+    transactions.push(tx({ id: `fill-b-${day}`, date: `2026-10-${String(day).padStart(2, "0")}`, description: "Cafe north", amountPence: -10, account: "Current" }));
+  }
+
+  const rules: CategoryRule[] = [
+    { id: "groc", match: "greengrocer", category: "Groceries" },
+    { id: "eat", match: "cafe", category: "Eating out" },
+    { id: "fee", match: "fee", category: "Bank fees" },
+  ];
+
+  it("keeps transfers, card repayments and bounced payments out of spending", () => {
+    expect(isNonSpend("Transfer to Holiday pot")).toBe(true);
+    expect(isNonSpend("Payment to American Express")).toBe(true);
+    expect(isNonSpend("Returned payment Market")).toBe(true);
+    expect(isNonSpend("Returned payment fee")).toBe(false);
+    expect(isNonSpend("Card Payment to Corner Shop")).toBe(false);
+    expect(payeeName("Bill Payment to Halifax Bank Ref: 1234")).toBe("Halifax Bank");
+  });
+
+  it("spreads annual and quarterly bills into a monthly cost and leaves Left unchanged", () => {
+    expect(smoothedBills(bills)).toBe(100000 + Math.round((1000 * 52) / 12) + 10000 + 3000);
+    expect(leftAfterIncome(income, bills, "2026-12")).toBe(500000 - billsInMonth(bills, "2026-12"));
+    const parts = billPartsInMonth(bills, "2026-12");
+    expect(parts.reduce((sum, part) => sum + part.amountPence, 0)).toBe(billsInMonth(bills, "2026-12"));
+    expect(parts.find((part) => part.bill.id === "tv")?.times).toBe(1);
+    expect(parts.find((part) => part.bill.id === "cover")).toBeUndefined();
+    expect(accruals(bills, today).reduce((sum, row) => sum + row.monthlyPence, 0)).toBe(13000);
+  });
+
+  it("marks an unfinished month and a short statement as partial, and compares only full months", () => {
+    const household: Household = {
+      schema: 1,
+      updatedAt: "2026-12-08T00:00:00.000Z",
+      bills,
+      income,
+      rules,
+      maps: [],
+      transactions,
+      hoff: [],
+    };
+    expect(partialMonths(transactions, today).has("2026-12")).toBe(true);
+    expect(partialMonths(transactions, today).has("2026-08")).toBe(true);
+    expect(partialMonths(transactions, today).has("2026-11")).toBe(true);
+    expect(partialMonths(transactions, today).has("2026-10")).toBe(false);
+    const insight = budgetInsight(household, today);
+    expect(insight.fromMonth).toBe("2026-09");
+    expect(insight.toMonth).toBe("2026-10");
+    expect(insight.changes[0]?.category).toBe("Groceries");
+    expect(insight.changes[0]?.changePence).toBe(5000);
+    expect(insight.payees.some((payee) => payee.name.toLowerCase().includes("transfer"))).toBe(false);
+    expect(insight.payees.some((payee) => payee.name.toLowerCase().includes("american express"))).toBe(false);
+    expect(insight.notes.some((note) => note.includes("incomplete"))).toBe(true);
+    expect(insight.notes.some((note) => note.includes("Groceries"))).toBe(true);
+    expect(insight.leftAfterBillsPence).toBe(500000 - smoothedBills(bills));
+    const october = insight.months.find((row) => row.month === "2026-10");
+    expect(october?.partial).toBe(false);
+    expect(october?.spendPence).toBe(9000 + 2000 + 400 + 700 + 20 * 10);
   });
 });
