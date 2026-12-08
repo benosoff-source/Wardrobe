@@ -585,3 +585,191 @@ export function monthLabel(month: string): string {
 export function applyRules(transactions: SpendTx[], rules: CategoryRule[]): SpendTx[] {
   return transactions.map((tx) => ({ ...tx, category: categoryFor(tx.description, rules) }));
 }
+
+export type MonthBillPart = { bill: Bill; times: number; amountPence: number };
+
+/** Each bill that falls in the month, with the amount counted by `billsInMonth`. */
+export function billPartsInMonth(bills: Bill[], month: string): MonthBillPart[] {
+  const from = `${month}-01`;
+  const until = monthEnd(month);
+  const parts: MonthBillPart[] = [];
+  for (const bill of bills) {
+    const times = occurrences(bill, from, until).length;
+    if (times === 0) continue;
+    parts.push({ bill, times, amountPence: times * bill.amountPence });
+  }
+  parts.sort((a, b) => b.amountPence - a.amountPence || a.bill.name.localeCompare(b.bill.name, "en-GB"));
+  return parts;
+}
+
+/**
+ * Movements that are not household spending: transfers, credit-card repayments,
+ * and bounced payments. A returned-payment fee still counts. Spend totals use the
+ * same rule so a card purchase and the payment of that card are not both spending.
+ */
+export function isNonSpend(description: string): boolean {
+  const text = description.toLowerCase();
+  if (/returned payment fee|unpaid fee|bounce fee/.test(text)) return false;
+  if (/\b(returned payment|payment returned|unpaid item|unpaid direct debit|unpaid dd|bounced|refer to payer)\b/.test(text)) return true;
+  if (/\b(transfer|trf)\b/.test(text)) return true;
+  if (/\b(amex|american express|barclaycard)\b/.test(text) && /\b(payment|direct debit|dd)\b/.test(text)) return true;
+  if (/\bpayment received\b/.test(text) && /\bthank/.test(text)) return true;
+  return false;
+}
+
+export function countsAsSpend(tx: SpendTx): boolean {
+  return tx.amountPence < 0 && !isNonSpend(tx.description);
+}
+
+/** A month is partial when the statement does not cover it, or it is still in progress. */
+export function partialMonths(transactions: SpendTx[], today: string): Set<string> {
+  const partial = new Set<string>();
+  const current = monthOf(today);
+  if (today < monthEnd(current)) partial.add(current);
+  const byAccount = new Map<string, string[]>();
+  for (const tx of transactions) {
+    const dates = byAccount.get(tx.account) ?? [];
+    dates.push(tx.date);
+    byAccount.set(tx.account, dates);
+  }
+  for (const dates of byAccount.values()) {
+    if (dates.length < 10) continue;
+    dates.sort();
+    const first = dates[0];
+    const last = dates[dates.length - 1];
+    if (first.slice(8) > "14") partial.add(monthOf(first));
+    if (last < monthEnd(monthOf(last))) partial.add(monthOf(last));
+  }
+  return partial;
+}
+
+/** What an annual, quarterly, monthly or weekly bill costs in a typical month. */
+export function monthlyBillCost(bill: Bill): number {
+  if (bill.frequency === "annual") return monthlySetAside(bill) ?? 0;
+  if (bill.frequency === "quarterly") return monthlySetAside(bill) ?? 0;
+  if (bill.frequency === "monthly") return bill.amountPence;
+  if (bill.frequency === "weekly") return Math.round((bill.amountPence * 52) / 12);
+  return 0;
+}
+
+export function smoothedBills(bills: Bill[]): number {
+  return bills.reduce((sum, bill) => sum + monthlyBillCost(bill), 0);
+}
+
+export function payeeName(description: string): string {
+  const cut = description.split(/\breference\b|\bref\b/i)[0] ?? description;
+  const stripped = cut.replace(/^(bill payment to|direct debit to|card payment to|card purchase|payment to)\s+/i, "");
+  const cleaned = stripped.replace(/[^A-Za-z&'’. -]/g, " ").replace(/\s+/g, " ").trim();
+  const words = cleaned.split(" ").filter((word) => word.length > 1).slice(0, 3);
+  return words.join(" ") || description.trim();
+}
+
+export type MonthRead = {
+  month: string;
+  partial: boolean;
+  incomePence: number;
+  spendPence: number;
+  leftPence: number;
+};
+
+export type CategoryChange = { category: string; fromPence: number; toPence: number; changePence: number };
+
+export type BudgetInsight = {
+  months: MonthRead[];
+  accrualPence: number;
+  smoothedBillsPence: number;
+  leftAfterBillsPence: number;
+  fromMonth: string | null;
+  toMonth: string | null;
+  changes: CategoryChange[];
+  payees: { name: string; pence: number }[];
+  notes: string[];
+};
+
+function spendInMonth(transactions: SpendTx[], rules: CategoryRule[], month: string): Map<string, number> {
+  const bucket = new Map<string, number>();
+  for (const tx of transactions) {
+    if (!countsAsSpend(tx) || !tx.date.startsWith(month)) continue;
+    const category = categoryFor(tx.description, rules);
+    bucket.set(category, (bucket.get(category) ?? 0) + -tx.amountPence);
+  }
+  return bucket;
+}
+
+function monthsPresent(transactions: SpendTx[]): string[] {
+  return [...new Set(transactions.map((tx) => monthOf(tx.date)))].sort();
+}
+
+export function budgetInsight(household: Household, today: string): BudgetInsight {
+  const incomePence = incomeInMonth(household.income);
+  const accrualPence = accruals(household.bills, today).reduce((sum, row) => sum + row.monthlyPence, 0);
+  const smoothedBillsPence = smoothedBills(household.bills);
+  const partial = partialMonths(household.transactions, today);
+  const months = monthsPresent(household.transactions).map((month) => {
+    const spendPence = [...spendInMonth(household.transactions, household.rules, month).values()].reduce((sum, value) => sum + value, 0);
+    return {
+      month,
+      partial: partial.has(month),
+      incomePence,
+      spendPence,
+      leftPence: incomePence - spendPence,
+    };
+  });
+  const full = months.filter((month) => !month.partial);
+  const to = full.length > 0 ? full[full.length - 1] : null;
+  const from = full.length > 1 ? full[full.length - 2] : null;
+  const changes: CategoryChange[] = [];
+  if (from && to) {
+    const earlier = spendInMonth(household.transactions, household.rules, from.month);
+    const later = spendInMonth(household.transactions, household.rules, to.month);
+    for (const category of new Set([...earlier.keys(), ...later.keys()])) {
+      const fromPence = earlier.get(category) ?? 0;
+      const toPence = later.get(category) ?? 0;
+      changes.push({ category, fromPence, toPence, changePence: toPence - fromPence });
+    }
+    changes.sort((a, b) => Math.abs(b.changePence) - Math.abs(a.changePence) || a.category.localeCompare(b.category, "en-GB"));
+  }
+  const payeeTotals = new Map<string, number>();
+  for (const tx of household.transactions) {
+    if (!countsAsSpend(tx)) continue;
+    const name = payeeName(tx.description);
+    payeeTotals.set(name, (payeeTotals.get(name) ?? 0) + -tx.amountPence);
+  }
+  const payees = [...payeeTotals.entries()]
+    .map(([name, pence]) => ({ name, pence }))
+    .sort((a, b) => b.pence - a.pence || a.name.localeCompare(b.name, "en-GB"))
+    .slice(0, 6);
+
+  const notes: string[] = [];
+  if (incomePence > 0) {
+    const share = Math.round((smoothedBillsPence / incomePence) * 100);
+    notes.push(
+      `Bills come to ${formatGbp(smoothedBillsPence)} a month, including ${formatGbp(accrualPence)} set aside for annual and quarterly bills. That is ${share}% of income, leaving ${formatGbp(incomePence - smoothedBillsPence)}.`,
+    );
+  }
+  if (from && to) {
+    const rise = changes.find((change) => change.changePence > 0);
+    const fall = changes.find((change) => change.changePence < 0);
+    if (rise) notes.push(`${rise.category} rose by ${formatGbp(rise.changePence)} from ${monthLabel(from.month)} to ${monthLabel(to.month)}.`);
+    if (fall) notes.push(`${fall.category} fell by ${formatGbp(-fall.changePence)} from ${monthLabel(from.month)} to ${monthLabel(to.month)}.`);
+    if (to.leftPence < 0) notes.push(`${monthLabel(to.month)} spending was ${formatGbp(-to.leftPence)} more than income.`);
+    else notes.push(`${monthLabel(to.month)} left ${formatGbp(to.leftPence)} after spending.`);
+  }
+  const incomplete = months.filter((month) => month.partial).map((month) => monthLabel(month.month));
+  if (incomplete.length > 0) {
+    const list = incomplete.length === 1 ? incomplete[0] : `${incomplete.slice(0, -1).join(", ")} and ${incomplete[incomplete.length - 1]}`;
+    notes.push(`${list} ${incomplete.length === 1 ? "is" : "are"} incomplete, so ${incomplete.length === 1 ? "it is" : "they are"} left out of the comparison.`);
+  }
+
+  return {
+    months: [...months].reverse(),
+    accrualPence,
+    smoothedBillsPence,
+    leftAfterBillsPence: incomePence - smoothedBillsPence,
+    fromMonth: from?.month ?? null,
+    toMonth: to?.month ?? null,
+    changes: changes.slice(0, 6),
+    payees,
+    notes,
+  };
+}
