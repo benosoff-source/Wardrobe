@@ -57,7 +57,44 @@ export type SpendTx = {
   /** Signed pence. Money out is negative. */
   amountPence: number;
   category: string;
+  /** Set when this transaction's category was chosen and must not be replaced by a rule. */
+  categoryLocked?: boolean;
 };
+
+/** Shared categories for bills and spending. Amazon is not one of these. */
+export const CATEGORIES = [
+  "Groceries",
+  "Eating out",
+  "Household & DIY",
+  "Pets",
+  "Electronics",
+  "Shopping & clothing",
+  "Entertainment & leisure",
+  "Subscriptions",
+  "Health & fitness",
+  "Transport & fuel",
+  "Utilities",
+  "Phone & broadband",
+  "Insurance",
+  "Mortgage",
+  "Council tax",
+  "Loans & transfers",
+  "Cash & other",
+] as const;
+
+/** Used only when a purchase cannot be matched to a category above. */
+export const FALLBACK_CATEGORIES = ["Amazon", "Uncategorised"] as const;
+
+export function categoryGroups(extra: string[] = []): { label: string; categories: string[] }[] {
+  const known = new Set<string>([...CATEGORIES, ...FALLBACK_CATEGORIES]);
+  const more = [...new Set(extra.map((item) => item.trim()).filter((item) => item && !known.has(item)))].sort((a, b) =>
+    a.localeCompare(b, "en-GB"),
+  );
+  return [
+    { label: "Category", categories: [...CATEGORIES, ...more] },
+    { label: "Fallback", categories: [...FALLBACK_CATEGORIES] },
+  ];
+}
 
 export type Household = {
   schema: 1;
@@ -68,7 +105,11 @@ export type Household = {
   maps: AccountMap[];
   transactions: SpendTx[];
   hoff: HoffEntry[];
+  /** Monthly holidays and savings target, in pence. Defaults to £500. */
+  savingsTargetPence: number;
 };
+
+export const DEFAULT_SAVINGS_PENCE = 50_000;
 
 export const BUDGET_PATH = "budget/household.json";
 
@@ -85,7 +126,13 @@ export function emptyHousehold(): Household {
     maps: [],
     transactions: [],
     hoff: [],
+    savingsTargetPence: DEFAULT_SAVINGS_PENCE,
   };
+}
+
+function savingsTargetOf(value: Record<string, unknown>): number {
+  if (typeof value.savingsTargetPence !== "number" || !Number.isFinite(value.savingsTargetPence)) return DEFAULT_SAVINGS_PENCE;
+  return Math.max(0, Math.round(value.savingsTargetPence));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -144,7 +191,7 @@ function asTx(value: unknown): SpendTx | null {
   if (!isRecord(value) || typeof value.id !== "string") return null;
   if (typeof value.date !== "string" || typeof value.description !== "string") return null;
   if (typeof value.amountPence !== "number") return null;
-  return {
+  const tx: SpendTx = {
     id: value.id,
     account: typeof value.account === "string" ? value.account : "",
     date: value.date,
@@ -152,6 +199,8 @@ function asTx(value: unknown): SpendTx | null {
     amountPence: Math.round(value.amountPence),
     category: typeof value.category === "string" ? value.category : "",
   };
+  if (value.categoryLocked === true) tx.categoryLocked = true;
+  return tx;
 }
 
 function asHoff(value: unknown): HoffEntry | null {
@@ -181,6 +230,7 @@ export function parseHousehold(value: unknown): Household {
     maps: Array.isArray(value.maps) ? value.maps.map(asMap).filter((item): item is AccountMap => item != null) : [],
     transactions: Array.isArray(value.transactions) ? value.transactions.map(asTx).filter((item): item is SpendTx => item != null) : [],
     hoff: Array.isArray(value.hoff) ? value.hoff.map(asHoff).filter((item): item is HoffEntry => item != null) : [],
+    savingsTargetPence: savingsTargetOf(value),
   };
 }
 
@@ -352,7 +402,14 @@ export function categoryFor(description: string, rules: CategoryRule[]): string 
     const needle = rule.match.trim().toLowerCase();
     if (needle && hay.includes(needle)) return rule.category;
   }
+  if (hay.includes("amazon") || hay.includes("amzn")) return "Amazon";
   return "Uncategorised";
+}
+
+/** A chosen category wins. Otherwise the rules decide, with Amazon only as a fallback. */
+export function effectiveCategory(tx: SpendTx, rules: CategoryRule[]): string {
+  if (tx.categoryLocked) return tx.category.trim() || "Uncategorised";
+  return categoryFor(tx.description, rules);
 }
 
 export function parseCsv(text: string): string[][] {
@@ -536,7 +593,11 @@ export function upsertMap(maps: AccountMap[], map: AccountMap): AccountMap[] {
 
 export function mergeTransactions(existing: SpendTx[], fresh: SpendTx[]): SpendTx[] {
   const byId = new Map(existing.map((tx) => [tx.id, tx]));
-  for (const tx of fresh) byId.set(tx.id, tx);
+  for (const tx of fresh) {
+    const prior = byId.get(tx.id);
+    if (prior?.categoryLocked) byId.set(tx.id, { ...tx, category: prior.category, categoryLocked: true });
+    else byId.set(tx.id, tx);
+  }
   return [...byId.values()].sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description, "en-GB"));
 }
 
@@ -548,7 +609,7 @@ export function spendByMonth(transactions: SpendTx[], rules: CategoryRule[], mon
   const prior = new Map<string, number>();
   for (const tx of transactions) {
     if (tx.amountPence >= 0) continue;
-    const category = categoryFor(tx.description, rules);
+    const category = effectiveCategory(tx, rules);
     const bucket = tx.date.startsWith(previous) ? prior : tx.date.startsWith(month) ? current : null;
     if (!bucket) continue;
     bucket.set(category, (bucket.get(category) ?? 0) + -tx.amountPence);
@@ -583,7 +644,7 @@ export function monthLabel(month: string): string {
 }
 
 export function applyRules(transactions: SpendTx[], rules: CategoryRule[]): SpendTx[] {
-  return transactions.map((tx) => ({ ...tx, category: categoryFor(tx.description, rules) }));
+  return transactions.map((tx) => (tx.categoryLocked ? tx : { ...tx, category: categoryFor(tx.description, rules) }));
 }
 
 export type MonthBillPart = { bill: Bill; times: number; amountPence: number };
@@ -623,6 +684,7 @@ function isLoanOrTransfer(category: string): boolean {
 /** Insight spending. The Spend pane still lists Loans & transfers as its own category. */
 export function countsAsSpend(tx: SpendTx, rules: CategoryRule[] = []): boolean {
   if (tx.amountPence >= 0 || isNonSpend(tx.description)) return false;
+  if (tx.categoryLocked) return !isLoanOrTransfer(tx.category);
   if (isLoanOrTransfer(tx.category) || isLoanOrTransfer(categoryFor(tx.description, rules))) return false;
   return true;
 }
@@ -685,6 +747,7 @@ export type BudgetInsight = {
   accrualPence: number;
   smoothedBillsPence: number;
   leftAfterBillsPence: number;
+  leftAfterSetAsidePence: number;
   fromMonth: string | null;
   toMonth: string | null;
   changes: CategoryChange[];
@@ -692,14 +755,79 @@ export type BudgetInsight = {
   notes: string[];
 };
 
+export function monthSpendPence(transactions: SpendTx[], rules: CategoryRule[], month: string): number {
+  return [...spendInMonth(transactions, rules, month).values()].reduce((sum, value) => sum + value, 0);
+}
+
+export type SavingsMonth = {
+  month: string;
+  targetPence: number;
+  actualPence: number;
+  planned: boolean;
+  incomePence: number;
+  billsPence: number;
+  accrualPence: number;
+  spendPence: number;
+  leftoverPence: number;
+};
+
+/**
+ * For a finished month, set aside the target if income minus bills, annual-bill
+ * accruals and spending covers it. Otherwise set aside whatever was left, and
+ * never less than zero. The current month stays at the target, marked planned.
+ */
+export function holidaySavings(household: Household, today: string): SavingsMonth[] {
+  const current = monthOf(today);
+  const target = household.savingsTargetPence;
+  const accrual = household.bills.reduce((sum, bill) => sum + (monthlySetAside(bill) ?? 0), 0);
+  const income = incomeInMonth(household.income);
+  const finished = [...new Set(household.transactions.map((tx) => monthOf(tx.date)))].filter((month) => month < current).sort();
+  const rowFor = (month: string, planned: boolean): SavingsMonth => {
+    const billsPence = billsInMonth(household.bills, month);
+    const spendPence = monthSpendPence(household.transactions, household.rules, month);
+    const leftoverPence = income - billsPence - accrual - spendPence;
+    return {
+      month,
+      targetPence: target,
+      actualPence: planned ? target : Math.max(0, Math.min(target, leftoverPence)),
+      planned,
+      incomePence: income,
+      billsPence,
+      accrualPence: accrual,
+      spendPence,
+      leftoverPence,
+    };
+  };
+  return [...finished.map((month) => rowFor(month, false)), rowFor(current, true)].reverse();
+}
+
 function spendInMonth(transactions: SpendTx[], rules: CategoryRule[], month: string): Map<string, number> {
   const bucket = new Map<string, number>();
   for (const tx of transactions) {
     if (!countsAsSpend(tx, rules) || !tx.date.startsWith(month)) continue;
-    const category = categoryFor(tx.description, rules);
+    const category = effectiveCategory(tx, rules);
     bucket.set(category, (bucket.get(category) ?? 0) + -tx.amountPence);
   }
   return bucket;
+}
+
+export function monthCategories(transactions: SpendTx[], rules: CategoryRule[], month: string): { category: string; pence: number }[] {
+  return [...spendInMonth(transactions, rules, month).entries()]
+    .map(([category, pence]) => ({ category, pence }))
+    .sort((a, b) => b.pence - a.pence || a.category.localeCompare(b.category, "en-GB"));
+}
+
+export function spendLines(
+  transactions: SpendTx[],
+  rules: CategoryRule[],
+  filter: { month?: string; category?: string; payee?: string } = {},
+): SpendTx[] {
+  return transactions
+    .filter((tx) => countsAsSpend(tx, rules))
+    .filter((tx) => !filter.month || monthOf(tx.date) === filter.month)
+    .filter((tx) => !filter.category || effectiveCategory(tx, rules) === filter.category)
+    .filter((tx) => !filter.payee || payeeName(tx.description) === filter.payee)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description, "en-GB"));
 }
 
 function monthsPresent(transactions: SpendTx[]): string[] {
@@ -712,7 +840,7 @@ export function budgetInsight(household: Household, today: string): BudgetInsigh
   const smoothedBillsPence = smoothedBills(household.bills);
   const partial = partialMonths(household.transactions, today);
   const months = monthsPresent(household.transactions).map((month) => {
-    const spendPence = [...spendInMonth(household.transactions, household.rules, month).values()].reduce((sum, value) => sum + value, 0);
+    const spendPence = monthSpendPence(household.transactions, household.rules, month);
     return {
       month,
       partial: partial.has(month),
@@ -748,9 +876,9 @@ export function budgetInsight(household: Household, today: string): BudgetInsigh
 
   const notes: string[] = [];
   if (incomePence > 0) {
-    const share = Math.round((smoothedBillsPence / incomePence) * 100);
+    const afterSavings = incomePence - smoothedBillsPence - household.savingsTargetPence;
     notes.push(
-      `Bills come to ${formatGbp(smoothedBillsPence)} a month, including ${formatGbp(accrualPence)} set aside for annual and quarterly bills. That is ${share}% of income, leaving ${formatGbp(incomePence - smoothedBillsPence)}.`,
+      `Bills come to ${formatGbp(smoothedBillsPence)} a month, including ${formatGbp(accrualPence)} set aside for annual and quarterly bills, plus ${formatGbp(household.savingsTargetPence)} for holidays and savings. That is ${Math.round(((smoothedBillsPence + household.savingsTargetPence) / incomePence) * 100)}% of income, leaving ${formatGbp(afterSavings)}.`,
     );
   }
   if (from && to) {
@@ -772,6 +900,7 @@ export function budgetInsight(household: Household, today: string): BudgetInsigh
     accrualPence,
     smoothedBillsPence,
     leftAfterBillsPence: incomePence - smoothedBillsPence,
+    leftAfterSetAsidePence: incomePence - smoothedBillsPence - household.savingsTargetPence,
     fromMonth: from?.month ?? null,
     toMonth: to?.month ?? null,
     changes: changes.slice(0, 6),
