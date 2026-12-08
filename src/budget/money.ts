@@ -604,8 +604,7 @@ export function billPartsInMonth(bills: Bill[], month: string): MonthBillPart[] 
 
 /**
  * Movements that are not household spending: transfers, credit-card repayments,
- * and bounced payments. A returned-payment fee still counts. Spend totals use the
- * same rule so a card purchase and the payment of that card are not both spending.
+ * and bounced payments. A returned-payment fee still counts.
  */
 export function isNonSpend(description: string): boolean {
   const text = description.toLowerCase();
@@ -617,8 +616,15 @@ export function isNonSpend(description: string): boolean {
   return false;
 }
 
-export function countsAsSpend(tx: SpendTx): boolean {
-  return tx.amountPence < 0 && !isNonSpend(tx.description);
+function isLoanOrTransfer(category: string): boolean {
+  return category.trim().toLowerCase() === "loans & transfers";
+}
+
+/** Insight spending. The Spend pane still lists Loans & transfers as its own category. */
+export function countsAsSpend(tx: SpendTx, rules: CategoryRule[] = []): boolean {
+  if (tx.amountPence >= 0 || isNonSpend(tx.description)) return false;
+  if (isLoanOrTransfer(tx.category) || isLoanOrTransfer(categoryFor(tx.description, rules))) return false;
+  return true;
 }
 
 /** A month is partial when the statement does not cover it, or it is still in progress. */
@@ -689,7 +695,7 @@ export type BudgetInsight = {
 function spendInMonth(transactions: SpendTx[], rules: CategoryRule[], month: string): Map<string, number> {
   const bucket = new Map<string, number>();
   for (const tx of transactions) {
-    if (!countsAsSpend(tx) || !tx.date.startsWith(month)) continue;
+    if (!countsAsSpend(tx, rules) || !tx.date.startsWith(month)) continue;
     const category = categoryFor(tx.description, rules);
     bucket.set(category, (bucket.get(category) ?? 0) + -tx.amountPence);
   }
@@ -731,7 +737,7 @@ export function budgetInsight(household: Household, today: string): BudgetInsigh
   }
   const payeeTotals = new Map<string, number>();
   for (const tx of household.transactions) {
-    if (!countsAsSpend(tx)) continue;
+    if (!countsAsSpend(tx, household.rules)) continue;
     const name = payeeName(tx.description);
     payeeTotals.set(name, (payeeTotals.get(name) ?? 0) + -tx.amountPence);
   }
