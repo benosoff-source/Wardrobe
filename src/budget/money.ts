@@ -68,7 +68,11 @@ export type Household = {
   maps: AccountMap[];
   transactions: SpendTx[];
   hoff: HoffEntry[];
+  /** Monthly holidays and savings target, in pence. Defaults to £500. */
+  savingsTargetPence: number;
 };
+
+export const DEFAULT_SAVINGS_PENCE = 50_000;
 
 export const BUDGET_PATH = "budget/household.json";
 
@@ -85,7 +89,13 @@ export function emptyHousehold(): Household {
     maps: [],
     transactions: [],
     hoff: [],
+    savingsTargetPence: DEFAULT_SAVINGS_PENCE,
   };
+}
+
+function savingsTargetOf(value: Record<string, unknown>): number {
+  if (typeof value.savingsTargetPence !== "number" || !Number.isFinite(value.savingsTargetPence)) return DEFAULT_SAVINGS_PENCE;
+  return Math.max(0, Math.round(value.savingsTargetPence));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -181,6 +191,7 @@ export function parseHousehold(value: unknown): Household {
     maps: Array.isArray(value.maps) ? value.maps.map(asMap).filter((item): item is AccountMap => item != null) : [],
     transactions: Array.isArray(value.transactions) ? value.transactions.map(asTx).filter((item): item is SpendTx => item != null) : [],
     hoff: Array.isArray(value.hoff) ? value.hoff.map(asHoff).filter((item): item is HoffEntry => item != null) : [],
+    savingsTargetPence: savingsTargetOf(value),
   };
 }
 
@@ -685,12 +696,38 @@ export type BudgetInsight = {
   accrualPence: number;
   smoothedBillsPence: number;
   leftAfterBillsPence: number;
+  leftAfterSetAsidePence: number;
   fromMonth: string | null;
   toMonth: string | null;
   changes: CategoryChange[];
   payees: { name: string; pence: number }[];
   notes: string[];
 };
+
+export function monthSpendPence(transactions: SpendTx[], rules: CategoryRule[], month: string): number {
+  return [...spendInMonth(transactions, rules, month).values()].reduce((sum, value) => sum + value, 0);
+}
+
+export type SavingsMonth = { month: string; targetPence: number; actualPence: number; planned: boolean };
+
+/**
+ * For a finished month, set aside the target if income minus bills, annual-bill
+ * accruals and spending covers it. Otherwise set aside whatever was left, and
+ * never less than zero. The current month stays at the target, marked planned.
+ */
+export function holidaySavings(household: Household, today: string): SavingsMonth[] {
+  const current = monthOf(today);
+  const target = household.savingsTargetPence;
+  const accrual = household.bills.reduce((sum, bill) => sum + (monthlySetAside(bill) ?? 0), 0);
+  const income = incomeInMonth(household.income);
+  const finished = [...new Set(household.transactions.map((tx) => monthOf(tx.date)))].filter((month) => month < current).sort();
+  const rows: SavingsMonth[] = finished.map((month) => {
+    const leftover = income - billsInMonth(household.bills, month) - accrual - monthSpendPence(household.transactions, household.rules, month);
+    return { month, targetPence: target, actualPence: Math.max(0, Math.min(target, leftover)), planned: false };
+  });
+  rows.push({ month: current, targetPence: target, actualPence: target, planned: true });
+  return rows.reverse();
+}
 
 function spendInMonth(transactions: SpendTx[], rules: CategoryRule[], month: string): Map<string, number> {
   const bucket = new Map<string, number>();
@@ -712,7 +749,7 @@ export function budgetInsight(household: Household, today: string): BudgetInsigh
   const smoothedBillsPence = smoothedBills(household.bills);
   const partial = partialMonths(household.transactions, today);
   const months = monthsPresent(household.transactions).map((month) => {
-    const spendPence = [...spendInMonth(household.transactions, household.rules, month).values()].reduce((sum, value) => sum + value, 0);
+    const spendPence = monthSpendPence(household.transactions, household.rules, month);
     return {
       month,
       partial: partial.has(month),
@@ -748,9 +785,9 @@ export function budgetInsight(household: Household, today: string): BudgetInsigh
 
   const notes: string[] = [];
   if (incomePence > 0) {
-    const share = Math.round((smoothedBillsPence / incomePence) * 100);
+    const afterSavings = incomePence - smoothedBillsPence - household.savingsTargetPence;
     notes.push(
-      `Bills come to ${formatGbp(smoothedBillsPence)} a month, including ${formatGbp(accrualPence)} set aside for annual and quarterly bills. That is ${share}% of income, leaving ${formatGbp(incomePence - smoothedBillsPence)}.`,
+      `Bills come to ${formatGbp(smoothedBillsPence)} a month, including ${formatGbp(accrualPence)} set aside for annual and quarterly bills, plus ${formatGbp(household.savingsTargetPence)} for holidays and savings. That is ${Math.round(((smoothedBillsPence + household.savingsTargetPence) / incomePence) * 100)}% of income, leaving ${formatGbp(afterSavings)}.`,
     );
   }
   if (from && to) {
@@ -772,6 +809,7 @@ export function budgetInsight(household: Household, today: string): BudgetInsigh
     accrualPence,
     smoothedBillsPence,
     leftAfterBillsPence: incomePence - smoothedBillsPence,
+    leftAfterSetAsidePence: incomePence - smoothedBillsPence - household.savingsTargetPence,
     fromMonth: from?.month ?? null,
     toMonth: to?.month ?? null,
     changes: changes.slice(0, 6),

@@ -7,6 +7,8 @@ import {
   categoryFor,
   findMap,
   guessMap,
+  DEFAULT_SAVINGS_PENCE,
+  holidaySavings,
   isNonSpend,
   leftAfterIncome,
   mapFits,
@@ -229,6 +231,7 @@ describe("budget insight", () => {
       maps: [],
       transactions,
       hoff: [],
+      savingsTargetPence: 50_000,
     };
     expect(partialMonths(transactions, today).has("2026-12")).toBe(true);
     expect(partialMonths(transactions, today).has("2026-08")).toBe(true);
@@ -247,8 +250,45 @@ describe("budget insight", () => {
     expect(insight.notes.some((note) => note.includes("incomplete"))).toBe(true);
     expect(insight.notes.some((note) => note.includes("Groceries"))).toBe(true);
     expect(insight.leftAfterBillsPence).toBe(500000 - smoothedBills(bills));
+    expect(insight.leftAfterSetAsidePence).toBe(500000 - smoothedBills(bills) - 50_000);
     const october = insight.months.find((row) => row.month === "2026-10");
     expect(october?.partial).toBe(false);
     expect(october?.spendPence).toBe(9000 + 2000 + 400 + 700 + 20 * 10);
+  });
+
+  it("defaults a missing savings target to £500 and keeps an explicit zero", () => {
+    expect(parseHousehold({ bills: [] }).savingsTargetPence).toBe(DEFAULT_SAVINGS_PENCE);
+    expect(parseHousehold({ savingsTargetPence: 0 }).savingsTargetPence).toBe(0);
+    expect(parseHousehold({ savingsTargetPence: 12500 }).savingsTargetPence).toBe(12500);
+  });
+
+  it("sets aside the target when the month can cover it, otherwise what was left, and never less than zero", () => {
+    const base: Household = {
+      schema: 1,
+      updatedAt: "2026-12-08T00:00:00.000Z",
+      bills: [bill({ id: "rent", name: "Rent", frequency: "monthly", dueDate: "2026-09-01", amountPence: 20000 })],
+      income: [{ id: "pay", owner: "ben", amountPence: 100000, payDay: 1 }],
+      rules: [{ id: "loan", match: "harbour", category: "Loans & transfers" }],
+      maps: [],
+      transactions: [
+        { id: "food", account: "Current", date: "2026-09-04", description: "Grocer", amountPence: -30000, category: "" },
+        { id: "loan", account: "Current", date: "2026-09-05", description: "Bill Payment to Harbour Ltd", amountPence: -80000, category: "Loans & transfers" },
+        { id: "tight", account: "Current", date: "2026-10-04", description: "Grocer", amountPence: -70000, category: "" },
+      ],
+      hoff: [],
+      savingsTargetPence: 40_000,
+    };
+    const rows = holidaySavings(base, "2026-12-08");
+    expect(rows.find((row) => row.month === "2026-09")).toEqual({ month: "2026-09", targetPence: 40_000, actualPence: 40_000, planned: false });
+    expect(rows.find((row) => row.month === "2026-10")?.actualPence).toBe(10_000);
+    expect(rows.find((row) => row.month === "2026-12")).toEqual({ month: "2026-12", targetPence: 40_000, actualPence: 40_000, planned: true });
+    const short = holidaySavings(
+      {
+        ...base,
+        transactions: [{ id: "over", account: "Current", date: "2026-09-04", description: "Grocer", amountPence: -120000, category: "" }],
+      },
+      "2026-12-08",
+    );
+    expect(short.find((row) => row.month === "2026-09")?.actualPence).toBe(0);
   });
 });

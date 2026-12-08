@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLife } from "../life/Life";
 import { londonToday } from "../life/london";
 import { newId } from "../life/types";
@@ -13,6 +13,7 @@ import {
   formatLondonDate,
   guessMap,
   headersOf,
+  holidaySavings,
   incomeInMonth,
   leftAfterIncome,
   mapFits,
@@ -100,6 +101,11 @@ export function Budget() {
   const [ruleMatch, setRuleMatch] = useState("");
   const [ruleCategory, setRuleCategory] = useState("");
   const [totalFocus, setTotalFocus] = useState<TotalFocus | null>(null);
+  const [savingsDraft, setSavingsDraft] = useState("");
+
+  useEffect(() => {
+    setSavingsDraft(penceToPounds(household.savingsTargetPence));
+  }, [household.savingsTargetPence]);
 
   function toggleTotal(next: TotalFocus) {
     setTotalFocus((current) => (current === next ? null : next));
@@ -214,6 +220,10 @@ export function Budget() {
   const month = monthOf(today);
   const aside = accruals(household.bills, today);
   const asideTotal = aside.reduce((sum, row) => sum + row.monthlyPence, 0);
+  const savingsTarget = household.savingsTargetPence;
+  const setAsideTotal = asideTotal + savingsTarget;
+  const savingsMonths = holidaySavings(household, today);
+  const lastSavings = savingsMonths.find((row) => !row.planned);
   const incomeTotal = incomeInMonth(household.income);
   const billsTotal = billsInMonth(household.bills, month);
   const leftTotal = leftAfterIncome(household.income, household.bills, month);
@@ -246,7 +256,7 @@ export function Budget() {
             </button>
             <button type="button" className="budget-figure" aria-pressed={totalFocus === "aside"} onClick={() => toggleTotal("aside")}>
               <span>Set aside</span>
-              <strong>{formatGbp(asideTotal)}</strong>
+              <strong>{formatGbp(setAsideTotal)}</strong>
             </button>
             <div className="budget-figure">
               <span>Left</span>
@@ -254,7 +264,7 @@ export function Budget() {
             </div>
             <div className="budget-figure">
               <span>After set aside</span>
-              <strong>{formatGbp(leftTotal - asideTotal)}</strong>
+              <strong>{formatGbp(leftTotal - setAsideTotal)}</strong>
             </div>
           </div>
           <ul className="budget-list">
@@ -288,8 +298,18 @@ export function Budget() {
                   </li>
                 ))
               : null}
-            {totalFocus === "aside"
-              ? aside.map((row) => (
+            {totalFocus === "aside" ? (
+              <>
+                <li>
+                  <div>
+                    <p>Holidays and savings</p>
+                    <p className="budget-meta">Each month</p>
+                  </div>
+                  <div className="budget-amount">
+                    <p>{formatGbp(savingsTarget)}</p>
+                  </div>
+                </li>
+                {aside.map((row) => (
                   <li key={row.bill.id}>
                     <div>
                       <p>{row.bill.name}</p>
@@ -301,8 +321,9 @@ export function Budget() {
                       <p>{formatGbp(row.monthlyPence)}</p>
                     </div>
                   </li>
-                ))
-              : null}
+                ))}
+              </>
+            ) : null}
             {totalFocus === null
               ? lines.map((line) => (
                   <li key={`${line.billId}-${line.date}`}>
@@ -333,11 +354,11 @@ export function Budget() {
             </div>
             <div className="budget-figure">
               <span>Set aside</span>
-              <strong>{formatGbp(insight.accrualPence)}</strong>
+              <strong>{formatGbp(insight.accrualPence + savingsTarget)}</strong>
             </div>
             <div className="budget-figure">
-              <span>Left after bills</span>
-              <strong>{formatGbp(insight.leftAfterBillsPence)}</strong>
+              <span>Left after set aside</span>
+              <strong>{formatGbp(insight.leftAfterSetAsidePence)}</strong>
             </div>
           </dl>
           <ul className="budget-list">
@@ -600,12 +621,52 @@ export function Budget() {
 
       {pane === "aside" ? (
         <>
+          {lastSavings ? (
+            <p className="budget-result">
+              {monthLabel(lastSavings.month)}: {formatGbp(lastSavings.actualPence)} set aside for holidays and savings
+            </p>
+          ) : null}
+          <form
+            className="budget-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const amountPence = poundsToPence(savingsDraft);
+              if (amountPence == null) {
+                life.reportError("Enter an amount in pounds.");
+                return;
+              }
+              void save({ ...household, savingsTargetPence: amountPence });
+            }}
+          >
+            <label className="field">
+              <span>Holidays and savings</span>
+              <input inputMode="decimal" value={savingsDraft} onChange={(event) => setSavingsDraft(event.target.value)} />
+            </label>
+            <div className="budget-actions">
+              <button type="submit" className="btn btn-primary">
+                Save
+              </button>
+            </div>
+          </form>
           <div className="budget-figures">
             <div className="budget-figure">
               <span>Each month</span>
-              <strong>{formatGbp(asideTotal)}</strong>
+              <strong>{formatGbp(setAsideTotal)}</strong>
             </div>
           </div>
+          <ul className="budget-list">
+            {savingsMonths.map((row) => (
+              <li key={row.month}>
+                <div>
+                  <p>{monthLabel(row.month)}</p>
+                  <p className="budget-meta">{row.planned ? "Planned" : `Target ${formatGbp(row.targetPence)}`}</p>
+                </div>
+                <div className="budget-amount">
+                  <p>{formatGbp(row.actualPence)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
           <ul className="budget-list">
             {aside.map((row) => (
               <li key={row.bill.id}>

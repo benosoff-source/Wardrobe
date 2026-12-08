@@ -1687,6 +1687,7 @@ button.budget-figure[aria-pressed="true"] {
 @media (min-width: 740px) {
   .budget-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.budget-result { margin: 4px 0 16px; font-size: 17px; }
 .budget-list { list-style: none; margin: 0; padding: 0; }
 .budget-list li {
   display: flex;
