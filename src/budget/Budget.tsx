@@ -21,6 +21,7 @@ import {
   leftAfterIncome,
   mapFits,
   mergeTransactions,
+  monthCategories,
   monthLabel,
   monthOf,
   parseCsv,
@@ -30,14 +31,17 @@ import {
   rowsToTransactions,
   shiftMonth,
   spendByMonth,
+  spendLines,
   upcomingBills,
   upsertMap,
   type AccountMap,
   type Bill,
   type BillFrequency,
+  type CategoryRule,
   type Household,
   type Income,
   type MoneyOwner,
+  type SpendTx,
 } from "./money";
 
 const OWNERS: Array<[MoneyOwner, string]> = [
@@ -55,6 +59,13 @@ const FREQUENCIES: Array<[BillFrequency, string]> = [
 ];
 
 type Pane = "upcoming" | "insight" | "bills" | "income" | "aside" | "spend";
+type InsightDrill =
+  | null
+  | { kind: "month"; month: string }
+  | { kind: "category"; category: string }
+  | { kind: "payee"; name: string }
+  | { kind: "monthCategory"; month: string; category: string }
+  | { kind: "savings"; month: string };
 type TotalFocus = "income" | "bills" | "aside";
 
 const PANES: Array<[Pane, string]> = [
@@ -90,6 +101,84 @@ function CategoryOptions({ extras }: { extras: string[] }) {
           ))}
         </optgroup>
       ))}
+    </>
+  );
+}
+
+function TapRow({
+  title,
+  meta,
+  amount,
+  amountMeta,
+  onClick,
+}: {
+  title: string;
+  meta?: string;
+  amount: string;
+  amountMeta?: string;
+  onClick: () => void;
+}) {
+  return (
+    <li>
+      <button type="button" className="budget-row" onClick={onClick}>
+        <span>
+          <p>{title}</p>
+          {meta ? <p className="budget-meta">{meta}</p> : null}
+        </span>
+        <span className="budget-amount">
+          <p>{amount}</p>
+          {amountMeta ? <p className="budget-meta">{amountMeta}</p> : null}
+        </span>
+        <span className="budget-chevron" aria-hidden="true">
+          ›
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function PaymentMonths({
+  transactions,
+  rules,
+  months,
+  category,
+  payee,
+}: {
+  transactions: SpendTx[];
+  rules: CategoryRule[];
+  months: string[];
+  category?: string;
+  payee?: string;
+}) {
+  return (
+    <>
+      {months.map((month) => {
+        const lines = spendLines(transactions, rules, { month, category, payee });
+        const total = lines.reduce((sum, tx) => sum + -tx.amountPence, 0);
+        return (
+          <div key={month}>
+            <h3 className="subhead">
+              {monthLabel(month)} · {formatGbp(total)}
+            </h3>
+            <ul className="budget-list">
+              {lines.map((tx) => (
+                <li key={tx.id}>
+                  <div>
+                    <p>{tx.description}</p>
+                    <p className="budget-meta">
+                      {formatLondonDate(tx.date)}
+                      {tx.account ? ` · ${tx.account}` : ""} · {effectiveCategory(tx, rules)}
+                    </p>
+                  </div>
+                  <div className="budget-amount">
+                    <p>{formatGbp(-tx.amountPence)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -138,6 +227,7 @@ export function Budget() {
   const [ruleCategory, setRuleCategory] = useState("");
   const [totalFocus, setTotalFocus] = useState<TotalFocus | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [insightDrill, setInsightDrill] = useState<InsightDrill>(null);
   const [savingsDraft, setSavingsDraft] = useState("");
 
   useEffect(() => {
@@ -296,7 +386,15 @@ export function Budget() {
       <h2 className="step-title">{PANES.find(([id]) => id === pane)?.[1]}</h2>
       <nav className="recipe-nav budget-nav" aria-label="Budget">
         {PANES.map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={pane === id} onClick={() => setPane(id)}>
+          <button
+            key={id}
+            type="button"
+            aria-pressed={pane === id}
+            onClick={() => {
+              setPane(id);
+              setInsightDrill(null);
+            }}
+          >
             {label}
           </button>
         ))}
@@ -410,83 +508,184 @@ export function Budget() {
 
       {pane === "insight" ? (
         <>
-          <dl className="budget-figures">
-            <div className="budget-figure">
-              <span>Bills a month</span>
-              <strong>{formatGbp(insight.smoothedBillsPence)}</strong>
-            </div>
-            <div className="budget-figure">
-              <span>Set aside</span>
-              <strong>{formatGbp(insight.accrualPence + savingsTarget)}</strong>
-            </div>
-            <div className="budget-figure">
-              <span>Left after set aside</span>
-              <strong>{formatGbp(insight.leftAfterSetAsidePence)}</strong>
-            </div>
-          </dl>
-          <ul className="budget-list">
-            {insight.notes.map((note) => (
-              <li key={note}>
-                <p>{note}</p>
-              </li>
-            ))}
-          </ul>
-          <h3 className="subhead">Months</h3>
-          <ul className="budget-list">
-            {insight.months.map((row) => (
-              <li key={row.month}>
-                <div>
-                  <p>{monthLabel(row.month)}</p>
-                  <p className="budget-meta">
-                    {row.partial ? "Partial · " : ""}
-                    Income {formatGbp(row.incomePence)} · {row.leftPence < 0 ? "Short" : "Left"} {formatGbp(Math.abs(row.leftPence))}
-                  </p>
-                </div>
-                <div className="budget-amount">
-                  <p>{formatGbp(row.spendPence)}</p>
-                  <p className="budget-meta">Spent</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <CategoryFilter value={categoryFilter} extras={categoryExtras} onChange={setCategoryFilter} />
-          {insight.changes.filter((change) => inCategory(change.category)).length > 0 ? (
+          {insightDrill ? (
+            <button
+              type="button"
+              className="btn btn-quiet budget-back"
+              onClick={() => setInsightDrill(insightDrill.kind === "monthCategory" ? { kind: "month", month: insightDrill.month } : null)}
+            >
+              Back
+            </button>
+          ) : null}
+          {insightDrill?.kind === "savings" ? (
             <>
-              <h3 className="subhead">
-                {insight.fromMonth && insight.toMonth ? `${monthLabel(insight.fromMonth)} to ${monthLabel(insight.toMonth)}` : "Changes"}
-              </h3>
+              <h3 className="subhead">{monthLabel(insightDrill.month)}</h3>
+              {savingsMonths
+                .filter((row) => row.month === insightDrill.month)
+                .map((row) => (
+                  <ul className="budget-list" key={row.month}>
+                    {(
+                      [
+                        ["Income", row.incomePence],
+                        ["Bills", row.billsPence],
+                        ["Accruals", row.accrualPence],
+                        ["Spending", row.spendPence],
+                        ["Left", row.leftoverPence],
+                        ["Target", row.targetPence],
+                        [row.planned ? "Planned" : "Set aside", row.actualPence],
+                      ] as const
+                    ).map(([label, pence]) => (
+                      <li key={label}>
+                        <p>{label}</p>
+                        <div className="budget-amount">
+                          <p>{formatGbp(pence)}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+            </>
+          ) : null}
+          {insightDrill?.kind === "month" ? (
+            <>
+              <h3 className="subhead">{monthLabel(insightDrill.month)}</h3>
               <ul className="budget-list">
-                {insight.changes.filter((change) => inCategory(change.category)).map((change) => (
-                  <li key={change.category}>
-                    <div>
-                      <p>{change.category}</p>
-                      <p className="budget-meta">{formatGbp(change.fromPence)}</p>
-                    </div>
-                    <div className="budget-amount">
-                      <p>{formatGbp(change.toPence)}</p>
-                      <p className="budget-meta">
-                        {change.changePence > 0 ? "Up " : change.changePence < 0 ? "Down " : ""}
-                        {formatGbp(Math.abs(change.changePence))}
-                      </p>
-                    </div>
-                  </li>
+                {monthCategories(household.transactions, household.rules, insightDrill.month).map((row) => (
+                  <TapRow
+                    key={row.category}
+                    title={row.category}
+                    amount={formatGbp(row.pence)}
+                    onClick={() => setInsightDrill({ kind: "monthCategory", month: insightDrill.month, category: row.category })}
+                  />
                 ))}
               </ul>
             </>
           ) : null}
-          {insight.payees.filter((payee) => payeeInCategory(payee.name)).length > 0 ? (
+          {insightDrill?.kind === "monthCategory" ? (
             <>
-              <h3 className="subhead">Payees</h3>
+              <h3 className="subhead">{insightDrill.category}</h3>
+              <PaymentMonths
+                transactions={household.transactions}
+                rules={household.rules}
+                months={[insightDrill.month]}
+                category={insightDrill.category}
+              />
+            </>
+          ) : null}
+          {insightDrill?.kind === "category" ? (
+            <>
+              <h3 className="subhead">{insightDrill.category}</h3>
+              <PaymentMonths
+                transactions={household.transactions}
+                rules={household.rules}
+                months={[insight.toMonth, insight.fromMonth].filter((month): month is string => month != null)}
+                category={insightDrill.category}
+              />
+            </>
+          ) : null}
+          {insightDrill?.kind === "payee"
+            ? (() => {
+                const lines = spendLines(household.transactions, household.rules, { payee: insightDrill.name });
+                const months = [...new Set(lines.map((tx) => monthOf(tx.date)))].sort().reverse();
+                return (
+                  <>
+                    <h3 className="subhead">{insightDrill.name}</h3>
+                    <PaymentMonths transactions={household.transactions} rules={household.rules} months={months} payee={insightDrill.name} />
+                  </>
+                );
+              })()
+            : null}
+          {insightDrill === null ? (
+            <>
+              <div className="budget-figures">
+                <div className="budget-figure">
+                  <span>Bills a month</span>
+                  <strong>{formatGbp(insight.smoothedBillsPence)}</strong>
+                </div>
+                <div className="budget-figure">
+                  <span>Set aside</span>
+                  <strong>{formatGbp(insight.accrualPence + savingsTarget)}</strong>
+                </div>
+                <button
+                  type="button"
+                  className="budget-figure"
+                  onClick={() => setInsightDrill({ kind: "savings", month: (lastSavings ?? savingsMonths[0]).month })}
+                >
+                  <span>Holidays and savings</span>
+                  <strong>{formatGbp((lastSavings ?? savingsMonths[0]).actualPence)}</strong>
+                </button>
+                <div className="budget-figure">
+                  <span>Left after set aside</span>
+                  <strong>{formatGbp(insight.leftAfterSetAsidePence)}</strong>
+                </div>
+              </div>
+              <h3 className="subhead">Holidays and savings</h3>
               <ul className="budget-list">
-                {insight.payees.filter((payee) => payeeInCategory(payee.name)).map((payee) => (
-                  <li key={payee.name}>
-                    <p>{payee.name}</p>
-                    <div className="budget-amount">
-                      <p>{formatGbp(payee.pence)}</p>
-                    </div>
+                {savingsMonths.map((row) => (
+                  <TapRow
+                    key={row.month}
+                    title={monthLabel(row.month)}
+                    meta={row.planned ? "Planned" : `Target ${formatGbp(row.targetPence)}`}
+                    amount={formatGbp(row.actualPence)}
+                    onClick={() => setInsightDrill({ kind: "savings", month: row.month })}
+                  />
+                ))}
+              </ul>
+              <ul className="budget-list">
+                {insight.notes.map((note) => (
+                  <li key={note}>
+                    <p>{note}</p>
                   </li>
                 ))}
               </ul>
+              <h3 className="subhead">Months</h3>
+              <ul className="budget-list">
+                {insight.months.map((row) => (
+                  <TapRow
+                    key={row.month}
+                    title={monthLabel(row.month)}
+                    meta={`${row.partial ? "Partial · " : ""}Income ${formatGbp(row.incomePence)} · ${row.leftPence < 0 ? "Short" : "Left"} ${formatGbp(Math.abs(row.leftPence))}`}
+                    amount={formatGbp(row.spendPence)}
+                    amountMeta="Spent"
+                    onClick={() => setInsightDrill({ kind: "month", month: row.month })}
+                  />
+                ))}
+              </ul>
+              <CategoryFilter value={categoryFilter} extras={categoryExtras} onChange={setCategoryFilter} />
+              {insight.changes.filter((change) => inCategory(change.category)).length > 0 ? (
+                <>
+                  <h3 className="subhead">
+                    {insight.fromMonth && insight.toMonth ? `${monthLabel(insight.fromMonth)} to ${monthLabel(insight.toMonth)}` : "Changes"}
+                  </h3>
+                  <ul className="budget-list">
+                    {insight.changes.filter((change) => inCategory(change.category)).map((change) => (
+                      <TapRow
+                        key={change.category}
+                        title={change.category}
+                        meta={formatGbp(change.fromPence)}
+                        amount={formatGbp(change.toPence)}
+                        amountMeta={`${change.changePence > 0 ? "Up " : change.changePence < 0 ? "Down " : ""}${formatGbp(Math.abs(change.changePence))}`}
+                        onClick={() => setInsightDrill({ kind: "category", category: change.category })}
+                      />
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {insight.payees.filter((payee) => payeeInCategory(payee.name)).length > 0 ? (
+                <>
+                  <h3 className="subhead">Payees</h3>
+                  <ul className="budget-list">
+                    {insight.payees.filter((payee) => payeeInCategory(payee.name)).map((payee) => (
+                      <TapRow
+                        key={payee.name}
+                        title={payee.name}
+                        amount={formatGbp(payee.pence)}
+                        onClick={() => setInsightDrill({ kind: "payee", name: payee.name })}
+                      />
+                    ))}
+                  </ul>
+                </>
+              ) : null}
             </>
           ) : null}
         </>

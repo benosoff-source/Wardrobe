@@ -1700,6 +1700,24 @@ button.budget-figure[aria-pressed="true"] {
   border-radius: 999px;
   padding: 4px 10px;
 }
+.budget-list li:has(> .budget-row) { padding: 0; }
+.budget-row {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.budget-row > span:first-child { flex: 1; min-width: 0; }
+.budget-chevron { color: var(--faint); font-size: 22px; line-height: 1; }
+.budget-back { margin-bottom: 8px; }
 .budget-list { list-style: none; margin: 0; padding: 0; }
 .budget-list li {
   display: flex;

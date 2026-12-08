@@ -759,7 +759,17 @@ export function monthSpendPence(transactions: SpendTx[], rules: CategoryRule[], 
   return [...spendInMonth(transactions, rules, month).values()].reduce((sum, value) => sum + value, 0);
 }
 
-export type SavingsMonth = { month: string; targetPence: number; actualPence: number; planned: boolean };
+export type SavingsMonth = {
+  month: string;
+  targetPence: number;
+  actualPence: number;
+  planned: boolean;
+  incomePence: number;
+  billsPence: number;
+  accrualPence: number;
+  spendPence: number;
+  leftoverPence: number;
+};
 
 /**
  * For a finished month, set aside the target if income minus bills, annual-bill
@@ -772,12 +782,23 @@ export function holidaySavings(household: Household, today: string): SavingsMont
   const accrual = household.bills.reduce((sum, bill) => sum + (monthlySetAside(bill) ?? 0), 0);
   const income = incomeInMonth(household.income);
   const finished = [...new Set(household.transactions.map((tx) => monthOf(tx.date)))].filter((month) => month < current).sort();
-  const rows: SavingsMonth[] = finished.map((month) => {
-    const leftover = income - billsInMonth(household.bills, month) - accrual - monthSpendPence(household.transactions, household.rules, month);
-    return { month, targetPence: target, actualPence: Math.max(0, Math.min(target, leftover)), planned: false };
-  });
-  rows.push({ month: current, targetPence: target, actualPence: target, planned: true });
-  return rows.reverse();
+  const rowFor = (month: string, planned: boolean): SavingsMonth => {
+    const billsPence = billsInMonth(household.bills, month);
+    const spendPence = monthSpendPence(household.transactions, household.rules, month);
+    const leftoverPence = income - billsPence - accrual - spendPence;
+    return {
+      month,
+      targetPence: target,
+      actualPence: planned ? target : Math.max(0, Math.min(target, leftoverPence)),
+      planned,
+      incomePence: income,
+      billsPence,
+      accrualPence: accrual,
+      spendPence,
+      leftoverPence,
+    };
+  };
+  return [...finished.map((month) => rowFor(month, false)), rowFor(current, true)].reverse();
 }
 
 function spendInMonth(transactions: SpendTx[], rules: CategoryRule[], month: string): Map<string, number> {
@@ -788,6 +809,25 @@ function spendInMonth(transactions: SpendTx[], rules: CategoryRule[], month: str
     bucket.set(category, (bucket.get(category) ?? 0) + -tx.amountPence);
   }
   return bucket;
+}
+
+export function monthCategories(transactions: SpendTx[], rules: CategoryRule[], month: string): { category: string; pence: number }[] {
+  return [...spendInMonth(transactions, rules, month).entries()]
+    .map(([category, pence]) => ({ category, pence }))
+    .sort((a, b) => b.pence - a.pence || a.category.localeCompare(b.category, "en-GB"));
+}
+
+export function spendLines(
+  transactions: SpendTx[],
+  rules: CategoryRule[],
+  filter: { month?: string; category?: string; payee?: string } = {},
+): SpendTx[] {
+  return transactions
+    .filter((tx) => countsAsSpend(tx, rules))
+    .filter((tx) => !filter.month || monthOf(tx.date) === filter.month)
+    .filter((tx) => !filter.category || effectiveCategory(tx, rules) === filter.category)
+    .filter((tx) => !filter.payee || payeeName(tx.description) === filter.payee)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description, "en-GB"));
 }
 
 function monthsPresent(transactions: SpendTx[]): string[] {

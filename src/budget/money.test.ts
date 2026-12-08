@@ -17,6 +17,8 @@ import {
   holidaySavings,
   isNonSpend,
   mergeTransactions,
+  monthCategories,
+  spendLines,
   leftAfterIncome,
   mapFits,
   monthlySetAside,
@@ -288,9 +290,18 @@ describe("budget insight", () => {
       savingsTargetPence: 40_000,
     };
     const rows = holidaySavings(base, "2026-12-08");
-    expect(rows.find((row) => row.month === "2026-09")).toEqual({ month: "2026-09", targetPence: 40_000, actualPence: 40_000, planned: false });
+    expect(rows.find((row) => row.month === "2026-09")).toMatchObject({
+      month: "2026-09",
+      targetPence: 40_000,
+      actualPence: 40_000,
+      planned: false,
+      incomePence: 100_000,
+      billsPence: 20_000,
+      spendPence: 30_000,
+      leftoverPence: 50_000,
+    });
     expect(rows.find((row) => row.month === "2026-10")?.actualPence).toBe(10_000);
-    expect(rows.find((row) => row.month === "2026-12")).toEqual({ month: "2026-12", targetPence: 40_000, actualPence: 40_000, planned: true });
+    expect(rows.find((row) => row.month === "2026-12")).toMatchObject({ month: "2026-12", targetPence: 40_000, actualPence: 40_000, planned: true });
     const short = holidaySavings(
       {
         ...base,
@@ -333,5 +344,22 @@ describe("categories", () => {
     expect(file.transactions[0]?.categoryLocked).toBe(true);
     expect(file.transactions[0]?.category).toBe("Electronics");
     expect(parseHousehold({ transactions: [{ ...chosen, categoryLocked: false }] }).transactions[0]?.categoryLocked).toBeUndefined();
+  });
+
+  it("lists the payments behind a category, a month, and a payee, and leaves loans out", () => {
+    const rules = [
+      { id: "shop", match: "market", category: "Groceries" },
+      { id: "cafe", match: "cafe", category: "Eating out" },
+      { id: "loan", match: "harbour", category: "Loans & transfers" },
+    ];
+    const transactions: SpendTx[] = [
+      { id: "a", account: "Current", date: "2026-10-02", description: "Market", amountPence: -2500, category: "Groceries" },
+      { id: "b", account: "Savings", date: "2026-09-11", description: "Market", amountPence: -1000, category: "Groceries" },
+      { id: "c", account: "Current", date: "2026-10-03", description: "Bill Payment to Harbour Ltd", amountPence: -9000, category: "Loans & transfers" },
+      { id: "d", account: "Current", date: "2026-10-04", description: "Cafe", amountPence: -700, category: "Eating out" },
+    ];
+    expect(spendLines(transactions, rules, { category: "Groceries" }).map((tx) => tx.id)).toEqual(["a", "b"]);
+    expect(spendLines(transactions, rules, { month: "2026-10", payee: "Market" }).map((tx) => tx.id)).toEqual(["a"]);
+    expect(monthCategories(transactions, rules, "2026-10").map((row) => row.category)).toEqual(["Groceries", "Eating out"]);
   });
 });
