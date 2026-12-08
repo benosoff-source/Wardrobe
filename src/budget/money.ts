@@ -57,7 +57,44 @@ export type SpendTx = {
   /** Signed pence. Money out is negative. */
   amountPence: number;
   category: string;
+  /** Set when this transaction's category was chosen and must not be replaced by a rule. */
+  categoryLocked?: boolean;
 };
+
+/** Shared categories for bills and spending. Amazon is not one of these. */
+export const CATEGORIES = [
+  "Groceries",
+  "Eating out",
+  "Household & DIY",
+  "Pets",
+  "Electronics",
+  "Shopping & clothing",
+  "Entertainment & leisure",
+  "Subscriptions",
+  "Health & fitness",
+  "Transport & fuel",
+  "Utilities",
+  "Phone & broadband",
+  "Insurance",
+  "Mortgage",
+  "Council tax",
+  "Loans & transfers",
+  "Cash & other",
+] as const;
+
+/** Used only when a purchase cannot be matched to a category above. */
+export const FALLBACK_CATEGORIES = ["Amazon", "Uncategorised"] as const;
+
+export function categoryGroups(extra: string[] = []): { label: string; categories: string[] }[] {
+  const known = new Set<string>([...CATEGORIES, ...FALLBACK_CATEGORIES]);
+  const more = [...new Set(extra.map((item) => item.trim()).filter((item) => item && !known.has(item)))].sort((a, b) =>
+    a.localeCompare(b, "en-GB"),
+  );
+  return [
+    { label: "Category", categories: [...CATEGORIES, ...more] },
+    { label: "Fallback", categories: [...FALLBACK_CATEGORIES] },
+  ];
+}
 
 export type Household = {
   schema: 1;
@@ -154,7 +191,7 @@ function asTx(value: unknown): SpendTx | null {
   if (!isRecord(value) || typeof value.id !== "string") return null;
   if (typeof value.date !== "string" || typeof value.description !== "string") return null;
   if (typeof value.amountPence !== "number") return null;
-  return {
+  const tx: SpendTx = {
     id: value.id,
     account: typeof value.account === "string" ? value.account : "",
     date: value.date,
@@ -162,6 +199,8 @@ function asTx(value: unknown): SpendTx | null {
     amountPence: Math.round(value.amountPence),
     category: typeof value.category === "string" ? value.category : "",
   };
+  if (value.categoryLocked === true) tx.categoryLocked = true;
+  return tx;
 }
 
 function asHoff(value: unknown): HoffEntry | null {
@@ -363,7 +402,14 @@ export function categoryFor(description: string, rules: CategoryRule[]): string 
     const needle = rule.match.trim().toLowerCase();
     if (needle && hay.includes(needle)) return rule.category;
   }
+  if (hay.includes("amazon") || hay.includes("amzn")) return "Amazon";
   return "Uncategorised";
+}
+
+/** A chosen category wins. Otherwise the rules decide, with Amazon only as a fallback. */
+export function effectiveCategory(tx: SpendTx, rules: CategoryRule[]): string {
+  if (tx.categoryLocked) return tx.category.trim() || "Uncategorised";
+  return categoryFor(tx.description, rules);
 }
 
 export function parseCsv(text: string): string[][] {
@@ -547,7 +593,11 @@ export function upsertMap(maps: AccountMap[], map: AccountMap): AccountMap[] {
 
 export function mergeTransactions(existing: SpendTx[], fresh: SpendTx[]): SpendTx[] {
   const byId = new Map(existing.map((tx) => [tx.id, tx]));
-  for (const tx of fresh) byId.set(tx.id, tx);
+  for (const tx of fresh) {
+    const prior = byId.get(tx.id);
+    if (prior?.categoryLocked) byId.set(tx.id, { ...tx, category: prior.category, categoryLocked: true });
+    else byId.set(tx.id, tx);
+  }
   return [...byId.values()].sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description, "en-GB"));
 }
 
@@ -559,7 +609,7 @@ export function spendByMonth(transactions: SpendTx[], rules: CategoryRule[], mon
   const prior = new Map<string, number>();
   for (const tx of transactions) {
     if (tx.amountPence >= 0) continue;
-    const category = categoryFor(tx.description, rules);
+    const category = effectiveCategory(tx, rules);
     const bucket = tx.date.startsWith(previous) ? prior : tx.date.startsWith(month) ? current : null;
     if (!bucket) continue;
     bucket.set(category, (bucket.get(category) ?? 0) + -tx.amountPence);
@@ -594,7 +644,7 @@ export function monthLabel(month: string): string {
 }
 
 export function applyRules(transactions: SpendTx[], rules: CategoryRule[]): SpendTx[] {
-  return transactions.map((tx) => ({ ...tx, category: categoryFor(tx.description, rules) }));
+  return transactions.map((tx) => (tx.categoryLocked ? tx : { ...tx, category: categoryFor(tx.description, rules) }));
 }
 
 export type MonthBillPart = { bill: Bill; times: number; amountPence: number };
@@ -634,6 +684,7 @@ function isLoanOrTransfer(category: string): boolean {
 /** Insight spending. The Spend pane still lists Loans & transfers as its own category. */
 export function countsAsSpend(tx: SpendTx, rules: CategoryRule[] = []): boolean {
   if (tx.amountPence >= 0 || isNonSpend(tx.description)) return false;
+  if (tx.categoryLocked) return !isLoanOrTransfer(tx.category);
   if (isLoanOrTransfer(tx.category) || isLoanOrTransfer(categoryFor(tx.description, rules))) return false;
   return true;
 }
@@ -733,7 +784,7 @@ function spendInMonth(transactions: SpendTx[], rules: CategoryRule[], month: str
   const bucket = new Map<string, number>();
   for (const tx of transactions) {
     if (!countsAsSpend(tx, rules) || !tx.date.startsWith(month)) continue;
-    const category = categoryFor(tx.description, rules);
+    const category = effectiveCategory(tx, rules);
     bucket.set(category, (bucket.get(category) ?? 0) + -tx.amountPence);
   }
   return bucket;

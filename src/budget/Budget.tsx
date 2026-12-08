@@ -8,6 +8,9 @@ import {
   billPartsInMonth,
   billsInMonth,
   budgetInsight,
+  categoryGroups,
+  countsAsSpend,
+  effectiveCategory,
   findMap,
   formatGbp,
   formatLondonDate,
@@ -21,6 +24,7 @@ import {
   monthLabel,
   monthOf,
   parseCsv,
+  payeeName,
   penceToPounds,
   poundsToPence,
   rowsToTransactions,
@@ -70,6 +74,38 @@ function frequencyLabel(frequency: BillFrequency): string {
   return FREQUENCIES.find(([id]) => id === frequency)?.[1] ?? frequency;
 }
 
+function categoryName(category: string): string {
+  return category.trim() || "Uncategorised";
+}
+
+function CategoryOptions({ extras }: { extras: string[] }) {
+  return (
+    <>
+      {categoryGroups(extras).map((group) => (
+        <optgroup key={group.label} label={group.label}>
+          {group.categories.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
+function CategoryFilter({ value, extras, onChange }: { value: string; extras: string[]; onChange: (next: string) => void }) {
+  return (
+    <label className="field budget-filter">
+      <span>Category</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">All</option>
+        <CategoryOptions extras={extras} />
+      </select>
+    </label>
+  );
+}
+
 type BillDraft = {
   id: string | null;
   name: string;
@@ -101,6 +137,7 @@ export function Budget() {
   const [ruleMatch, setRuleMatch] = useState("");
   const [ruleCategory, setRuleCategory] = useState("");
   const [totalFocus, setTotalFocus] = useState<TotalFocus | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [savingsDraft, setSavingsDraft] = useState("");
 
   useEffect(() => {
@@ -109,6 +146,28 @@ export function Budget() {
 
   function toggleTotal(next: TotalFocus) {
     setTotalFocus((current) => (current === next ? null : next));
+  }
+
+  const categoryExtras = [
+    ...household.bills.map((bill) => bill.category),
+    ...household.rules.map((rule) => rule.category),
+    ...household.transactions.map((tx) => effectiveCategory(tx, household.rules)),
+  ];
+
+  function inCategory(category: string): boolean {
+    return categoryFilter === "" || categoryName(category) === categoryFilter;
+  }
+
+  function payeeInCategory(name: string): boolean {
+    if (categoryFilter === "") return true;
+    return household.transactions.some(
+      (tx) => countsAsSpend(tx, household.rules) && payeeName(tx.description) === name && effectiveCategory(tx, household.rules) === categoryFilter,
+    );
+  }
+
+  function saveTransactionCategory(id: string, category: string) {
+    const transactions = household.transactions.map((tx) => (tx.id === id ? { ...tx, category, categoryLocked: true } : tx));
+    void save({ ...household, transactions });
   }
 
   async function save(next: Household) {
@@ -267,6 +326,7 @@ export function Budget() {
               <strong>{formatGbp(leftTotal - setAsideTotal)}</strong>
             </div>
           </div>
+          <CategoryFilter value={categoryFilter} extras={categoryExtras} onChange={setCategoryFilter} />
           <ul className="budget-list">
             {totalFocus === "income"
               ? household.income.map((entry) => (
@@ -282,7 +342,7 @@ export function Budget() {
                 ))
               : null}
             {totalFocus === "bills"
-              ? monthBills.map((part) => (
+              ? monthBills.filter((part) => inCategory(part.bill.category)).map((part) => (
                   <li key={part.bill.id}>
                     <div>
                       <p>{part.bill.name}</p>
@@ -300,21 +360,24 @@ export function Budget() {
               : null}
             {totalFocus === "aside" ? (
               <>
-                <li>
-                  <div>
-                    <p>Holidays and savings</p>
-                    <p className="budget-meta">Each month</p>
-                  </div>
-                  <div className="budget-amount">
-                    <p>{formatGbp(savingsTarget)}</p>
-                  </div>
-                </li>
-                {aside.map((row) => (
+                {categoryFilter === "" ? (
+                  <li>
+                    <div>
+                      <p>Holidays and savings</p>
+                      <p className="budget-meta">Each month</p>
+                    </div>
+                    <div className="budget-amount">
+                      <p>{formatGbp(savingsTarget)}</p>
+                    </div>
+                  </li>
+                ) : null}
+                {aside.filter((row) => inCategory(row.bill.category)).map((row) => (
                   <li key={row.bill.id}>
                     <div>
                       <p>{row.bill.name}</p>
                       <p className="budget-meta">
                         {frequencyLabel(row.bill.frequency)} · {formatGbp(row.bill.amountPence)} · {formatLondonDate(row.nextDate)}
+                        {row.bill.category ? ` · ${row.bill.category}` : ""}
                       </p>
                     </div>
                     <div className="budget-amount">
@@ -325,7 +388,7 @@ export function Budget() {
               </>
             ) : null}
             {totalFocus === null
-              ? lines.map((line) => (
+              ? lines.filter((line) => inCategory(line.category)).map((line) => (
                   <li key={`${line.billId}-${line.date}`}>
                     <div>
                       <p>{line.name}</p>
@@ -386,13 +449,14 @@ export function Budget() {
               </li>
             ))}
           </ul>
-          {insight.changes.length > 0 ? (
+          <CategoryFilter value={categoryFilter} extras={categoryExtras} onChange={setCategoryFilter} />
+          {insight.changes.filter((change) => inCategory(change.category)).length > 0 ? (
             <>
               <h3 className="subhead">
                 {insight.fromMonth && insight.toMonth ? `${monthLabel(insight.fromMonth)} to ${monthLabel(insight.toMonth)}` : "Changes"}
               </h3>
               <ul className="budget-list">
-                {insight.changes.map((change) => (
+                {insight.changes.filter((change) => inCategory(change.category)).map((change) => (
                   <li key={change.category}>
                     <div>
                       <p>{change.category}</p>
@@ -410,11 +474,11 @@ export function Budget() {
               </ul>
             </>
           ) : null}
-          {insight.payees.length > 0 ? (
+          {insight.payees.filter((payee) => payeeInCategory(payee.name)).length > 0 ? (
             <>
               <h3 className="subhead">Payees</h3>
               <ul className="budget-list">
-                {insight.payees.map((payee) => (
+                {insight.payees.filter((payee) => payeeInCategory(payee.name)).map((payee) => (
                   <li key={payee.name}>
                     <p>{payee.name}</p>
                     <div className="budget-amount">
@@ -481,7 +545,12 @@ export function Budget() {
               </label>
               <label className="field">
                 <span>Category</span>
-                <input value={billDraft.category} onChange={(event) => setBillDraft({ ...billDraft, category: event.target.value })} />
+                <select
+                  value={categoryName(billDraft.category)}
+                  onChange={(event) => setBillDraft({ ...billDraft, category: event.target.value === "Uncategorised" ? "" : event.target.value })}
+                >
+                  <CategoryOptions extras={categoryExtras} />
+                </select>
               </label>
               <div className="budget-actions span-2">
                 <button type="submit" className="btn btn-primary">
@@ -493,9 +562,11 @@ export function Budget() {
               </div>
             </form>
           ) : null}
+          <CategoryFilter value={categoryFilter} extras={categoryExtras} onChange={setCategoryFilter} />
           <ul className="budget-list">
             {household.bills
               .slice()
+              .filter((bill) => inCategory(bill.category))
               .sort((a, b) => a.name.localeCompare(b.name, "en-GB"))
               .map((bill) => (
                 <li key={bill.id}>
@@ -667,13 +738,15 @@ export function Budget() {
               </li>
             ))}
           </ul>
+          <CategoryFilter value={categoryFilter} extras={categoryExtras} onChange={setCategoryFilter} />
           <ul className="budget-list">
-            {aside.map((row) => (
+            {aside.filter((row) => inCategory(row.bill.category)).map((row) => (
               <li key={row.bill.id}>
                 <div>
                   <p>{row.bill.name}</p>
                   <p className="budget-meta">
                     {frequencyLabel(row.bill.frequency)} · {formatLondonDate(row.nextDate)}
+                    {row.bill.category ? ` · ${row.bill.category}` : ""}
                   </p>
                 </div>
                 <div className="budget-amount">
@@ -754,8 +827,9 @@ export function Budget() {
               </div>
             </form>
           ) : null}
+          <CategoryFilter value={categoryFilter} extras={categoryExtras} onChange={setCategoryFilter} />
           <ul className="budget-list">
-            {spend.map((row) => (
+            {spend.filter((row) => inCategory(row.category)).map((row) => (
               <li key={row.category}>
                 <div>
                   <p>{row.category}</p>
@@ -767,6 +841,34 @@ export function Budget() {
                 </div>
               </li>
             ))}
+          </ul>
+          <h3 className="subhead">Transactions</h3>
+          <ul className="budget-list">
+            {household.transactions
+              .filter((tx) => tx.date.startsWith(monthView) && inCategory(effectiveCategory(tx, household.rules)))
+              .sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description, "en-GB"))
+              .map((tx) => (
+                <li key={tx.id}>
+                  <div>
+                    <p>{tx.description}</p>
+                    <p className="budget-meta">
+                      {formatLondonDate(tx.date)}
+                      {tx.account ? ` · ${tx.account}` : ""}
+                    </p>
+                    <select
+                      className="budget-cat"
+                      aria-label={`Category for ${tx.description}`}
+                      value={effectiveCategory(tx, household.rules)}
+                      onChange={(event) => saveTransactionCategory(tx.id, event.target.value)}
+                    >
+                      <CategoryOptions extras={categoryExtras} />
+                    </select>
+                  </div>
+                  <div className="budget-amount">
+                    <p>{formatGbp(tx.amountPence)}</p>
+                  </div>
+                </li>
+              ))}
           </ul>
           <h3 className="subhead">Rules</h3>
           <form
@@ -789,7 +891,10 @@ export function Budget() {
             </label>
             <label className="field">
               <span>Category</span>
-              <input value={ruleCategory} onChange={(event) => setRuleCategory(event.target.value)} />
+              <select value={ruleCategory} onChange={(event) => setRuleCategory(event.target.value)}>
+                <option value=""></option>
+                <CategoryOptions extras={categoryExtras} />
+              </select>
             </label>
             <div className="budget-actions span-2">
               <button type="submit" className="btn btn-primary">
@@ -798,7 +903,7 @@ export function Budget() {
             </div>
           </form>
           <ul className="budget-list">
-            {household.rules.map((rule) => (
+            {household.rules.filter((rule) => inCategory(rule.category)).map((rule) => (
               <li key={rule.id}>
                 <div>
                   <p>{rule.match}</p>

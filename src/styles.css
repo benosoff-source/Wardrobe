@@ -1688,6 +1688,18 @@ button.budget-figure[aria-pressed="true"] {
   .budget-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .budget-result { margin: 4px 0 16px; font-size: 17px; }
+.budget-filter { max-width: 18rem; }
+.budget-cat {
+  margin-top: 6px;
+  max-width: 100%;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
 .budget-list { list-style: none; margin: 0; padding: 0; }
 .budget-list li {
   display: flex;

@@ -4,12 +4,19 @@ import {
   billPartsInMonth,
   billsInMonth,
   budgetInsight,
+  applyRules,
+  CATEGORIES,
   categoryFor,
+  categoryGroups,
+  countsAsSpend,
+  effectiveCategory,
+  FALLBACK_CATEGORIES,
   findMap,
   guessMap,
   DEFAULT_SAVINGS_PENCE,
   holidaySavings,
   isNonSpend,
+  mergeTransactions,
   leftAfterIncome,
   mapFits,
   monthlySetAside,
@@ -142,6 +149,8 @@ describe("statement CSV", () => {
     expect(parseMoney("4.50 DR")).toBe(-450);
     expect(categoryFor("Tesco Petrol", rules)).toBe("Groceries");
     expect(categoryFor("Shell petrol", rules)).toBe("Fuel");
+    expect(categoryFor("AMZN Mktp UK", [])).toBe("Amazon");
+    expect(categoryFor("Corner shop", [])).toBe("Uncategorised");
 
     const saved = findMap([signed], "current");
     expect(saved?.date).toBe("When");
@@ -290,5 +299,39 @@ describe("budget insight", () => {
       "2026-12-08",
     );
     expect(short.find((row) => row.month === "2026-09")?.actualPence).toBe(0);
+  });
+});
+
+describe("categories", () => {
+  it("shares one list, adds Electronics, and keeps Amazon as a fallback", () => {
+    expect(CATEGORIES).toContain("Electronics");
+    expect(CATEGORIES).not.toContain("Amazon");
+    expect(FALLBACK_CATEGORIES).toContain("Amazon");
+    const groups = categoryGroups(["Bank fees"]);
+    expect(groups[0]?.categories.slice(0, 5)).toEqual(["Groceries", "Eating out", "Household & DIY", "Pets", "Electronics"]);
+    expect(groups[0]?.categories).toContain("Bank fees");
+    expect(groups[1]?.categories).toEqual(["Amazon", "Uncategorised"]);
+  });
+
+  it("keeps a chosen transaction category when rules would say Amazon", () => {
+    const rules = [{ id: "amazon", match: "amazon", category: "Amazon" }];
+    const chosen: SpendTx = {
+      id: "order",
+      account: "Current",
+      date: "2026-11-02",
+      description: "Amazon order 123",
+      amountPence: -4999,
+      category: "Electronics",
+      categoryLocked: true,
+    };
+    expect(applyRules([chosen], rules)[0]).toMatchObject({ category: "Electronics", categoryLocked: true });
+    expect(effectiveCategory(chosen, rules)).toBe("Electronics");
+    expect(countsAsSpend(chosen, rules)).toBe(true);
+    const imported = { ...chosen, category: "Amazon", categoryLocked: undefined };
+    expect(mergeTransactions([chosen], [imported])[0]).toMatchObject({ category: "Electronics", categoryLocked: true });
+    const file = parseHousehold({ transactions: [chosen] });
+    expect(file.transactions[0]?.categoryLocked).toBe(true);
+    expect(file.transactions[0]?.category).toBe("Electronics");
+    expect(parseHousehold({ transactions: [{ ...chosen, categoryLocked: false }] }).transactions[0]?.categoryLocked).toBeUndefined();
   });
 });
