@@ -183,6 +183,7 @@ describe("budget insight", () => {
     tx({ id: "bounce", date: "2026-10-08", description: "Returned payment Market", amountPence: -1500 }),
     tx({ id: "fee", date: "2026-10-08", description: "Returned payment fee", amountPence: -400 }),
     tx({ id: "shop", date: "2026-10-09", description: "Card Payment to Corner Shop", amountPence: -700 }),
+    tx({ id: "loan", date: "2026-10-02", description: "Bill Payment to Harbour Ltd", amountPence: -100000, category: "Loans & transfers" }),
     tx({ id: "late", date: "2026-08-23", description: "Market greengrocer", amountPence: -500 }),
     tx({ id: "cut", date: "2026-11-24", description: "Cafe north", amountPence: -300, account: "Card" }),
     tx({ id: "now", date: "2026-12-02", description: "Cafe north", amountPence: -600 }),
@@ -196,6 +197,7 @@ describe("budget insight", () => {
     { id: "groc", match: "greengrocer", category: "Groceries" },
     { id: "eat", match: "cafe", category: "Eating out" },
     { id: "fee", match: "fee", category: "Bank fees" },
+    { id: "loan", match: "harbour", category: "Loans & transfers" },
   ];
 
   it("keeps transfers, card repayments and bounced payments out of spending", () => {
@@ -239,6 +241,9 @@ describe("budget insight", () => {
     expect(insight.changes[0]?.changePence).toBe(5000);
     expect(insight.payees.some((payee) => payee.name.toLowerCase().includes("transfer"))).toBe(false);
     expect(insight.payees.some((payee) => payee.name.toLowerCase().includes("american express"))).toBe(false);
+    expect(insight.payees.some((payee) => payee.name.toLowerCase().includes("harbour"))).toBe(false);
+    expect(insight.changes.some((change) => change.category === "Loans & transfers")).toBe(false);
+    expect(spendByMonth(transactions, rules, "2026-10").find((row) => row.category === "Loans & transfers")?.pence).toBe(100000);
     expect(insight.notes.some((note) => note.includes("incomplete"))).toBe(true);
     expect(insight.notes.some((note) => note.includes("Groceries"))).toBe(true);
     expect(insight.leftAfterBillsPence).toBe(500000 - smoothedBills(bills));
