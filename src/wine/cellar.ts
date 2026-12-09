@@ -5,6 +5,10 @@ export const WINE_COLOURS = ["red", "white", "sparkling", "rosé", "orange", "de
 
 export type WineColour = (typeof WINE_COLOURS)[number];
 
+export const WINE_LOCATIONS = ["Wine rack / fridge", "Boxed"] as const;
+
+export type WineLocation = (typeof WINE_LOCATIONS)[number];
+
 export type Wine = {
   id: string;
   name: string;
@@ -18,6 +22,8 @@ export type Wine = {
   priceText: string;
   bottles: number;
   colour: WineColour | null;
+  /** One place. A wine kept in both is entered twice, once for each place. */
+  location: WineLocation | null;
   /** Path in life-data, such as cellar/labels/<id>.jpg. The picture itself is a separate private file. */
   label: string;
 };
@@ -66,9 +72,15 @@ export function colourOf(value: unknown): WineColour | null {
   return match ?? null;
 }
 
-export function winesIn(wines: Wine[], colour: WineColour | "all"): Wine[] {
-  if (colour === "all") return wines;
-  return wines.filter((wine) => wine.colour === colour);
+export function winesIn(wines: Wine[], colour: WineColour | "all", location: WineLocation | "all" = "all"): Wine[] {
+  return wines.filter((wine) => (colour === "all" || wine.colour === colour) && (location === "all" || wine.location === location));
+}
+
+export function locationOf(value: unknown): WineLocation | null {
+  const text = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (text === "boxed") return "Boxed";
+  if (text === "wine rack / fridge" || text === "wine rack" || text === "fridge") return "Wine rack / fridge";
+  return null;
 }
 
 export function changeStock(wine: Wine, delta: number): Wine {
@@ -143,6 +155,7 @@ function wineOf(value: unknown, index: number, seen: Set<string>): Wine | null {
     priceText: price.priceText,
     bottles: bottlesOf(record.bottles ?? record.stock ?? record.count),
     colour: colourOf(record.colour ?? record.color),
+    location: locationOf(record.location),
     label: labelPathOf(record.label ?? record.labelPath ?? record.imagePath),
   };
 }
@@ -182,6 +195,7 @@ export function serializeCellar(cellar: Cellar): { schema: 1; updatedAt: string;
       price: wine.pricePounds !== null ? wine.pricePounds : wine.priceText,
       bottles: wine.bottles,
       colour: wine.colour ?? "",
+      location: wine.location ?? "",
       label: wine.label,
     })),
   };

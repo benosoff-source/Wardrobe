@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bottleLabel, changeStock, colourOf, labelPaths, parseCellar, priceLabel, serializeCellar, winesIn } from "./cellar";
+import { bottleLabel, changeStock, colourOf, labelPaths, locationOf, parseCellar, priceLabel, serializeCellar, winesIn } from "./cellar";
 
 describe("cellar", () => {
   it("reads short details and keeps producer and grape notes", () => {
@@ -105,7 +105,28 @@ describe("cellar", () => {
       price: 28,
       bottles: 2,
       label: "",
+      location: "",
     });
     expect(labelPaths(saved)).toEqual([]);
+  });
+
+  it("stores one location and filters it apart from colour", () => {
+    expect(locationOf("fridge")).toBe("Wine rack / fridge");
+    expect(locationOf("Boxed")).toBe("Boxed");
+    expect(locationOf("cellar")).toBeNull();
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Claret", colour: "red", location: "Wine rack / fridge", bottles: 2 },
+        { name: "Example Blanc", colour: "white", location: "Boxed", bottles: 1 },
+        { name: "Example Fizz", colour: "red", location: "boxed", bottles: 1 },
+      ],
+    });
+    expect(cellar.wines.map((wine) => wine.location)).toEqual(["Wine rack / fridge", "Boxed", "Boxed"]);
+    expect(winesIn(cellar.wines, "all", "Boxed").map((wine) => wine.name)).toEqual(["Example Blanc", "Example Fizz"]);
+    expect(winesIn(cellar.wines, "red", "Wine rack / fridge").map((wine) => wine.name)).toEqual(["Example Claret"]);
+    expect(winesIn(cellar.wines, "white").map((wine) => wine.name)).toEqual(["Example Blanc"]);
+    const saved = serializeCellar(cellar);
+    expect(saved.wines[0].location).toBe("Wine rack / fridge");
+    expect(changeStock(cellar.wines[0], 1).location).toBe("Wine rack / fridge");
   });
 });

@@ -60,6 +60,12 @@
   color: var(--muted);
   font-size: 14px;
 }
+.wine-place {
+  margin: -4px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
 
 .wine-stock {
   display: flex;

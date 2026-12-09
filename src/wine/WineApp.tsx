@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { useLife } from "../life/Life";
 import {
   WINE_COLOURS,
+  WINE_LOCATIONS,
   bottleLabel,
   changeStock,
   colourLabel,
   labelPathOf,
+  locationOf,
   priceLabel,
   winesIn,
   type Wine,
   type WineColour,
+  type WineLocation,
 } from "./cellar";
 import "./wine.css";
 
@@ -18,13 +21,14 @@ type Sheet = { title: string; detail: string };
 export function WineApp() {
   const life = useLife();
   const [filter, setFilter] = useState<WineColour | "all">("all");
+  const [place, setPlace] = useState<WineLocation | "all">("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [editing, setEditing] = useState(false);
   const cellarRef = useRef(life.cellar);
   cellarRef.current = life.cellar;
   const wines = life.cellar.wines;
-  const shown = winesIn(wines, filter);
+  const shown = winesIn(wines, filter, place);
   const open = wines.find((wine) => wine.id === openId) ?? null;
 
   useEffect(() => {
@@ -85,10 +89,16 @@ export function WineApp() {
               />
             ))}
           </div>
+          <div className="filter-bar wine-filters" role="group" aria-label="Location">
+            <FilterChip label="All places" pressed={place === "all"} onClick={() => setPlace("all")} />
+            {WINE_LOCATIONS.map((location) => (
+              <FilterChip key={location} label={location} pressed={place === location} onClick={() => setPlace(location)} />
+            ))}
+          </div>
           {wines.length === 0 ? (
             <p className="wine-empty">No wines yet. They are added in the private cellar file.</p>
           ) : shown.length === 0 ? (
-            <p className="wine-empty">Nothing in this colour.</p>
+            <p className="wine-empty">{filter !== "all" && place === "all" ? "Nothing in this colour." : "Nothing matches."}</p>
           ) : (
             <ul className="wine-list">
               {shown.map((wine) => {
@@ -103,6 +113,7 @@ export function WineApp() {
                           <span className="wine-price">{priceLabel(wine)}</span>
                         </button>
                         <p className="wine-meta">{metaLine(wine)}</p>
+                        {wine.location ? <p className="wine-place">{wine.location}</p> : null}
                         <div className="wine-stock">
                           <span>{bottleLabel(wine.bottles)}</span>
                           <button
@@ -208,6 +219,12 @@ function WineDetail({
             <span>{bottleLabel(wine.bottles)}</span>
             {wine.alcohol ? <span>{wine.alcohol}</span> : null}
           </p>
+          {wine.location ? (
+            <div className="wine-field">
+              <span>Location</span>
+              <p className="wine-notes">{wine.location}</p>
+            </div>
+          ) : null}
           {wine.notes ? (
             <div className="wine-field">
               <span>Tasting notes</span>
@@ -272,6 +289,7 @@ function WineEdit({
           ...draft,
           name,
           label: labelPathOf(draft.label),
+          location: locationOf(draft.location),
           pricePounds,
           priceText: pricePounds === null ? price.trim() : "",
           bottles: Number.isFinite(count) ? count : 0,
@@ -318,6 +336,20 @@ function WineEdit({
       <label className="field">
         <span>Label image</span>
         <input value={draft.label} onChange={(event) => set({ label: event.target.value })} />
+      </label>
+      <label className="field">
+        <span>Location</span>
+        <select
+          value={draft.location ?? ""}
+          onChange={(event) => set({ location: locationOf(event.target.value) })}
+        >
+          <option value="">Not set</option>
+          {WINE_LOCATIONS.map((location) => (
+            <option key={location} value={location}>
+              {location}
+            </option>
+          ))}
+        </select>
       </label>
       <label className="field">
         <span>Colour</span>
