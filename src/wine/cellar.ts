@@ -121,6 +121,31 @@ export function winesIn(wines: Wine[], colour: WineColour | "all", location: Win
   return wines.filter((wine) => (colour === "all" || wine.colour === colour) && (location === "all" || wine.location === location));
 }
 
+/** `price-desc` is the cellar's default. A blank or non-numeric price sorts after every priced wine. */
+export type WineSort = "price-desc" | "price-asc" | "name";
+
+function hasBottlePrice(wine: Wine): wine is Wine & { pricePounds: number } {
+  return wine.pricePounds !== null && Number.isFinite(wine.pricePounds);
+}
+
+function byName(a: Wine, b: Wine): number {
+  return a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id);
+}
+
+/** A new list. The cellar file order, and the total taken from it, stay as they were. */
+export function sortWines(wines: Wine[], sort: WineSort): Wine[] {
+  const next = [...wines];
+  if (sort === "name") return next.sort(byName);
+  const direction = sort === "price-desc" ? -1 : 1;
+  return next.sort((a, b) => {
+    const aPriced = hasBottlePrice(a);
+    const bPriced = hasBottlePrice(b);
+    if (aPriced !== bPriced) return aPriced ? -1 : 1;
+    if (aPriced && bPriced && a.pricePounds !== b.pricePounds) return (a.pricePounds - b.pricePounds) * direction;
+    return byName(a, b);
+  });
+}
+
 export function locationOf(value: unknown): WineLocation | null {
   const text = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (text === "boxed") return "Boxed";

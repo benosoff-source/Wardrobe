@@ -12,10 +12,12 @@ import {
   labelPathOf,
   locationOf,
   priceLabel,
+  sortWines,
   winesIn,
   type Wine,
   type WineColour,
   type WineLocation,
+  type WineSort,
 } from "./cellar";
 import "./wine.css";
 
@@ -25,13 +27,14 @@ export function WineApp() {
   const life = useLife();
   const [filter, setFilter] = useState<WineColour | "all">("all");
   const [place, setPlace] = useState<WineLocation | "all">("all");
+  const [sort, setSort] = useState<WineSort>("price-desc");
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [editing, setEditing] = useState(false);
   const cellarRef = useRef(life.cellar);
   cellarRef.current = life.cellar;
   const wines = life.cellar.wines;
-  const shown = winesIn(wines, filter, place);
+  const shown = sortWines(winesIn(wines, filter, place), sort);
   const open = wines.find((wine) => wine.id === openId) ?? null;
 
   useEffect(() => {
@@ -97,6 +100,17 @@ export function WineApp() {
             <FilterChip label="All places" pressed={place === "all"} onClick={() => setPlace("all")} />
             {WINE_LOCATIONS.map((location) => (
               <FilterChip key={location} label={location} pressed={place === location} onClick={() => setPlace(location)} />
+            ))}
+          </div>
+          <div className="filter-bar wine-filters" role="group" aria-label="Sort">
+            {(
+              [
+                ["price-desc", "Price high to low"],
+                ["price-asc", "Price low to high"],
+                ["name", "Alphabetical"],
+              ] as const
+            ).map(([option, label]) => (
+              <FilterChip key={option} label={label} pressed={sort === option} onClick={() => setSort(option)} />
             ))}
           </div>
           {wines.length === 0 ? (

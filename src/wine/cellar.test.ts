@@ -3,6 +3,7 @@ import {
   bottleLabel,
   cellarValue,
   cellarValueNote,
+  sortWines,
   changeStock,
   colourOf,
   formatCellarValue,
@@ -195,5 +196,44 @@ describe("cellar", () => {
     const saved = serializeCellar(cellar);
     expect(saved.wines[0].location).toBe("Wine rack / fridge");
     expect(changeStock(cellar.wines[0], 1).location).toBe("Wine rack / fridge");
+  });
+
+  it("sorts by the bottle price, and leaves a blank or written price at the end", () => {
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Rosé", price: 12, bottles: 1, colour: "rosé" },
+        { name: "Example Claret", price: 48, bottles: 1, colour: "red" },
+        { name: "Example Fizz", price: "", bottles: 2, colour: "sparkling" },
+        { name: "Example Blanc", price: "18.50", bottles: 1, colour: "white" },
+        { name: "Example Pedro", price: "about twenty", bottles: 1, colour: "dessert" },
+        { name: "Example Orange", price: 32, bottles: 1, colour: "orange", location: "Boxed" },
+        { name: "Example Pinot", price: 22, bottles: 1, colour: "red", location: "Boxed" },
+        { name: "Example Gift", price: 0, bottles: 1, colour: "white" },
+      ],
+    });
+    const wines = cellar.wines;
+    const order = wines.map((wine) => wine.name);
+    const high = ["Example Claret", "Example Orange", "Example Pinot", "Example Blanc", "Example Rosé", "Example Gift", "Example Fizz", "Example Pedro"];
+    const low = ["Example Gift", "Example Rosé", "Example Blanc", "Example Pinot", "Example Orange", "Example Claret", "Example Fizz", "Example Pedro"];
+    expect(sortWines(wines, "price-desc").map((wine) => wine.name)).toEqual(high);
+    expect(sortWines(wines, "price-asc").map((wine) => wine.name)).toEqual(low);
+    expect(sortWines(wines, "name").map((wine) => wine.name)).toEqual([
+      "Example Blanc",
+      "Example Claret",
+      "Example Fizz",
+      "Example Gift",
+      "Example Orange",
+      "Example Pedro",
+      "Example Pinot",
+      "Example Rosé",
+    ]);
+    expect(wines.map((wine) => wine.name)).toEqual(order);
+    const total = cellarValue(wines);
+    expect(cellarValue(sortWines(wines, "price-desc"))).toEqual(total);
+    expect(cellarValue(sortWines(wines, "price-asc"))).toEqual(total);
+    expect(cellarValue(sortWines(wines, "name"))).toEqual(total);
+    expect(sortWines(winesIn(wines, "red"), "price-desc").map((wine) => wine.name)).toEqual(["Example Claret", "Example Pinot"]);
+    expect(sortWines(winesIn(wines, "red", "Boxed"), "price-asc").map((wine) => wine.name)).toEqual(["Example Pinot"]);
+    expect(cellarValue(winesIn(wines, "red", "Boxed"))).toEqual(cellarValue(sortWines(winesIn(wines, "red", "Boxed"), "name")));
   });
 });
