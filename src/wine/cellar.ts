@@ -47,16 +47,61 @@ export function bottleLabel(count: number): string {
   return count === 1 ? "1 bottle" : `${count} bottles`;
 }
 
+function formatPounds(pounds: number): string {
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency: "GBP",
+    minimumFractionDigits: Number.isInteger(pounds) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(pounds);
+}
+
 export function priceLabel(wine: Wine): string {
-  if (wine.pricePounds !== null) {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: "GBP",
-      minimumFractionDigits: Number.isInteger(wine.pricePounds) ? 0 : 2,
-      maximumFractionDigits: 2,
-    }).format(wine.pricePounds);
-  }
+  if (wine.pricePounds !== null) return formatPounds(wine.pricePounds);
   return wine.priceText;
+}
+
+export type CellarValue = {
+  /** Total in pence. £12.50 is 1250. */
+  pence: number;
+  /** Bottles on wines that have no numeric price. */
+  unpricedBottles: number;
+  /** Wines that have no numeric price. */
+  unpricedWines: number;
+};
+
+/**
+ * Price times bottles, for wines that have a numeric price.
+ * A blank or non-numeric price is left out. Null when nothing is priced.
+ */
+export function cellarValue(wines: Wine[]): CellarValue | null {
+  let pence = 0;
+  let priced = 0;
+  let unpricedBottles = 0;
+  let unpricedWines = 0;
+  for (const wine of wines) {
+    if (wine.pricePounds === null || !Number.isFinite(wine.pricePounds)) {
+      unpricedWines += 1;
+      unpricedBottles += wine.bottles;
+      continue;
+    }
+    priced += 1;
+    pence += Math.round(wine.pricePounds * 100) * wine.bottles;
+  }
+  if (priced === 0) return null;
+  return { pence, unpricedBottles, unpricedWines };
+}
+
+export function formatCellarValue(pence: number): string {
+  return formatPounds(pence / 100);
+}
+
+/** How much of the cellar the total leaves out. Empty when every wine has a price. */
+export function cellarValueNote(value: CellarValue): string {
+  if (value.unpricedBottles > 0) return `${bottleLabel(value.unpricedBottles)} not included`;
+  if (value.unpricedWines === 1) return "1 wine not included";
+  if (value.unpricedWines > 1) return `${value.unpricedWines} wines not included`;
+  return "";
 }
 
 /** Sherry is dessert. There is no separate sherry filter. */

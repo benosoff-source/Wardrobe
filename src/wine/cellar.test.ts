@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { bottleLabel, changeStock, colourOf, labelPaths, locationOf, parseCellar, priceLabel, serializeCellar, winesIn } from "./cellar";
+import {
+  bottleLabel,
+  cellarValue,
+  cellarValueNote,
+  changeStock,
+  colourOf,
+  formatCellarValue,
+  labelPaths,
+  locationOf,
+  parseCellar,
+  priceLabel,
+  serializeCellar,
+  winesIn,
+} from "./cellar";
 
 describe("cellar", () => {
   it("reads short details and keeps producer and grape notes", () => {
@@ -108,6 +121,60 @@ describe("cellar", () => {
       location: "",
     });
     expect(labelPaths(saved)).toEqual([]);
+  });
+
+  it("sums each priced bottle and leaves a blank price out", () => {
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Claret", price: 24, bottles: 3, colour: "red" },
+        { name: "Example Blanc", price: "18.50", bottles: 2, colour: "white" },
+        { name: "Example Fizz", price: "", bottles: 4, colour: "sparkling" },
+        { name: "Example Pedro", price: "about twenty", bottles: 1, colour: "dessert" },
+        { name: "Example Rosé", price: 12, bottles: 0, colour: "rosé" },
+      ],
+    });
+    const value = cellarValue(cellar.wines);
+    expect(value).toEqual({ pence: 10900, unpricedBottles: 5, unpricedWines: 2 });
+    expect(formatCellarValue(value!.pence)).toBe("£109");
+    expect(cellarValueNote(value!)).toBe("5 bottles not included");
+    expect(cellarValueNote({ pence: 2400, unpricedBottles: 1, unpricedWines: 1 })).toBe("1 bottle not included");
+  });
+
+  it("does not invent a total when no wine has a price", () => {
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Claret", price: "", bottles: 4 },
+        { name: "Example Blanc", bottles: 1 },
+        { name: "Example Fizz", price: "about twenty", bottles: 2 },
+      ],
+    });
+    expect(cellar.wines.every((wine) => wine.pricePounds === null)).toBe(true);
+    expect(cellarValue(cellar.wines)).toBeNull();
+    expect(cellarValue([])).toBeNull();
+  });
+
+  it("names an unpriced wine when it has no bottles to count", () => {
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Claret", price: 10, bottles: 1 },
+        { name: "Example Blanc", price: "", bottles: 0 },
+        { name: "Example Fizz", price: "", bottles: 0 },
+      ],
+    });
+    const value = cellarValue(cellar.wines);
+    expect(value).toEqual({ pence: 1000, unpricedBottles: 0, unpricedWines: 2 });
+    expect(formatCellarValue(1000)).toBe("£10");
+    expect(cellarValueNote(value!)).toBe("2 wines not included");
+    expect(cellarValueNote({ pence: 0, unpricedBottles: 0, unpricedWines: 1 })).toBe("1 wine not included");
+    expect(cellarValueNote({ pence: 2400, unpricedBottles: 0, unpricedWines: 0 })).toBe("");
+  });
+
+  it("keeps a real zero price in the total", () => {
+    const cellar = parseCellar({
+      wines: [{ name: "Example Claret", price: 0, bottles: 2 }],
+    });
+    expect(cellarValue(cellar.wines)).toEqual({ pence: 0, unpricedBottles: 0, unpricedWines: 0 });
+    expect(formatCellarValue(1850)).toBe("£18.50");
   });
 
   it("stores one location and filters it apart from colour", () => {
