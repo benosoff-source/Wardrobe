@@ -1,8 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { downloadIcs, monthMatrix } from "../life/calendar";
-import { diaryNudge, savedOutfits, type DiaryEntry, type SavedLook } from "../life/looks";
+import { clearScheduledDay, diaryNudge, savedOutfits, scheduleLook, type DiaryEntry, type SavedLook } from "../life/looks";
 import { londonToday } from "../life/london";
-import { addDays } from "../life/plan";
 import { displayName } from "../logic/outfit";
 import type { Item } from "../data/wardrobe";
 import { Figure, type FigureLook } from "./Figure";
@@ -24,6 +23,7 @@ type SavesApi = {
   startEdit: (look: SavedLook) => void;
   duplicate: (look: SavedLook) => void;
   schedule: (look: SavedLook, date: string) => void;
+  clearDay: (look: SavedLook) => void;
   remove: (id: string) => void;
   load: (look: SavedLook) => void;
   describe: (look: SavedLook) => LookDetail;
@@ -45,12 +45,14 @@ function scheduledWhen(date: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!match) return date;
   const value = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return new Intl.DateTimeFormat("en-GB", {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",
     timeZone: "UTC",
-  }).format(value);
+  }).formatToParts(value);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+  return [part("weekday"), part("day"), part("month")].filter(Boolean).join(" ");
 }
 
 function revealOutfit() {
@@ -120,12 +122,11 @@ export function SavesProvider({
 
   const schedule = (look: SavedLook, date: string) => {
     if (!date) return;
-    onSave({
-      ...look,
-      kind: "dated",
-      date,
-      updatedAt: new Date().toISOString(),
-    });
+    onSave(scheduleLook(look, date));
+  };
+
+  const clearDay = (look: SavedLook) => {
+    onSave(clearScheduledDay(look));
   };
 
   const duplicate = (look: SavedLook) => {
@@ -151,6 +152,7 @@ export function SavesProvider({
     requestSave,
     startEdit,
     schedule,
+    clearDay,
     duplicate,
     remove: onDelete,
     load: onLoad,
@@ -253,7 +255,7 @@ function OutfitGroup({
           <OutfitTile key={look.id} look={look} open={viewing === look.id} onView={() => onView(viewing === look.id ? null : look.id)} />
         ))}
       </div>
-      {open ? <TileActions look={open} /> : null}
+      {open ? <TileActions key={open.id} look={open} /> : null}
     </div>
   );
 }
@@ -287,10 +289,12 @@ function OutfitTile({ look, open, onView }: { look: SavedLook; open: boolean; on
 function TileActions({ look }: { look: SavedLook }) {
   const api = useSaves();
   const detail = api.describe(look);
-  const today = londonToday();
-  const [scheduling, setScheduling] = useState(false);
-  const [pickDate, setPickDate] = useState(false);
-  const [date, setDate] = useState(look.date ?? addDays(today, 1));
+  const [picking, setPicking] = useState(false);
+  const [date, setDate] = useState(look.date ?? londonToday());
+  const openPicker = () => {
+    setDate(look.date ?? londonToday());
+    setPicking((value) => !value);
+  };
   return (
     <div className="outfit-schedule">
       <div className="outfit-actions action-bar">
@@ -300,9 +304,21 @@ function TileActions({ look }: { look: SavedLook }) {
         <button type="button" className="btn btn-quiet" onClick={() => api.duplicate(look)}>
           Duplicate
         </button>
-        <button type="button" className="btn btn-quiet" aria-expanded={scheduling} onClick={() => setScheduling((value) => !value)}>
-          Schedule
+        <button type="button" className="btn btn-quiet" aria-expanded={picking} onClick={openPicker}>
+          {look.date ? "Change day" : "Schedule"}
         </button>
+        {look.date ? (
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              api.clearDay(look);
+              setPicking(false);
+            }}
+          >
+            Remove day
+          </button>
+        ) : null}
         {look.date ? (
           <button
             type="button"
@@ -311,7 +327,7 @@ function TileActions({ look }: { look: SavedLook }) {
               downloadIcs(`${look.id}.ics`, [
                 {
                   uid: `${look.id}@life-data`,
-                  date: look.date ?? today,
+                  date: look.date ?? londonToday(),
                   start: "07:00",
                   end: "07:30",
                   summary: look.name,
@@ -327,30 +343,21 @@ function TileActions({ look }: { look: SavedLook }) {
           Delete
         </button>
       </div>
-      {scheduling ? (
-        <div className="chip-row" role="group" aria-label="Schedule">
-          <button type="button" className="filter-chip" onClick={() => api.schedule(look, addDays(londonToday(), 1))}>
-            Tomorrow morning
-          </button>
-          <button type="button" className="filter-chip" aria-pressed={pickDate} onClick={() => setPickDate((value) => !value)}>
-            A specific date
-          </button>
-        </div>
-      ) : null}
-      {scheduling && pickDate ? (
+      {picking ? (
         <form
           className="look-form"
           onSubmit={(event) => {
             event.preventDefault();
             api.schedule(look, date);
+            setPicking(false);
           }}
         >
           <label className="field">
-            <span>Date</span>
+            <span>Day</span>
             <input type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
           </label>
           <button type="submit" className="btn btn-primary">
-            Set date
+            Set day
           </button>
         </form>
       ) : null}

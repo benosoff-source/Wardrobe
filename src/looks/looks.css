@@ -35,7 +35,8 @@ html[data-look] .outfit-tile-more,
 html[data-look] .wine-row,
 html[data-look] .wine-label,
 html[data-look] .wine-stock button,
-html[data-look] .wine-sheet {
+html[data-look] .wine-sheet,
+html[data-look] .wine-total {
   border-radius: 0;
   box-shadow: none;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { savedOutfits, type SavedLook } from "./looks";
+import { clearScheduledDay, parseLooks, savedOutfits, scheduleLook, type SavedLook } from "./looks";
 
 function look(partial: Partial<SavedLook> & Pick<SavedLook, "id" | "kind">): SavedLook {
   return {
@@ -40,5 +40,65 @@ describe("saved outfits", () => {
     expect(saved.map((item) => item.id)).toEqual(["newer", "friday", "older"]);
     expect(saved.find((item) => item.id === "friday")?.date).toBe("2026-12-11");
     expect(saved.find((item) => item.id === "friday")?.kind).toBe("dated");
+  });
+
+  it("reads an older looks file without dropping outfits, clothes, or a scheduled day", () => {
+    const office = {
+      id: "office",
+      name: "Office",
+      kind: "dated",
+      date: "2026-12-01",
+      profile: "ben",
+      group: "work",
+      trouserId: "black-herringbone",
+      teeId: "tee-black",
+      knitId: null,
+      knitSkipped: true,
+      fleeceId: null,
+      fleeceSkipped: true,
+      coatId: null,
+      coatSkipped: true,
+      hatId: null,
+      hatSkipped: true,
+      shoeId: "shoes-vivos",
+      sockId: "sock-navy",
+      createdAt: "2026-11-30T22:00:00.000Z",
+      updatedAt: "2026-11-30T22:00:00.000Z",
+      note: "from the old file",
+    };
+    const weekend = { ...office, id: "weekend", name: "Weekend", kind: "kept", date: null, note: "kept as well" };
+    const parsed = parseLooks(JSON.stringify({ schema: 1, updatedAt: office.updatedAt, looks: [office, weekend] }));
+    expect(parsed.looks).toHaveLength(2);
+    expect(parsed.looks[0]).toMatchObject({
+      id: "office",
+      date: "2026-12-01",
+      kind: "dated",
+      trouserId: "black-herringbone",
+      sockId: "sock-navy",
+      note: "from the old file",
+    });
+    expect(parsed.looks[1]).toMatchObject({ id: "weekend", date: null, kind: "kept", teeId: "tee-black" });
+
+    const scheduled = scheduleLook(parsed.looks[1], "2026-12-18", "2026-12-09T12:00:00.000Z");
+    expect(scheduled).toMatchObject({
+      id: "weekend",
+      name: "Weekend",
+      kind: "dated",
+      date: "2026-12-18",
+      trouserId: "black-herringbone",
+      shoeId: "shoes-vivos",
+      note: "kept as well",
+      updatedAt: "2026-12-09T12:00:00.000Z",
+    });
+
+    const cleared = clearScheduledDay(parsed.looks[0], "2026-12-09T12:00:00.000Z");
+    expect(cleared).toMatchObject({
+      id: "office",
+      kind: "kept",
+      date: null,
+      trouserId: "black-herringbone",
+      sockId: "sock-navy",
+      note: "from the old file",
+    });
   });
 });

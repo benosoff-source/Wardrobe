@@ -25,6 +25,13 @@ import {
   isPatterned,
   reconcile,
   shoeChoices,
+  suggestedCoats,
+  suggestedFleeces,
+  suggestedHats,
+  suggestedKnits,
+  suggestedShoes,
+  suggestedSocks,
+  suggestedTees,
   skippedLine,
   sockChoices,
   trouserShape,
@@ -894,6 +901,108 @@ describe("colour rules", () => {
     const overCream = fleeceChoices(edwin, creamTee, null).map((item) => item.id);
     expect(overCream).toContain("fleece-cream");
     expect(overWhite.indexOf("fleece-cream")).toBeLessThan(overCream.indexOf("fleece-cream"));
+  });
+
+  it("keeps the piece an outfit was started from, including the light blue denim jacket", () => {
+    const denim = JACKETS.find((item) => item.id === "jacket-light-blue-denim")!;
+    const white = TEES.find((item) => item.id === "tee-white")!;
+    const grey = KNITS.find((item) => item.id === "knit-grey")!;
+    const blank = (group: PairGroup): Worn => ({
+      trousers: null,
+      tee: null,
+      knit: null,
+      fleece: null,
+      coat: null,
+      hat: null,
+      shoe: null,
+      sock: null,
+      group,
+    });
+    const picked = (worn: Worn, extra: Partial<OutfitSelection> = {}): OutfitSelection => ({
+      trousers: worn.trousers,
+      tee: worn.tee,
+      knit: worn.knit,
+      knitSkipped: false,
+      fleece: worn.fleece,
+      fleeceSkipped: false,
+      coat: worn.coat,
+      coatSkipped: false,
+      hat: worn.hat,
+      hatSkipped: false,
+      shoe: worn.shoe,
+      sock: worn.sock,
+      group: worn.group,
+      ...extra,
+    });
+
+    const aroundDenim: Worn = { ...blank("work"), trousers: herringbone, tee: white, fleece: denim };
+    const dropped = reconcile(picked({ ...aroundDenim, knit: grey }));
+    expect(dropped.fleece).toBeNull();
+    expect(dropped.knit?.id).toBe("knit-grey");
+
+    const held = reconcile(picked({ ...aroundDenim, knit: grey }), denim, grey);
+    expect(held.fleece?.id).toBe("jacket-light-blue-denim");
+    expect(held.knit).toBeNull();
+    expect(held.tee?.id).toBe("tee-white");
+    expect(held.trousers?.id).toBe("black-herringbone");
+
+    const knits = suggestedKnits(aroundDenim, denim);
+    expect(knits.map((item) => item.id)).not.toContain("knit-grey");
+    expect(knits.length).toBeGreaterThan(0);
+    for (const knit of knits) {
+      const next = reconcile(picked({ ...aroundDenim, knit }), denim, knit);
+      expect(next.fleece?.id, knit.id).toBe(denim.id);
+      expect(next.knit?.id, knit.id).toBe(knit.id);
+      expect(next.tee?.id, knit.id).toBe(white.id);
+    }
+
+    const fromTrousers = suggestedKnits({ ...blank("work"), trousers: herringbone, tee: white }, herringbone);
+    expect(fromTrousers.map((item) => item.id)).toEqual(
+      suggestedKnits({ ...blank("work"), trousers: herringbone, tee: white }).map((item) => item.id),
+    );
+    expect(fromTrousers.map((item) => item.id)).toContain("knit-grey");
+
+    const oatmeal = KNITS.find((item) => item.id === "knit-oatmeal")!;
+    const cream = TEES.find((item) => item.id === "tee-cream")!;
+    const fromKnit: Worn = { ...blank("off-duty"), knit: oatmeal };
+    expect(suggestedTees(fromKnit, oatmeal).map((item) => item.id)).not.toContain("tee-cream");
+    const jumperStays = reconcile(picked({ ...fromKnit, tee: cream }), oatmeal, cream);
+    expect(jumperStays.knit?.id).toBe("knit-oatmeal");
+    expect(jumperStays.tee).toBeNull();
+
+    const boots = SHOES.find((item) => item.id === "shoes-boots")!;
+    const fromShoes: Worn = { ...blank("off-duty"), shoe: boots };
+    for (const trousers of trouserChoices("off-duty", fromShoes, boots)) {
+      const next = reconcile(picked({ ...fromShoes, trousers }), boots, trousers);
+      expect(next.shoe?.id, trousers.id).toBe(boots.id);
+      expect(next.trousers?.id, trousers.id).toBe(trousers.id);
+    }
+
+    const orange = HATS.find((item) => item.id === "hat-orange")!;
+    const fromHat: Worn = { ...blank("off-duty"), hat: orange, trousers: edwin };
+    for (const knit of suggestedKnits(fromHat, orange)) {
+      const next = reconcile(picked({ ...fromHat, knit }), orange, knit);
+      expect(next.hat?.id, knit.id).toBe(orange.id);
+      expect(next.knit?.id, knit.id).toBe(knit.id);
+    }
+
+    let worn: Worn = { ...blank("off-duty"), fleece: denim };
+    const firstTrousers = trouserChoices("off-duty", worn, denim)[0];
+    expect(firstTrousers).toBeTruthy();
+    worn = { ...worn, trousers: firstTrousers };
+    const firstTee = suggestedTees(worn, denim)[0];
+    expect(firstTee).toBeTruthy();
+    worn = { ...worn, tee: firstTee };
+    const firstKnit = suggestedKnits(worn, denim)[0];
+    expect(firstKnit).toBeTruthy();
+    const built = reconcile(picked({ ...worn, knit: firstKnit }), denim, firstKnit);
+    expect(built.fleece?.id).toBe(denim.id);
+    expect(built.knit?.id).toBe(firstKnit.id);
+    expect(suggestedFleeces(worn, denim).map((item) => item.id)).toContain(denim.id);
+    expect(suggestedCoats(worn, denim).length).toBeGreaterThan(0);
+    expect(suggestedHats({ ...worn, knit: firstKnit }, denim).length).toBeGreaterThan(0);
+    expect(suggestedShoes({ ...worn, knit: firstKnit }, denim).length).toBeGreaterThan(0);
+    expect(suggestedSocks({ ...worn, knit: firstKnit, shoe: boots }, denim).suggested.length).toBeGreaterThan(0);
   });
 
   it("drops the Brisbane loafers for lounge pairs but still offers shoes", () => {

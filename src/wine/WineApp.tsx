@@ -4,8 +4,11 @@ import {
   WINE_COLOURS,
   WINE_LOCATIONS,
   bottleLabel,
+  cellarValue,
+  cellarValueNote,
   changeStock,
   colourLabel,
+  formatCellarValue,
   labelPathOf,
   locationOf,
   priceLabel,
@@ -77,6 +80,7 @@ export function WineApp() {
         <>
           <div className="wine-head">
             <h2 className="step-title">Cellar</h2>
+            <CellarTotal wines={wines} />
           </div>
           <div className="filter-bar wine-filters" role="group" aria-label="Colour">
             <FilterChip label="All" pressed={filter === "all"} onClick={() => setFilter("all")} />
@@ -161,6 +165,21 @@ export function WineApp() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+function CellarTotal({ wines }: { wines: Wine[] }) {
+  const value = cellarValue(wines);
+  if (!value) return null;
+  const note = cellarValueNote(value);
+  return (
+    <div className="wine-total" data-cellar-total={formatCellarValue(value.pence)}>
+      <div className="wine-total-row">
+        <span>Cellar value</span>
+        <strong>{formatCellarValue(value.pence)}</strong>
+      </div>
+      {note ? <p className="wine-total-gap">{note}</p> : null}
+    </div>
   );
 }
 
