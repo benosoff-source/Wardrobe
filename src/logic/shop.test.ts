@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HATS, KNITS, SHOES, SOCKS, TEES, TROUSERS, type Item, type Trouser } from "../data/wardrobe";
 import { trouserShape } from "./outfit";
 import { familyOf, liveWardrobe, lookFits, shoppingInsights, type ShopSource } from "./shop";
+import { parseShop, reconcileShop, resolveLook, shopSignature } from "./shopList";
 
 const shirt = /\b(shirts?|oxfords?|button-downs?|overshirts?)\b/i;
 
@@ -126,6 +127,79 @@ describe("shopping insights", () => {
       ],
     };
     expect(shoppingInsights(filled)).toEqual([]);
+  });
+
+  it("splits a wide reach from a strong match, and keeps the list line short", () => {
+    const versatile = insights.filter((item) => item.group === "versatile").map((item) => item.id);
+    const matches = insights.filter((item) => item.group === "match").map((item) => item.id);
+    expect(versatile).toEqual(["colour-teal", "pattern-check", "pattern-stripe"]);
+    expect(matches).toEqual(["trousers-camel", "pattern-cable"]);
+    for (const item of insights) {
+      expect(item.line.length, item.id).toBeLessThan(120);
+      expect(item.line.startsWith("With "), item.id).toBe(true);
+      expect(item.why.length, item.id).toBeGreaterThan(item.line.length);
+    }
+    for (const item of insights.filter((entry) => entry.group === "match")) {
+      expect(item.look.trousers, item.id).toBeTruthy();
+    }
+  });
+
+  it("keeps an ongoing list, and marks an ordered piece as on the way", () => {
+    const first = reconcileShop([], liveWardrobe(), "2026-12-09T00:00:00.000Z");
+    expect(first.map((item) => item.id)).toEqual(insights.map((item) => item.id));
+    expect(first.every((item) => item.status === "open" && item.addedAt === "2026-12-09T00:00:00.000Z")).toBe(true);
+    const again = reconcileShop(first, liveWardrobe(), "2026-12-10T00:00:00.000Z");
+    expect(shopSignature(again)).toBe(shopSignature(first));
+    expect(again.map((item) => item.addedAt)).toEqual(first.map((item) => item.addedAt));
+
+    const orderedKnit: Item = {
+      id: "knit-ms-cable",
+      name: "M&S cable roll neck",
+      color: "#EFE6D2",
+      colorName: "Cream",
+      texture: "cable",
+      arriving: true,
+    };
+    const ordered = reconcileShop(first, { ...liveWardrobe(), knits: [...KNITS, orderedKnit] }, "2026-12-10T00:00:00.000Z");
+    const cable = ordered.find((item) => item.id === "pattern-cable");
+    expect(cable?.status).toBe("covered");
+    expect(cable?.onTheWay).toBe(true);
+    expect(cable?.coveredBy).toBe("M&S cable roll neck");
+    expect(ordered.filter((item) => item.status === "open").map((item) => item.id)).not.toContain("pattern-cable");
+    expect(shoppingInsights({ ...liveWardrobe(), knits: [...KNITS, orderedKnit] }).map((item) => item.id)).not.toContain("pattern-cable");
+
+    const bought = { ...orderedKnit, arriving: undefined };
+    const owned = reconcileShop(first, { ...liveWardrobe(), knits: [...KNITS, bought] }, "2026-12-10T00:00:00.000Z");
+    expect(owned.find((item) => item.id === "pattern-cable")?.status).toBe("covered");
+    expect(owned.find((item) => item.id === "pattern-cable")?.onTheWay).toBe(false);
+
+    const round = parseShop(`${JSON.stringify({ schema: 1, updatedAt: "2026-12-09T00:00:00.000Z", suggestions: first }, null, 2)}\n`);
+    expect(round.suggestions.map((item) => item.id)).toEqual(first.map((item) => item.id));
+    expect(resolveLook(first[0])?.trousers.id).toBe(insights[0].look.trousers.id);
+  });
+
+  it("adds a new gap without forgetting when the earlier ones were added", () => {
+    const edwin = find(TROUSERS, "edwin-jeans");
+    const small: ShopSource = {
+      trousers: [edwin],
+      tees: [find(TEES, "tee-white"), find(TEES, "tee-black"), find(TEES, "tee-blue")],
+      knits: [],
+      mid: [],
+      coats: [],
+      hats: [find(HATS, "hat-yankees")],
+      shoes: [find(SHOES, "shoes-vivos")],
+      socks: [find(SOCKS, "sock-navy")],
+    };
+    const early = reconcileShop([], small, "2026-12-01T00:00:00.000Z");
+    expect(early.some((item) => item.id === "colour-teal")).toBe(true);
+    const later = reconcileShop(early, liveWardrobe(), "2026-12-09T00:00:00.000Z");
+    expect(later.find((item) => item.id === "colour-teal")?.addedAt).toBe("2026-12-01T00:00:00.000Z");
+    expect(later.some((item) => item.addedAt === "2026-12-09T00:00:00.000Z" && item.status === "open")).toBe(true);
+  });
+
+  it("does not include the ordered M&S cream cable in the wardrobe", () => {
+    expect([...KNITS, ...TEES, ...TROUSERS, ...HATS].some((item) => /cable roll neck/i.test(item.name))).toBe(false);
+    expect(KNITS.some((item) => item.arriving)).toBe(false);
   });
 
   it("does not count the Yankees logo as the red you already own", () => {

@@ -63,16 +63,22 @@ export type ShopLook = {
 
 export type ShopKind = "colour" | "pattern" | "garment";
 
+/** Works with many owned pieces, or a strong outfit with a few of them. */
+export type ShopGroup = "versatile" | "match";
+
 export type ShopSuggestion = {
   id: string;
   title: string;
   kind: ShopKind;
+  group: ShopGroup;
   why: string;
+  /** One line for the list. The longer why waits until the suggestion is opened. */
+  line: string;
   piece: Item;
   look: ShopLook;
+  /** Owned pieces this suggestion can legally sit with. */
+  reach: number;
 };
-
-const MAX = 5;
 
 const POPS: Array<{ family: string; title: string; color: string; colorName: string; pop: Item["pop"] }> = [
   { family: "orange", title: "Orange chunky roll neck", color: "#D2691E", colorName: "Orange", pop: "orange" },
@@ -183,6 +189,11 @@ function companions(look: ShopLook, piece: Item): string[] {
   return items.map((item) => item.name);
 }
 
+function brief(look: ShopLook, piece: Item): string {
+  const names = companions(look, piece).slice(0, 3);
+  return names.length ? `With ${the(names)}` : "";
+}
+
 function the(names: string[]): string {
   return join(names.map((name) => `the ${name}`));
 }
@@ -263,8 +274,9 @@ function sockRank(sock: Sock, shoe: Item | null, piece: Item): number {
   return score;
 }
 
-function bestLook(source: ShopSource, piece: Item, role: "knit" | "trousers", bias: HatBias): ShopLook | null {
+function bestLook(source: ShopSource, piece: Item, role: "knit" | "trousers", bias: HatBias): { look: ShopLook | null; scores: Map<string, number> } {
   const trousers = role === "trousers" ? [piece as Trouser] : [...offDuty(source.trousers)].sort((a, b) => trouserRank(b, piece) - trouserRank(a, piece)).slice(0, 8);
+  const scores = new Map<string, number>();
   let best: { look: ShopLook; score: number } | null = null;
   for (const pair of trousers) {
     const knits = role === "knit" ? [piece] : [...source.knits].sort((a, b) => knitRank(pair, b) - knitRank(pair, a)).slice(0, 4);
@@ -292,6 +304,8 @@ function bestLook(source: ShopSource, piece: Item, role: "knit" | "trousers", bi
                 (hat ? hatRank(hat, pair, tee, knit, bias, piece) : 0) +
                 (shoe ? shoeScore(pair, shoe, "off-duty") : 0) +
                 (sock ? sockRank(sock, shoe, piece) : 0);
+              const previous = scores.get(pair.id) ?? Number.NEGATIVE_INFINITY;
+              if (score > previous) scores.set(pair.id, score);
               if (!best || score > best.score) best = { look, score };
             }
           }
@@ -299,7 +313,31 @@ function bestLook(source: ShopSource, piece: Item, role: "knit" | "trousers", bi
       }
     }
   }
-  return best?.look ?? null;
+  return { look: best?.look ?? null, scores };
+}
+
+/**
+ * Many partners and no standout outfit: versatile.
+ * A clear best outfit, or only a few partners: a strong match, and the outfit is shown.
+ */
+/** A strong match uses a coloured piece he already owns. Otherwise a wide reach is the versatile group. */
+function isStrongMatch(look: ShopLook, piece: Item): boolean {
+  if (look.trousers.id !== piece.id && isStrong(look.trousers)) return true;
+  if (look.knit && look.knit.id !== piece.id && isStrong(look.knit)) return true;
+  if (look.hat && isStrong(look.hat) && familyOf(look.hat) !== familyOf(piece)) return true;
+  return false;
+}
+
+function groupFor(reach: number, look: ShopLook, piece: Item): ShopGroup {
+  if (isStrongMatch(look, piece)) return "match";
+  if (reach >= 4) return "versatile";
+  return "match";
+}
+
+function partnerReach(source: ShopSource, piece: Item, role: "knit" | "trousers", scores: Map<string, number>): number {
+  if (role === "knit") return scores.size;
+  const trousers = piece as Trouser;
+  return [...source.knits, ...source.tees, ...source.mid].filter((item) => !/\bshirts?\b/i.test(item.name) && fits(trousers, [item])).length;
 }
 
 function otherTrousers(source: ShopSource, look: ShopLook, piece: Item): Trouser[] {
@@ -325,9 +363,20 @@ function knitItem(id: string, name: string, color: string, colorName: string, te
 function suggestKnit(source: ShopSource, id: string, title: string, piece: Item, kind: ShopKind, bias: HatBias, why: (look: ShopLook) => string): ShopSuggestion | null {
   if (/\b(shirts?|oxfords?|button-downs?|overshirts?)\b/i.test(title)) return null;
   if (!/chunky roll neck/i.test(title)) return null;
-  const look = bestLook(source, piece, "knit", bias);
-  if (!look) return null;
-  return { id, title, kind, why: why(look), piece, look };
+  const found = bestLook(source, piece, "knit", bias);
+  if (!found.look) return null;
+  const reach = partnerReach(source, piece, "knit", found.scores);
+  return {
+    id,
+    title,
+    kind,
+    group: groupFor(reach, found.look, piece),
+    why: why(found.look),
+    line: brief(found.look, piece),
+    piece,
+    look: found.look,
+    reach,
+  };
 }
 
 function colourSuggestions(source: ShopSource): ShopSuggestion[] {
@@ -344,7 +393,6 @@ function colourSuggestions(source: ShopSource): ShopSuggestion[] {
       return `${where}${teal} A chunky roll neck in this colour goes with ${the(companions(look, piece))}.${areaNote(look, piece)}${alsoLine}`;
     });
     if (suggestion) found.push(suggestion);
-    if (found.length === 2) break;
   }
   return found;
 }
@@ -361,8 +409,10 @@ function camelSuggestion(source: ShopSource): ShopSuggestion | null {
     caption: "Straight leg, inside the shoulder.",
   };
   if (trouserShape(piece) !== "slim") return null;
-  const look = bestLook(source, piece, "trousers", "yankees");
-  if (!look) return null;
+  const found = bestLook(source, piece, "trousers", "yankees");
+  if (!found.look) return null;
+  const look = found.look;
+  const reach = partnerReach(source, piece, "trousers", found.scores);
   const creams = [...source.tees, ...source.knits, ...source.mid].filter((item) => familyOf(item) === "cream");
   const have = creams.length ? ` White, cream and oatmeal are already in ${the(creams.map((item) => item.name))}.` : "";
   const yankees = look.hat?.id === "hat-yankees" ? " The Yankees cap is cream: the small red logo is not a red accent." : "";
@@ -370,8 +420,11 @@ function camelSuggestion(source: ShopSource): ShopSuggestion | null {
     id: "trousers-camel",
     title: piece.name,
     kind: "garment",
+    group: groupFor(reach, look, piece),
     piece,
     look,
+    reach,
+    line: brief(look, piece),
     why: `There are no camel or stone trousers.${have} A straight leg stays inside the shoulder. They go with ${the(companions(look, piece))}.${areaNote(look, piece)}${yankees}`,
   };
 }
@@ -456,13 +509,26 @@ function stripeSuggestion(source: ShopSource): ShopSuggestion | null {
   });
 }
 
+/** An owned or ordered piece that already fills this gap. Arriving counts. */
+export function coveringItem(id: string, source: ShopSource): Item | null {
+  const cloth = pieces(source).filter(substantial);
+  if (id.startsWith("colour-")) {
+    const family = id.slice("colour-".length);
+    return cloth.find((item) => familyOf(item) === family) ?? null;
+  }
+  if (id === "trousers-camel") return source.trousers.find((item) => familyOf(item) === "cream") ?? null;
+  if (id === "pattern-check") return cloth.find((item) => isPatterned(item)) ?? null;
+  if (id === "pattern-cable") return cloth.find((item) => item.texture === "cable" || /cable/i.test(`${item.name} ${item.colorName}`)) ?? null;
+  if (id === "pattern-stripe") return cloth.find((item) => item.texture === "stripe" || /\bstripes?\b/i.test(`${item.name} ${item.colorName}`)) ?? null;
+  return null;
+}
+
 export function shoppingInsights(source: ShopSource = liveWardrobe()): ShopSuggestion[] {
   const suggestions = [...colourSuggestions(source)];
   const camel = camelSuggestion(source);
   if (camel) suggestions.push(camel);
   for (const extra of [checkSuggestion(source), cableSuggestion(source), stripeSuggestion(source)]) {
-    if (suggestions.length >= MAX) break;
     if (extra) suggestions.push(extra);
   }
-  return suggestions.slice(0, MAX);
+  return suggestions;
 }
