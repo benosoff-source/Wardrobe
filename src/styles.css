@@ -1194,6 +1194,19 @@ h3 {
 }
 
 .layout-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.recipe-poster { display: flex; flex-direction: column; gap: 14px; }
+.recipe-poster .recipe-card img, .recipe-poster .recipe-fallback { aspect-ratio: 16 / 9; }
+.recipe-dense { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.recipe-dense .recipe-card-body { padding: 6px 8px 8px; }
+.recipe-dense .tile-note { display: none; }
+.recipe-dense .tile-name { font-size: 13px; }
+@media (min-width: 740px) {
+  .recipe-dense { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.recipe-magazine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.recipe-magazine .recipe-card:first-child { grid-column: 1 / -1; }
+.recipe-magazine .recipe-card:first-child img,
+.recipe-magazine .recipe-card:first-child .recipe-fallback { aspect-ratio: 16 / 9; }
 .recipe-names, .recipe-lines, .recipe-index, .recipe-contents, .recipe-chapter { display: flex; flex-direction: column; }
 .recipe-name, .recipe-line, .chapter-row {
   appearance: none;

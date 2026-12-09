@@ -154,7 +154,7 @@ function stars(rating: number): string {
   return "★".repeat(rating);
 }
 
-type LibraryLayout = "cards" | "names" | "lines" | "chapters" | "index";
+type LibraryLayout = "cards" | "poster" | "dense" | "magazine" | "lines" | "chapters";
 
 const CHAPTER_ORDER = ["Starter", "Main", "Side", "Dessert", "Baking", "Sauce"];
 const CHAPTER_TITLE: Record<string, string> = {
@@ -212,30 +212,6 @@ function RecipeCard({ recipe, photo, open, onOpen }: { recipe: Recipe; photo: st
         ) : null}
       </span>
     </button>
-  );
-}
-
-function RecipeIndex({ recipes, selectedId, onOpen }: { recipes: Recipe[]; selectedId: string; onOpen: (id: string) => void }) {
-  const letters = new Map<string, Recipe[]>();
-  for (const recipe of [...recipes].sort((a, b) => a.name.localeCompare(b.name))) {
-    const letter = recipe.name.trim().slice(0, 1).toUpperCase() || "·";
-    const list = letters.get(letter) ?? [];
-    list.push(recipe);
-    letters.set(letter, list);
-  }
-  return (
-    <div className="recipe-index">
-      {[...letters.entries()].map(([letter, items]) => (
-        <section key={letter}>
-          <h3>{letter}</h3>
-          {items.map((recipe) => (
-            <button key={recipe.id} type="button" className={recipe.id === selectedId ? "recipe-name is-open" : "recipe-name"} onClick={() => onOpen(recipe.id)}>
-              {recipe.name}
-            </button>
-          ))}
-        </section>
-      ))}
-    </div>
   );
 }
 
@@ -390,10 +366,11 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
         {(
           [
             ["cards", "Cards"],
-            ["names", "Names"],
+            ["poster", "Poster"],
+            ["dense", "Dense"],
+            ["magazine", "Magazine"],
             ["lines", "Lines"],
             ["chapters", "Chapters"],
-            ["index", "Index"],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" className="filter-chip" aria-pressed={layout === id} onClick={() => { setLayout(id); setChapter(null); }}>
@@ -407,12 +384,22 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
             <RecipeCard key={recipe.id} recipe={recipe} photo={recipePhoto(recipe, images)} open={recipe.id === selectedId} onOpen={onOpen} />
           ))}
         </div>
-      ) : layout === "names" ? (
-        <div className="recipe-names">
+      ) : layout === "poster" ? (
+        <div className="recipe-poster">
           {shown.map((recipe) => (
-            <button key={recipe.id} type="button" className={recipe.id === selectedId ? "recipe-name is-open" : "recipe-name"} onClick={() => onOpen(recipe.id)}>
-              {recipe.name}
-            </button>
+            <RecipeCard key={recipe.id} recipe={recipe} photo={recipePhoto(recipe, images)} open={recipe.id === selectedId} onOpen={onOpen} />
+          ))}
+        </div>
+      ) : layout === "dense" ? (
+        <div className="recipe-dense">
+          {shown.map((recipe) => (
+            <RecipeCard key={recipe.id} recipe={recipe} photo={recipePhoto(recipe, images)} open={recipe.id === selectedId} onOpen={onOpen} />
+          ))}
+        </div>
+      ) : layout === "magazine" ? (
+        <div className="recipe-magazine">
+          {shown.map((recipe) => (
+            <RecipeCard key={recipe.id} recipe={recipe} photo={recipePhoto(recipe, images)} open={recipe.id === selectedId} onOpen={onOpen} />
           ))}
         </div>
       ) : layout === "lines" ? (
@@ -427,8 +414,6 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
             );
           })}
         </div>
-      ) : layout === "index" ? (
-        <RecipeIndex recipes={shown} selectedId={selectedId} onOpen={onOpen} />
       ) : (
         <RecipeChapters recipes={shown} images={images} chapter={chapter} selectedId={selectedId} onOpen={onOpen} onChapter={setChapter} />
       )}
