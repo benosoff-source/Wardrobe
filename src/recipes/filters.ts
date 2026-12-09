@@ -33,6 +33,59 @@ function courseFromCategory(category: string): string | null {
   return null;
 }
 
+const BOOK_COURSE_RULES: Array<[string, RegExp]> = [
+  ["Sauce", /^(sauces?|gravy|dressings?|condiments?|chutneys?|relish|marinades?)$/i],
+  ["Baking", /^(baking|bread|pastry|cakes?|biscuits?|cookies?|sourdough)$/i],
+  ["Dessert", /^(desserts?|puddings?|sweets?|ice cream|tarts?)$/i],
+  ["Side", /^(sides?|side dish(?:es)?|salads?|accompaniments?)$/i],
+  ["Starter", /^(starters?|appetisers?|appetizers?|soups?|first course|canap[eé]s?)$/i],
+  ["Main", /^(mains?|dinners?|suppers?|lunches?|main course)$/i],
+];
+
+/** When a recipe carries more than one course, the earlier one wins. A side or a canapé loses to a more specific course. */
+const BOOK_COURSE_PRIORITY = ["Main", "Dessert", "Baking", "Sauce", "Starter", "Side"];
+
+function bookCourseFromCategory(category: string): string | null {
+  const value = category.trim();
+  for (const [label, rule] of BOOK_COURSE_RULES) {
+    if (rule.test(value)) return label;
+  }
+  return null;
+}
+
+function inferBookChapter(recipe: Recipe): string {
+  const name = recipe.name;
+  const text = `${name} ${recipe.categories.join(" ")}`;
+  const savouryTart = /tarte?\s+tatin/i.test(name) || (/\bbeetroot\b/i.test(name) && /\btartes?\b/i.test(name));
+  if (/\bbrines?\b/i.test(name)) return "Components";
+  if (
+    !savouryTart &&
+    /\b(puddings?|cakes?|tarts?|tartes?|meringues?|mousses?|cheesecakes?|crème anglaise|creme anglaise|custards?)\b/i.test(name)
+  ) {
+    return "Dessert";
+  }
+  if (savouryTart || /\b(bolognese|pastas?|tagliatelle|gnocchi|risotto|lasagnes?|lasagnas?)\b/i.test(name)) return "Main";
+  if (/\b(sauces?|dressings?|pickles?)\b/i.test(text) || /\boil\b/i.test(name)) return "Sauce";
+  if (/\b(soups?|gazpacho)\b/i.test(text)) return "Starter";
+  if (/\b(salads?|mash)\b/i.test(name)) return "Side";
+  return "Other";
+}
+
+/**
+ * The one chapter for the book view. A course tag anywhere in the categories wins.
+ * Non-course tags are ignored. Nothing is written back onto the recipe.
+ */
+export function bookChapter(recipe: Recipe): { chapter: string; inferred: boolean } {
+  const found = new Set<string>();
+  for (const category of recipe.categories) {
+    const course = bookCourseFromCategory(category);
+    if (course) found.add(course);
+  }
+  const tagged = BOOK_COURSE_PRIORITY.find((label) => found.has(label));
+  if (tagged) return { chapter: tagged, inferred: false };
+  return { chapter: inferBookChapter(recipe), inferred: true };
+}
+
 /** Course labels that appear in this library, mapped from each recipe's categories. */
 export function recipeCourses(recipe: Recipe): string[] {
   const mapped: string[] = [];

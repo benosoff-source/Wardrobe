@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
-import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
+import { bookChapter, chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
 import { distinctSteps, shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
@@ -154,6 +154,100 @@ function stars(rating: number): string {
   return "★".repeat(rating);
 }
 
+type LibraryLayout = "lines" | "chapters";
+
+const CHAPTER_ORDER = ["Starter", "Main", "Side", "Dessert", "Baking", "Sauce"];
+const CHAPTER_TITLE: Record<string, string> = {
+  Starter: "Starters",
+  Main: "Mains",
+  Side: "Sides",
+  Dessert: "Puddings",
+  Baking: "Baking",
+  Sauce: "Sauces",
+};
+
+function chapterTitle(name: string): string {
+  return CHAPTER_TITLE[name] ?? name;
+}
+
+function recipePhoto(recipe: { imagePath?: string; imageUrl?: string }, images: Record<string, string>): string {
+  return (recipe.imagePath && images[recipe.imagePath]) || recipe.imageUrl || "";
+}
+
+function groupChapters(recipes: Recipe[]) {
+  const groups = new Map<string, Recipe[]>();
+  for (const recipe of recipes) {
+    const key = bookChapter(recipe).chapter;
+    const list = groups.get(key) ?? [];
+    list.push(recipe);
+    groups.set(key, list);
+  }
+  const names = [...groups.keys()].sort((a, b) => {
+    const ai = CHAPTER_ORDER.indexOf(a);
+    const bi = CHAPTER_ORDER.indexOf(b);
+    if (ai === -1 && bi === -1) return a.localeCompare(b);
+    if (ai === -1) return 1;
+    if (bi === -1) return -1;
+    return ai - bi;
+  });
+  let page = 1;
+  return names.map((name) => {
+    const items = (groups.get(name) ?? []).map((recipe) => ({ recipe, page: page++ }));
+    return { name, start: items[0]?.page ?? page, items };
+  });
+}
+
+function RecipeChapters({
+  recipes,
+  images,
+  chapter,
+  selectedId,
+  onOpen,
+  onChapter,
+}: {
+  recipes: Recipe[];
+  images: Record<string, string>;
+  chapter: string | null;
+  selectedId: string;
+  onOpen: (id: string) => void;
+  onChapter: (name: string | null) => void;
+}) {
+  const chapters = groupChapters(recipes);
+  const open = chapters.find((item) => item.name === chapter) ?? null;
+  if (!open) {
+    return (
+      <div className="recipe-contents">
+        <h3>Contents</h3>
+        {chapters.map((item) => (
+          <button key={item.name} type="button" className="chapter-row" onClick={() => onChapter(item.name)}>
+            <span>{chapterTitle(item.name)}</span>
+            <span className="chapter-dots" aria-hidden="true" />
+            <span className="chapter-page">{item.start}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="recipe-chapter">
+      <button type="button" className="filter-chip" onClick={() => onChapter(null)}>
+        Contents
+      </button>
+      <h3>{chapterTitle(open.name)}</h3>
+      {open.items.map(({ recipe, page }) => {
+        const photo = recipePhoto(recipe, images);
+        return (
+          <button key={recipe.id} type="button" className={recipe.id === selectedId ? "recipe-line is-open" : "recipe-line"} onClick={() => onOpen(recipe.id)}>
+            <span className="chapter-page">{page}</span>
+            {photo ? <img src={photo} alt="" /> : <span className="recipe-fallback">{recipe.name.slice(0, 1)}</span>}
+            <span>{recipe.name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen: (id: string) => void; onCreate: () => void }) {
   const { recipes, images } = useLife();
   const [query, setQuery] = useState("");
@@ -161,6 +255,8 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
   const [main, setMain] = useState("");
   const [chef, setChef] = useState("");
   const [favourites, setFavourites] = useState(false);
+  const [layout, setLayout] = useState<LibraryLayout>("lines");
+  const [chapter, setChapter] = useState<string | null>(null);
   const [openFilter, setOpenFilter] = useState<"" | "course" | "main" | "chef">("");
   const courses = courseOptions(recipes);
   const mains = mainOptions(recipes);
@@ -191,6 +287,14 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
     <section>
       <div className="library-head library-title">
         <h2 className="step-title">Recipes</h2>
+        <div className="layout-toggle" role="group" aria-label="Library layout">
+          <button type="button" aria-pressed={layout === "chapters"} onClick={() => { setLayout("chapters"); setChapter(null); }}>
+            Book
+          </button>
+          <button type="button" aria-pressed={layout === "lines"} onClick={() => { setLayout("lines"); setChapter(null); }}>
+            List
+          </button>
+        </div>
         <button type="button" className="filter-chip new-recipe" aria-label="New recipe" onClick={onCreate}>
           + New
         </button>
@@ -248,27 +352,20 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
           </button>
         </div>
       ) : null}
-      {shown.length === 0 ? null : (
-        <div className="recipe-grid">
+      {shown.length === 0 ? null : layout === "lines" ? (
+        <div className="recipe-lines">
           {shown.map((recipe) => {
-            const photo = (recipe.imagePath && images[recipe.imagePath]) || recipe.imageUrl;
+            const photo = recipePhoto(recipe, images);
             return (
-              <button key={recipe.id} type="button" className={recipe.id === selectedId ? "recipe-card is-open" : "recipe-card"} onClick={() => onOpen(recipe.id)}>
+              <button key={recipe.id} type="button" className={recipe.id === selectedId ? "recipe-line is-open" : "recipe-line"} onClick={() => onOpen(recipe.id)}>
                 {photo ? <img src={photo} alt="" /> : <span className="recipe-fallback">{recipe.name.slice(0, 1)}</span>}
-                <span className="recipe-card-body">
-                  <span className="tile-name">{recipe.name}</span>
-                  {recipe.rating > 0 || recipe.favourite || recipe.categories[0] ? (
-                    <span className="tile-note">
-                      {recipe.favourite ? <span>Favourite</span> : null}
-                      {recipe.rating > 0 ? <span className="star-rating">{stars(recipe.rating)}</span> : null}
-                      {recipe.categories[0] ? <span>{recipe.categories[0]}</span> : null}
-                    </span>
-                  ) : null}
-                </span>
+                <span>{recipe.name}</span>
               </button>
             );
           })}
         </div>
+      ) : (
+        <RecipeChapters recipes={shown} images={images} chapter={chapter} selectedId={selectedId} onOpen={onOpen} onChapter={setChapter} />
       )}
     </section>
   );

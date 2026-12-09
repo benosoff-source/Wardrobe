@@ -21,11 +21,14 @@ html[data-look] .finale,
 html[data-look] .rules li,
 html[data-look] .chip,
 html[data-look] .filter-chip,
+html[data-look] .layout-toggle,
+html[data-look] .layout-toggle button,
 html[data-look] .recipe-nav button,
 html[data-look] .budget-figure,
 html[data-look] input,
 html[data-look] .month-day,
 html[data-look] .day-card,
+html[data-look] .recipe-card,
 html[data-look] .recipe-hero {
   border-radius: 0;
   box-shadow: none;
