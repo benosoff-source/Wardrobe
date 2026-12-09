@@ -933,25 +933,6 @@ h3 {
 
 .outfits-tabs { margin: 4px 0 16px; }
 
-.shop-switch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 16px;
-}
-.shop-switch button {
-  appearance: none;
-  border: 0;
-  background: var(--soft);
-  color: var(--muted);
-  border-radius: 999px;
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 13px;
-  font-weight: 620;
-  cursor: pointer;
-}
-.shop-switch button[aria-pressed="true"] { background: var(--fill); color: var(--on-fill); }
 .shop-group { margin: 8px 0 18px; }
 .shop-group h3 {
   margin: 0 0 8px;
