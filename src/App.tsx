@@ -13,6 +13,7 @@ import {
 } from "./data/wardrobe";
 import { Builder } from "./components/Builder";
 import { Guide } from "./components/Guide";
+import { Shop } from "./components/Shop";
 import { Swatch } from "./components/Swatch";
 import { LifeProvider, useLife } from "./life/Life";
 import { addDays } from "./life/plan";
@@ -192,7 +193,7 @@ function Home() {
 }
 
 function Outfits({ theme, incoming, freshKey }: { theme: "light" | "dark"; incoming: SavedLook | null; freshKey: number }) {
-  const [tab, setTab] = useState<"build" | "guide">("build");
+  const [tab, setTab] = useState<"build" | "guide" | "shop">("build");
   return (
     <>
       <nav className="tabs outfits-tabs" aria-label="Outfits">
@@ -202,8 +203,11 @@ function Outfits({ theme, incoming, freshKey }: { theme: "light" | "dark"; incom
         <button type="button" aria-pressed={tab === "guide"} onClick={() => setTab("guide")}>
           Colours
         </button>
+        <button type="button" aria-pressed={tab === "shop"} onClick={() => setTab("shop")}>
+          Shop
+        </button>
       </nav>
-      {tab === "build" ? <Builder incoming={incoming} freshKey={freshKey} /> : <Guide theme={theme} />}
+      {tab === "build" ? <Builder incoming={incoming} freshKey={freshKey} /> : tab === "guide" ? <Guide theme={theme} /> : <Shop />}
     </>
   );
 }

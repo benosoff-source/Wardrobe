@@ -99,7 +99,7 @@ function groundName(item: Item): string {
 }
 
 /**
- * One family per piece. Green and olive are one. Cream, oatmeal, off-white, and white are one.
+ * One family per piece. Green and olive are one. Cream, oatmeal, off-white, white, camel, and stone are one.
  * Navy, denim, and ordinary blue are one. A check takes its ground colour.
  */
 function clothFamily(item: Item): ClothFamily {
@@ -120,10 +120,15 @@ function clothFamily(item: Item): ClothFamily {
   if (/navy|denim|\bblue\b/.test(name)) return "navy";
   if (/black/.test(name)) return "black";
   if (/brown|chocolate|mocha/.test(name)) return "brown";
-  if (/oatmeal|cream|off-white|sand|tan|vanilla|white|latte/.test(name)) return "cream";
+  if (/oatmeal|cream|off-white|sand|tan|vanilla|white|latte|camel|stone/.test(name)) return "cream";
   if (isPatterned(item)) return "pattern";
   const bright = /(royal|bright|cobalt|electric)/.test(name) && /blue/.test(name);
   return bright ? "blue" : "grey";
+}
+
+/** The family the area rule uses. Camel and stone sit with cream. */
+export function colourFamily(item: Item): ClothFamily {
+  return clothFamily(item);
 }
 
 /**

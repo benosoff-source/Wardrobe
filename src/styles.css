@@ -933,6 +933,79 @@ h3 {
 
 .outfits-tabs { margin: 4px 0 16px; }
 
+.shop-cards { display: grid; gap: 12px; }
+.shop-card {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  text-align: left;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  cursor: pointer;
+}
+.shop-card.is-open { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brass); }
+.shop-card .swatch { border-radius: 14px; }
+.shop-card-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.shop-kind {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.shop-why { color: var(--muted); font-size: 14.5px; line-height: 1.4; }
+.shop-detail .lede { margin-bottom: 12px; }
+.shop-figure { max-width: 220px; margin: 0 auto 8px; }
+.shop-figure .figure { margin: 0 auto; }
+.shop-pieces { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.shop-pieces li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.shop-pieces .swatch { width: 44px; border-radius: 10px; }
+.shop-pieces li.is-new span:nth-child(2) { font-weight: 650; }
+.shop-tag {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+@media (max-width: 420px) {
+  .outfits-tabs button { padding: 0 10px; font-size: 13px; }
+}
+
+@media (min-width: 740px) {
+  .shop.is-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .shop-detail {
+    position: sticky;
+    top: 8px;
+    max-height: calc(100dvh - 210px);
+    overflow: auto;
+    padding: 8px 8px 18px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--surface);
+  }
+  .shop-detail .step-title { font-size: 34px; }
+}
+
 .dock {
   position: fixed;
   left: 0;

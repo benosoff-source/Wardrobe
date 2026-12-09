@@ -21,6 +21,7 @@ import {
   lookVibe,
   accentFamily,
   blocked,
+  colourFamily,
   isPatterned,
   reconcile,
   shoeChoices,
@@ -823,6 +824,15 @@ describe("colour rules", () => {
     }).map((item) => item.id);
     expect(echoed).toContain("sock-orange");
     expect(echoed).not.toContain("sock-matcha");
+  });
+
+  it("reads camel and stone as the cream neutral", () => {
+    const camel: Item = { id: "camel-trousers", name: "Camel trousers", color: "#C4A574", colorName: "Camel", texture: "weave" };
+    const stone: Item = { id: "stone-trousers", name: "Stone trousers", color: "#D8C7A3", colorName: "Stone", texture: "weave" };
+    expect(colourFamily(camel)).toBe("cream");
+    expect(colourFamily(stone)).toBe("cream");
+    expect(accentFamily(camel)).toBeNull();
+    expect(accentFamily(stone)).toBeNull();
   });
 
   it("gives a green base two further colours, and keeps a neutral base to one strong colour", () => {

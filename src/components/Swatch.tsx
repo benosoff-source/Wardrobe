@@ -133,6 +133,23 @@ export function TexturePattern({
       </pattern>
     );
   }
+  if (texture === "check") {
+    return (
+      <pattern id={id} width="16" height="16" patternUnits="userSpaceOnUse">
+        <path d="M0 0 H16 M0 8 H16 M0 0 V16 M8 0 V16" stroke={hi} strokeWidth="1.15" fill="none" />
+        <path d="M0 4 H16 M0 12 H16 M4 0 V16 M12 0 V16" stroke={lo} strokeWidth="0.4" fill="none" />
+      </pattern>
+    );
+  }
+  if (texture === "cable") {
+    return (
+      <pattern id={id} width="18" height="16" patternUnits="userSpaceOnUse">
+        <path d="M4 0 C4 5 10 5 10 8 C10 11 4 11 4 16" fill="none" stroke={hi} strokeWidth="1.35" />
+        <path d="M10 0 C10 5 4 5 4 8 C4 11 10 11 10 16" fill="none" stroke={lo} strokeWidth="1.15" />
+        <path d="M14 0 V16" stroke={hi} strokeWidth="0.55" fill="none" />
+      </pattern>
+    );
+  }
   return null;
 }
 
