@@ -1655,6 +1655,8 @@ h3 {
   cursor: pointer;
 }
 .outfit-actions.action-bar { padding: 4px 0 8px; }
+.outfit-schedule .chip-row { margin-top: 4px; }
+.outfit-schedule .look-form { margin-top: 0; }
 .save-outfit .look-form { margin-bottom: 8px; }
 
 @media (min-width: 740px) {

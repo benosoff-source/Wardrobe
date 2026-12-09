@@ -102,7 +102,6 @@ async function run(width, height) {
   if (!fills.includes("#111111")) await fail("figure is missing the black cloth");
 
   await page.getByRole("button", { name: "Save this outfit" }).click();
-  await page.getByRole("button", { name: "Saved outfits", exact: true }).click();
   await page.getByLabel("Name").fill("Tuesday");
   await page.getByRole("button", { name: "Save outfit", exact: true }).click();
   await page.getByRole("button", { name: "Actions for Tuesday" }).click();
@@ -112,14 +111,20 @@ async function run(width, height) {
   await page.getByRole("button", { name: "Delete" }).click();
 
   await page.getByRole("button", { name: "Save this outfit" }).click();
-  await page.getByRole("button", { name: "Scheduled outfits", exact: true }).click();
   await page.getByLabel("Name").fill("Tomorrow morning");
   await page.getByRole("button", { name: "Save outfit", exact: true }).click();
   await page.getByRole("button", { name: "Actions for Tomorrow morning" }).click();
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByRole("button", { name: "Tomorrow morning", exact: true }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Add to calendar" }).click();
   const ics = fs.readFileSync(await (await downloadPromise).path(), "utf8").replace(/\r\n /g, "");
   if (!ics.includes("TZID:Europe/London") || !ics.includes("T070000")) await fail(`bad calendar file: ${ics.slice(0, 300)}`);
+  await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
+  await page.locator(".today-outfit").waitFor();
+  const tomorrowLead = await page.locator(".today-outfit .lede").first().innerText();
+  if (!tomorrowLead.includes("Tomorrow morning")) await fail(`tomorrow did not show the outfit: ${tomorrowLead}`);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Diary" }).click();
   const date = tomorrow();
   const day = () => page.getByRole("button", { name: date, exact: true });

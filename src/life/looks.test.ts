@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outfitGroups, type SavedLook } from "./looks";
+import { savedOutfits, type SavedLook } from "./looks";
 
 function look(partial: Partial<SavedLook> & Pick<SavedLook, "id" | "kind">): SavedLook {
   return {
@@ -25,20 +25,20 @@ function look(partial: Partial<SavedLook> & Pick<SavedLook, "id" | "kind">): Sav
   };
 }
 
-describe("outfit groups", () => {
-  it("keeps saved outfits and dated outfits in separate groups", () => {
-    const groups = outfitGroups(
+describe("saved outfits", () => {
+  it("keeps dated looks in the same list, with their dates", () => {
+    const friday = look({ id: "friday", kind: "dated", name: "Friday", date: "2026-12-11", updatedAt: "2026-02-01T00:00:00.000Z" });
+    const saved = savedOutfits(
       [
-        look({ id: "older", kind: "kept", name: "Office", updatedAt: "2026-02-01T00:00:00.000Z" }),
+        look({ id: "older", kind: "kept", name: "Office", updatedAt: "2026-01-02T00:00:00.000Z" }),
         look({ id: "newer", kind: "kept", name: "Weekend", updatedAt: "2026-03-01T00:00:00.000Z" }),
-        look({ id: "later", kind: "dated", name: "Friday", date: "2026-12-11" }),
-        look({ id: "sooner", kind: "dated", name: "Thursday", date: "2026-12-10" }),
-        look({ id: "undated", kind: "dated", name: "Sometime", date: null }),
-        look({ id: "grace", kind: "kept", name: "Grace", profile: "grace" }),
+        friday,
+        look({ id: "grace", kind: "dated", name: "Grace", date: "2026-12-12", profile: "grace" }),
       ],
       "ben",
     );
-    expect(groups.saved.map((item) => item.id)).toEqual(["newer", "older"]);
-    expect(groups.scheduled.map((item) => item.id)).toEqual(["sooner", "later", "undated"]);
+    expect(saved.map((item) => item.id)).toEqual(["newer", "friday", "older"]);
+    expect(saved.find((item) => item.id === "friday")?.date).toBe("2026-12-11");
+    expect(saved.find((item) => item.id === "friday")?.kind).toBe("dated");
   });
 });

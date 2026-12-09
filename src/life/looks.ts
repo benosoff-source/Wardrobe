@@ -1,14 +1,14 @@
 import type { PairGroup } from "../data/wardrobe";
 import type { Profile } from "./types";
 
-/** `kept` is a saved outfit. `dated` is a scheduled outfit. */
+/** `kept` is a saved outfit. `dated` is a saved outfit set for a day. */
 export type LookKind = "dated" | "kept";
 
 export type SavedLook = {
   id: string;
   name: string;
   kind: LookKind;
-  /** ISO date for a scheduled outfit. Saved outfits have none. */
+  /** ISO date when this saved outfit is set for a day. */
   date: string | null;
   profile: Profile;
   group: PairGroup;
@@ -74,16 +74,11 @@ export function parseDiary(text: string | null | undefined): DiaryEntry[] {
   }
 }
 
-/** Kept looks are saved outfits. Dated looks are scheduled outfits. Other profiles are left out. */
-export function outfitGroups(looks: SavedLook[], profile: Profile): { saved: SavedLook[]; scheduled: SavedLook[] } {
-  const mine = looks.filter((look) => look.profile === profile);
-  const saved = mine
-    .filter((look) => look.kind === "kept")
+/** Every saved outfit for this profile, newest first. A dated look stays in the list with its date. */
+export function savedOutfits(looks: SavedLook[], profile: Profile): SavedLook[] {
+  return looks
+    .filter((look) => look.profile === profile)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name));
-  const scheduled = mine
-    .filter((look) => look.kind === "dated")
-    .sort((a, b) => (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99") || a.name.localeCompare(b.name));
-  return { saved, scheduled };
 }
 
 export function diaryNudge(kind: DiaryKind | undefined): string | null {
