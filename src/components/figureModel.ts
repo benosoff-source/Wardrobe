@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type { Coat, Item, Sock, Trouser } from "../data/wardrobe";
-import { mixHex, threadColors } from "../logic/colors";
+import { threadColors } from "../logic/colors";
 import { trouserShape } from "../logic/outfit";
-import { blendHex, eyeHex, hairHex, skinHex, type BodyId, type Person } from "../logic/person";
+import { blendHex, eyeHex, hairHex, skinHex, type BodyId, type FaceId, type Person } from "../logic/person";
 
 export type FigureLook = {
   trousers: Trouser | null;
@@ -15,15 +15,14 @@ export type FigureLook = {
   sock: Sock | null;
 };
 
-/** Full shoulder width. Broad is the default, wider than the head. */
+/** Full shoulder width. Broad is the default and the widest. */
 export function shoulderSpan(body: BodyId): number {
-  if (body === "narrow") return 0.7;
-  if (body === "regular") return 0.84;
-  return 0.98;
+  if (body === "narrow") return 0.4;
+  if (body === "regular") return 0.48;
+  return 0.56;
 }
 
-const HEAD_Y = 1.46;
-const HEAD_R = 0.3;
+const HEAD_Y = 1.5;
 
 type Bag = { geos: THREE.BufferGeometry[]; mats: THREE.Material[] };
 
@@ -35,7 +34,7 @@ function track(bag: Bag, mesh: THREE.Mesh): THREE.Mesh {
 }
 
 function skinMaterial(hex: string, bag: Bag): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.58, metalness: 0.02 });
+  const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, metalness: 0 });
   bag.mats.push(mat);
   return mat;
 }
@@ -59,35 +58,29 @@ function patternMap(item: Item): THREE.CanvasTexture {
   ctx.fillStyle = item.color;
   ctx.fillRect(0, 0, 128, 128);
   const motif = item.motif ?? lo;
-  ctx.strokeStyle = lo;
-  ctx.fillStyle = motif;
-  ctx.lineWidth = 2;
   const kind = item.texture;
-  if (kind === "denim" || kind === "weave" || kind === "herringbone") {
+  if (kind === "jersey") {
+    ctx.globalAlpha = 0.05;
+    ctx.fillStyle = lo;
+    ctx.fillRect(0, 0, 128, 128);
+  } else if (kind === "denim" || kind === "weave" || kind === "herringbone") {
+    ctx.strokeStyle = lo;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     for (let i = -128; i < 256; i += kind === "herringbone" ? 10 : 7) {
       ctx.moveTo(i, 0);
       ctx.lineTo(i + 128, 128);
     }
     ctx.stroke();
-    if (kind === "herringbone") {
-      ctx.beginPath();
-      for (let y = 8; y < 128; y += 16) {
-        ctx.moveTo(0, y);
-        for (let x = 0; x <= 128; x += 8) ctx.lineTo(x, y + (x / 8) % 2 === 0 ? -4 : 4);
-      }
-      ctx.stroke();
-    }
-  } else if (kind === "cords" || kind === "rib" || kind === "fine-rib" || kind === "jersey" || kind === "knit" || kind === "cable") {
-    const gap = kind === "fine-rib" || kind === "jersey" ? 4 : kind === "cords" ? 6 : 8;
+  } else if (kind === "cords" || kind === "rib" || kind === "fine-rib" || kind === "knit" || kind === "cable") {
+    const gap = kind === "fine-rib" ? 5 : kind === "cords" ? 7 : 9;
+    ctx.strokeStyle = lo;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let y = 0; y < 128; y += gap) {
       ctx.moveTo(0, y);
-      if (kind === "cable") {
-        ctx.bezierCurveTo(32, y - 4, 96, y + 4, 128, y);
-      } else {
-        ctx.lineTo(128, y);
-      }
+      if (kind === "cable") ctx.bezierCurveTo(32, y - 4, 96, y + 4, 128, y);
+      else ctx.lineTo(128, y);
     }
     ctx.stroke();
   } else if (kind === "stripe" || kind === "check" || item.patterned) {
@@ -109,9 +102,9 @@ function patternMap(item: Item): THREE.CanvasTexture {
     }
   } else if (kind === "fleece" || kind === "sheepskin") {
     ctx.fillStyle = hi;
-    for (let i = 0; i < 80; i += 1) {
+    for (let i = 0; i < 70; i += 1) {
       ctx.beginPath();
-      ctx.arc(Math.random() * 128, Math.random() * 128, kind === "sheepskin" ? 3 : 1.4, 0, Math.PI * 2);
+      ctx.arc(Math.random() * 128, Math.random() * 128, kind === "sheepskin" ? 3 : 1.3, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -131,8 +124,8 @@ function clothMaterial(item: Item, bag: Bag, repeat = 3): THREE.MeshStandardMate
   const mat = new THREE.MeshStandardMaterial({
     color: "#ffffff",
     map,
-    roughness: item.texture === "sheen" || item.texture === "wax" || item.texture === "leather" ? 0.35 : 0.78,
-    metalness: item.texture === "sheen" ? 0.08 : 0,
+    roughness: item.texture === "sheen" || item.texture === "wax" || item.texture === "leather" ? 0.4 : 0.86,
+    metalness: 0,
     side: THREE.DoubleSide,
   });
   bag.mats.push(mat);
@@ -142,13 +135,6 @@ function clothMaterial(item: Item, bag: Bag, repeat = 3): THREE.MeshStandardMate
 function put(parent: THREE.Object3D, mesh: THREE.Mesh, bag: Bag): THREE.Mesh {
   parent.add(track(bag, mesh));
   return mesh;
-}
-
-function sphere(parent: THREE.Object3D, bag: Bag, r: number, material: THREE.Material, x: number, y: number, z: number, scale?: [number, number, number]): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), material);
-  mesh.position.set(x, y, z);
-  if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
-  return put(parent, mesh, bag);
 }
 
 function limb(
@@ -162,81 +148,112 @@ function limb(
 ): THREE.Mesh {
   const dir = new THREE.Vector3().subVectors(to, from);
   const len = Math.max(0.02, dir.length());
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 18), material);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 16), material);
   mesh.position.copy(from).add(to).multiplyScalar(0.5);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
   return put(parent, mesh, bag);
 }
 
-function torsoShell(bag: Bag, material: THREE.Material, half: number, top: number, bottom: number, open: number): THREE.Mesh {
-  const span = top - bottom;
-  const points = [
-    new THREE.Vector2(half * 0.34, top),
-    new THREE.Vector2(half, top - span * 0.08),
-    new THREE.Vector2(half * 0.9, top - span * 0.28),
-    new THREE.Vector2(half * 0.72, top - span * 0.62),
-    new THREE.Vector2(half * 0.8, bottom),
-  ];
-  const gap = open ? 1.2 : 0;
-  const geo = new THREE.LatheGeometry(points, 28, gap / 2, Math.PI * 2 - gap);
+/** Rounded skull with a chin, a small nose and shallow eye sockets. Unit size, face toward +Z. */
+function headGeometry(face: FaceId): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1, 48, 36);
+  const pos = geo.attributes.position;
+      const pinch = face === "square" ? 0.14 : face === "oval" ? 0.3 : 0.22;
+  for (let i = 0; i < pos.count; i += 1) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    y *= 1.04;
+    if (z > 0) z *= 0.92;
+    else z *= 1.02;
+    if (face === "oval") x *= 0.92;
+    if (face === "square") x *= 1.04;
+    if (y < -0.2) {
+      const t = THREE.MathUtils.smoothstep(-0.2, -0.95, y);
+      x *= 1 - t * pinch;
+      if (z > 0) z += t * 0.1;
+      y -= t * 0.08;
+    }
+    const ax = Math.abs(x);
+    if (z > 0.35 && ax < 0.14 && y > -0.18 && y < 0.06) {
+      const n = (1 - ax / 0.14) * (1 - Math.abs(y + 0.04) / 0.14);
+      if (n > 0) z += 0.1 * n;
+    }
+    for (const sx of [-0.3, 0.3]) {
+      const d = Math.hypot((x - sx) * 1.4, (y - 0.08) * 1.55);
+      if (d < 0.2 && z > 0) z -= 0.07 * (1 - d / 0.2) ** 2;
+    }
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function torsoMesh(bag: Bag, material: THREE.Material, half: number, hem: number, open: boolean): THREE.Mesh {
+  if (open) {
+    const geo = new THREE.CapsuleGeometry(0.16, hem < 0.6 ? 0.58 : 0.42, 12, 28);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.scale.set(half / 0.2, 1, 0.88);
+    mesh.position.set(0, hem < 0.6 ? 0.86 : 0.94, 0);
+    bag.geos.push(geo);
+    return mesh;
+  }
+  const geo = new THREE.CapsuleGeometry(0.16, 0.36, 12, 28);
   const mesh = new THREE.Mesh(geo, material);
+  mesh.scale.set(half / 0.2, 1, 0.86);
+  mesh.position.set(0, 0.96, 0);
   bag.geos.push(geo);
   return mesh;
 }
 
-function addArms(
-  parent: THREE.Object3D,
-  bag: Bag,
-  half: number,
-  skin: THREE.Material,
-  sleeves: Array<{ item: Item; reach: "short" | "long"; girth: number }>,
-) {
-  const shoulderY = 1.12;
-  const elbowY = 0.82;
-  const wristY = 0.56;
+function addLimbs(parent: THREE.Object3D, bag: Bag, half: number, skin: THREE.Material, sleeves: Array<{ item: Item; reach: "short" | "long"; girth: number }>) {
   for (const side of [-1, 1]) {
-    const shoulder = new THREE.Vector3(side * half * 0.78, shoulderY, 0.02);
-    const elbow = new THREE.Vector3(side * (half + 0.03), elbowY, 0.05);
-    const wrist = new THREE.Vector3(side * (half - 0.01), wristY, 0.06);
-    limb(parent, bag, shoulder, elbow, 0.055, 0.046, skin);
-    limb(parent, bag, elbow, wrist, 0.044, 0.036, skin);
-    sphere(parent, bag, 0.048, skin, wrist.x, wrist.y - 0.02, wrist.z + 0.01, [0.82, 1.15, 0.6]);
-    sphere(parent, bag, 0.028, skin, wrist.x - side * 0.04, wrist.y - 0.005, wrist.z + 0.03);
+    const shoulder = new THREE.Vector3(side * (half * 0.7), 1.04, 0.02);
+    const elbow = new THREE.Vector3(side * (half + 0.12), 0.76, 0.05);
+    const wrist = new THREE.Vector3(side * (half + 0.06), 0.48, 0.06);
+    limb(parent, bag, shoulder, elbow, 0.062, 0.048, skin);
+    limb(parent, bag, elbow, wrist, 0.046, 0.034, skin);
+    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 8), skin);
+    elbowCap.position.copy(elbow);
+    put(parent, elbowCap, bag);
+    const hand = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.036, 4, 8), skin);
+    hand.position.copy(wrist).add(new THREE.Vector3(side * 0.006, -0.045, 0.012));
+    put(parent, hand, bag);
     for (const sleeve of sleeves) {
       const mat = clothMaterial(sleeve.item, bag, 2);
-      const end = sleeve.reach === "short" ? elbow : wrist;
-      limb(parent, bag, shoulder, end, 0.058 + sleeve.girth, 0.046 + sleeve.girth, mat);
-      sphere(parent, bag, 0.09 + sleeve.girth * 0.4, mat, shoulder.x, shoulder.y + 0.02, 0, [1, 0.85, 0.85]);
+      const top = 0.078 + sleeve.girth;
+      const mid = 0.06 + sleeve.girth;
+      limb(parent, bag, shoulder, elbow, top, mid, mat);
+      const sleeveCap = new THREE.Mesh(new THREE.SphereGeometry(mid, 12, 8), mat);
+      sleeveCap.position.copy(elbow);
+      put(parent, sleeveCap, bag);
+      if (sleeve.reach === "long") limb(parent, bag, elbow, wrist, mid, 0.046 + sleeve.girth, mat);
     }
   }
 }
 
 function addLegs(parent: THREE.Object3D, bag: Bag, trousers: Trouser | null, sock: Sock | null, shoe: Item | null) {
   const shape = trouserShape(trousers);
-  const hip = trousers ? clothMaterial(trousers, bag, 3) : null;
+  const cloth = trousers ? clothMaterial(trousers, bag, 3) : null;
   const radii =
     shape === "wide"
-      ? { thigh: 0.1, knee: 0.11, ankle: 0.13 }
+      ? { thigh: 0.09, knee: 0.1, ankle: 0.11 }
       : shape === "barrel"
-        ? { thigh: 0.08, knee: 0.12, ankle: 0.09 }
+        ? { thigh: 0.07, knee: 0.095, ankle: 0.07 }
         : shape === "jogger"
-          ? { thigh: 0.095, knee: 0.08, ankle: 0.07 }
-          : { thigh: 0.09, knee: 0.075, ankle: 0.065 };
-  if (hip && trousers) {
-    sphere(parent, bag, 0.16, hip, 0, 0.8, 0, [shape === "wide" ? 1.45 : 1.2, 0.5, 0.72]);
-  }
+          ? { thigh: 0.08, knee: 0.062, ankle: 0.05 }
+          : { thigh: 0.095, knee: 0.062, ankle: 0.042 };
   for (const side of [-1, 1]) {
-    const x = side * 0.1;
-    const hipP = new THREE.Vector3(x, 0.76, 0.01);
-    const knee = new THREE.Vector3(x, 0.44, 0.02);
-    const ankle = new THREE.Vector3(x, 0.12, 0.02);
-    const mat = hip ?? new THREE.MeshStandardMaterial({ color: "#d7c2ae", roughness: 0.6 });
-    if (!hip) bag.mats.push(mat as THREE.Material);
-    limb(parent, bag, hipP, knee, radii.thigh, radii.knee, mat);
-    limb(parent, bag, knee, ankle, radii.knee, radii.ankle, mat);
+    const x = side * 0.085;
+    const hip = new THREE.Vector3(x, 0.8, 0);
+    const knee = new THREE.Vector3(x, 0.42, 0.015);
+    const ankle = new THREE.Vector3(x * 0.85, 0.07, 0.02);
+    const mat = cloth ?? new THREE.MeshStandardMaterial({ color: "#d7c2ae", roughness: 0.7 });
+    if (!cloth) bag.mats.push(mat);
+    limb(parent, bag, hip, knee, radii.thigh, radii.knee, mat);
+    limb(parent, bag, knee, ankle, radii.knee * 1.08, radii.ankle, mat);
     if (sock) {
-      const band = limb(parent, bag, new THREE.Vector3(x, 0.16, 0.02), new THREE.Vector3(x, 0.08, 0.02), radii.ankle + 0.012, radii.ankle + 0.01, clothMaterial(sock, bag, 2));
-      band.position.z += 0;
+      limb(parent, bag, new THREE.Vector3(x, 0.16, 0.02), new THREE.Vector3(x, 0.08, 0.02), radii.ankle + 0.01, radii.ankle + 0.008, clothMaterial(sock, bag, 2));
     }
     if (shoe) addShoe(parent, bag, shoe, x);
   }
@@ -246,163 +263,209 @@ function addShoe(parent: THREE.Object3D, bag: Bag, item: Item, x: number) {
   const mat = clothMaterial(item, bag, 1);
   const boot = item.id === "shoes-boots";
   const trainer = item.id === "shoes-galaxy";
-  const mesh = sphere(parent, bag, boot ? 0.09 : 0.075, mat, x, boot ? 0.09 : 0.07, 0.04, [
-    0.95,
-    boot ? 1.15 : trainer ? 0.7 : 0.55,
-    boot ? 1.55 : 1.7,
-  ]);
-  mesh.position.z = 0.045;
-  if (item.accent && item.accentAt === "side") {
-    const stripe = new THREE.MeshStandardMaterial({ color: item.accent, roughness: 0.5 });
-    bag.mats.push(stripe);
-    sphere(parent, bag, 0.02, stripe, x, 0.06, 0.07, [1.4, 0.35, 0.8]);
-  }
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.022, boot ? 0.2 : 0.17), mat);
+  sole.position.set(x, 0.016, 0.035);
+  bag.geos.push(sole.geometry);
+  parent.add(sole);
+  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), mat);
+  toe.scale.set(0.95, 0.55, 0.85);
+  toe.position.set(x, 0.028, boot ? 0.12 : 0.1);
+  bag.geos.push(toe.geometry);
+  parent.add(toe);
+  const upper = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), mat);
+  upper.scale.set(0.8, boot ? 1.05 : trainer ? 0.7 : 0.62, 1.25);
+  upper.position.set(x, boot ? 0.075 : 0.055, 0.035);
+  bag.geos.push(upper.geometry);
+  parent.add(upper);
 }
 
-function addHead(parent: THREE.Object3D, bag: Bag, person: Person): THREE.Group {
+function addHead(parent: THREE.Object3D, bag: Bag, person: Person) {
   const skinHexValue = skinHex(person.skin);
   const skin = skinMaterial(skinHexValue, bag);
   const head = new THREE.Group();
   head.position.set(0, HEAD_Y, 0);
-  const scale = person.face === "oval" ? [0.9, 1.14, 0.96] : person.face === "square" ? [1.1, 0.96, 0.96] : [1, 1, 1];
-  head.scale.set(scale[0], scale[1], scale[2]);
+  head.scale.setScalar(0.2);
   parent.add(head);
 
-  sphere(head, bag, HEAD_R, skin, 0, 0, 0);
+  const skull = new THREE.Mesh(headGeometry(person.face), skin);
+  bag.geos.push(skull.geometry);
+  head.add(skull);
 
-  const hair = hairHex(person.hairColour);
-  const hairMat = new THREE.MeshStandardMaterial({ color: hair, roughness: 0.72 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairHex(person.hairColour), roughness: 0.8 });
   bag.mats.push(hairMat);
-  if (person.hair !== "none") addHair(head, bag, person, hairMat);
-
-  for (const side of [-1, 1]) {
-    sphere(head, bag, 0.07, skin, side * 0.28, -0.01, 0, [0.42, 0.85, 0.55]);
+  if (person.hair !== "none") {
+    const hair = new THREE.Mesh(hairGeometry(person.hair), hairMat);
+    bag.geos.push(hair.geometry);
+    head.add(hair);
   }
 
-  const lid = blendHex(skinHexValue, "#1b1915", 0.55);
-  const lidMat = new THREE.MeshStandardMaterial({ color: lid, roughness: 0.5 });
-  bag.mats.push(lidMat);
-  const white = new THREE.MeshStandardMaterial({ color: "#fffdf8", roughness: 0.2 });
-  const iris = new THREE.MeshStandardMaterial({ color: eyeHex(person.eyes), roughness: 0.25 });
-  const pupil = new THREE.MeshStandardMaterial({ color: "#141414", roughness: 0.3 });
-  const catchlight = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.1 });
-  bag.mats.push(white, iris, pupil, catchlight);
   for (const side of [-1, 1]) {
-    const x = side * 0.09;
-    const eye = sphere(head, bag, 0.07, white, x, 0.035, 0.3, [1, 0.86, 0.55]);
-    eye.renderOrder = 2;
-    const irisMesh = sphere(head, bag, 0.04, iris, x, 0.03, 0.34);
-    irisMesh.renderOrder = 3;
-    const pupilMesh = sphere(head, bag, 0.02, pupil, x, 0.028, 0.365);
-    pupilMesh.renderOrder = 4;
-    const dot = sphere(head, bag, 0.011, catchlight, x - 0.016, 0.045, 0.378);
-    dot.renderOrder = 5;
-    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.08, 4, 8), hairMat);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), skin);
+    ear.scale.set(0.45, 1.25, 0.32);
+    ear.position.set(side * 1.05, -0.05, 0);
+    bag.geos.push(ear.geometry);
+    head.add(ear);
+  }
+
+  const white = new THREE.MeshStandardMaterial({ color: "#fffdf8", roughness: 0.35 });
+  const irisMat = new THREE.MeshStandardMaterial({ color: eyeHex(person.eyes), roughness: 0.3 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: "#1a120c", roughness: 0.4 });
+  const catchMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.15 });
+  bag.mats.push(white, irisMat, pupilMat, catchMat);
+  const browMat = new THREE.MeshStandardMaterial({
+    color: person.hair === "none" ? blendHex(skinHexValue, "#1b1915", 0.65) : hairHex(person.hairColour),
+    roughness: 0.7,
+  });
+  bag.mats.push(browMat);
+
+  for (const side of [-1, 1]) {
+    const x = side * 0.3;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), white);
+    eye.scale.set(1, 0.72, 0.18);
+    eye.position.set(x, 0.06, 0.86);
+    bag.geos.push(eye.geometry);
+    head.add(eye);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), irisMat);
+    iris.scale.set(1, 1, 0.22);
+    iris.position.set(x, 0.055, 0.9);
+    bag.geos.push(iris.geometry);
+    head.add(iris);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), pupilMat);
+    pupil.scale.set(1, 1, 0.22);
+    pupil.position.set(x, 0.052, 0.92);
+    bag.geos.push(pupil.geometry);
+    head.add(pupil);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), catchMat);
+    dot.position.set(x - 0.02, 0.07, 0.93);
+    bag.geos.push(dot.geometry);
+    head.add(dot);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.14, 3, 6), browMat);
+    brow.rotation.z = Math.PI / 2 + side * -0.18;
+    brow.position.set(x, 0.22, 0.9);
     bag.geos.push(brow.geometry);
-    brow.rotation.z = Math.PI / 2 + side * -0.2;
-    brow.position.set(x, 0.115, 0.33);
-    brow.renderOrder = 3;
     head.add(brow);
   }
 
-  const nose = blendHex(skinHexValue, "#1b1915", 0.22);
-  const noseMat = skinMaterial(nose, bag);
-  sphere(head, bag, 0.042, noseMat, 0, -0.035, 0.32, [0.75, 0.6, 0.65]);
-  sphere(head, bag, 0.015, noseMat, -0.02, -0.06, 0.345);
-  sphere(head, bag, 0.015, noseMat, 0.02, -0.06, 0.345);
-
-  const lip = blendHex(skinHexValue, "#8a3038", 0.55);
-  const lipMat = new THREE.MeshStandardMaterial({ color: lip, roughness: 0.45 });
-  bag.mats.push(lipMat);
+  const lip = new THREE.MeshStandardMaterial({ color: blendHex(skinHexValue, "#8a3a42", 0.5), roughness: 0.55 });
+  bag.mats.push(lip);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), skin);
+  nose.scale.set(0.7, 0.85, 0.7);
+  nose.position.set(0, -0.06, 0.98);
+  bag.geos.push(nose.geometry);
+  head.add(nose);
   const smile = new THREE.Shape();
-  smile.moveTo(-0.07, 0.016);
-  smile.quadraticCurveTo(-0.03, 0.04, 0, 0.016);
-  smile.quadraticCurveTo(0.03, 0.04, 0.07, 0.016);
-  smile.quadraticCurveTo(0, -0.05, -0.07, 0.016);
-  const mouth = new THREE.Mesh(new THREE.ExtrudeGeometry(smile, { depth: 0.03, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 }), lipMat);
+  smile.moveTo(-0.1, 0.015);
+  smile.quadraticCurveTo(0, 0.04, 0.1, 0.015);
+  smile.quadraticCurveTo(0, -0.045, -0.1, 0.015);
+  const mouth = new THREE.Mesh(new THREE.ExtrudeGeometry(smile, { depth: 0.02, bevelEnabled: false }), lip);
+  mouth.position.set(0, -0.3, 0.9);
   bag.geos.push(mouth.geometry);
-  mouth.position.set(0, -0.09, 0.28);
   head.add(mouth);
 
-  if (person.beard !== "none") addBeard(head, bag, person, hairMat, skinHexValue);
+  if (person.beard !== "none") {
+    const beardMat =
+      person.beard === "stubble"
+        ? new THREE.MeshStandardMaterial({
+            color: blendHex(skinHexValue, hairHex(person.hairColour), 0.45),
+            transparent: true,
+            opacity: 0.55,
+            roughness: 0.9,
+          })
+        : hairMat;
+    if (person.beard === "stubble") bag.mats.push(beardMat);
+    if (person.beard === "short" || person.beard === "full") {
+      for (const side of [-1, 1]) {
+        const burn = new THREE.Mesh(new THREE.CapsuleGeometry(person.beard === "full" ? 0.055 : 0.04, 0.16, 4, 6), beardMat);
+        burn.position.set(side * 0.38, -0.42, 0.62);
+        bag.geos.push(burn.geometry);
+        head.add(burn);
+      }
+    }
+    if (person.beard === "moustache" || person.beard === "short" || person.beard === "full") {
+      const tash = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), beardMat);
+      tash.scale.set(2.2, 0.35, 0.35);
+      tash.position.set(0, -0.18, 1.0);
+      bag.geos.push(tash.geometry);
+      head.add(tash);
+    }
+  }
+
   if (person.glasses !== "none") addGlasses(head, bag, person);
   return head;
 }
 
-function addHair(head: THREE.Group, bag: Bag, person: Person, material: THREE.Material) {
-  const style = person.hair;
-  if (style === "curls") {
-    const spots: Array<[number, number, number, number]> = [
-      [0, 0.2, -0.08, 0.14],
-      [-0.18, 0.14, 0.04, 0.11],
-      [0.18, 0.14, 0.04, 0.11],
-      [-0.24, 0.0, -0.02, 0.1],
-      [0.24, 0.0, -0.02, 0.1],
-      [-0.16, 0.06, -0.2, 0.12],
-      [0.16, 0.06, -0.2, 0.12],
-      [0, 0.08, -0.24, 0.13],
-      [0, 0.24, 0.02, 0.11],
-    ];
-    for (const [x, y, z, r] of spots) sphere(head, bag, r, material, x, y, z);
-    return;
-  }
-  sphere(head, bag, 0.31, material, 0, 0.06, -0.04, [1.02, style === "quiff" ? 0.78 : 0.66, 1.06]);
-  if (style === "quiff") sphere(head, bag, 0.12, material, 0.04, 0.2, 0.12, [1.1, 0.9, 1.3]);
-  if (style === "side") sphere(head, bag, 0.1, material, 0.12, 0.16, 0.12, [1.4, 0.55, 1]);
-  if (style === "long") {
-    limb(head, bag, new THREE.Vector3(0, 0.02, -0.22), new THREE.Vector3(0, -0.42, -0.16), 0.16, 0.1, material);
-    limb(head, bag, new THREE.Vector3(-0.22, 0.02, 0.02), new THREE.Vector3(-0.2, -0.28, 0.06), 0.05, 0.035, material);
-    limb(head, bag, new THREE.Vector3(0.22, 0.02, 0.02), new THREE.Vector3(0.2, -0.28, 0.06), 0.05, 0.035, material);
-  }
-}
-
-function addBeard(head: THREE.Group, bag: Bag, person: Person, hair: THREE.Material, skin: string) {
-  const mat =
-    person.beard === "stubble"
-      ? new THREE.MeshStandardMaterial({ color: blendHex(skin, hairHex(person.hairColour), 0.45), roughness: 0.8, transparent: true, opacity: 0.55 })
-      : hair;
-  if (person.beard === "stubble") bag.mats.push(mat);
-  const full = person.beard === "full";
-  const short = person.beard === "short" || full;
-  if (short || person.beard === "stubble") {
-    sphere(head, bag, full ? 0.11 : 0.08, mat, 0, -0.16, 0.2, [1.15, full ? 0.85 : 0.55, 0.7]);
-    for (const side of [-1, 1]) {
-      sphere(head, bag, full ? 0.065 : 0.045, mat, side * 0.14, -0.08, 0.18, [0.65, 0.9, 0.55]);
+function hairGeometry(style: Person["hair"]): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1.02, 40, 28);
+  const pos = geo.attributes.position;
+  const keep = new Array<boolean>(pos.count);
+  for (let i = 0; i < pos.count; i += 1) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    const window = z > 0.12 && y < 0.48 && y > -0.72 && Math.abs(x) < 0.74;
+    let on = false;
+    if (style === "crop") on = y > 0.02 && !(z > 0.4 && y < 0.42);
+    else if (style === "side") on = y > -0.08 && !(window && x < 0.05);
+    else if (style === "curls") on = y > -0.2 && !(z > 0.25 && y < 0.32 && Math.abs(x) < 0.62);
+    else if (style === "quiff") on = y > 0.02 || (z > 0.05 && y > 0.15);
+    else if (style === "long") on = !(z > 0.2 && y > -0.05 && y < 0.5 && Math.abs(x) < 0.5);
+    if (!on) {
+      keep[i] = false;
+      continue;
     }
+    const len = Math.hypot(x, y, z) || 1;
+    let push = 0.045;
+    if (style === "curls") push = 0.04 + 0.025 * Math.sin(x * 11) * Math.cos(y * 9) * Math.sin(z * 10);
+    if (style === "quiff" && y > 0.35 && z > -0.1) {
+      y += 0.22;
+      z += 0.08;
+    }
+    if (style === "long" && y < 0.1) y -= 0.42 * (0.1 - y);
+    x += (x / len) * push;
+    y += (y / len) * push * 0.6;
+    z += (z / len) * push;
+    pos.setXYZ(i, x, y, z);
+    keep[i] = true;
   }
-  if (person.beard === "moustache" || short) {
-    for (const side of [-1, 1]) sphere(head, bag, 0.028, mat, side * 0.03, -0.09, 0.29, [1.3, 0.45, 0.6]);
+  const index = geo.getIndex();
+  const kept: number[] = [];
+  if (index) {
+    for (let i = 0; i < index.count; i += 3) {
+      const a = index.getX(i);
+      const b = index.getX(i + 1);
+      const c = index.getX(i + 2);
+      if (keep[a] && keep[b] && keep[c]) kept.push(a, b, c);
+    }
+    geo.setIndex(kept);
   }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function addGlasses(head: THREE.Group, bag: Bag, person: Person) {
-  const frame = new THREE.MeshStandardMaterial({ color: "#241c16", roughness: 0.35, metalness: 0.15 });
+  const frame = new THREE.MeshStandardMaterial({ color: "#241c16", roughness: 0.4, metalness: 0.1 });
   bag.mats.push(frame);
   for (const side of [-1, 1]) {
-    const x = side * 0.1;
+    const x = side * 0.3;
     if (person.glasses === "round") {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.008, 10, 24), frame);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.011, 8, 24), frame);
+      ring.position.set(x, 0.06, 0.97);
       bag.geos.push(ring.geometry);
-      ring.position.set(x, 0.03, 0.34);
       head.add(ring);
     } else {
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.012), frame);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.02), frame);
+      rim.position.set(x, 0.06, 0.97);
       bag.geos.push(rim.geometry);
-      rim.position.set(x, 0.03, 0.34);
       head.add(rim);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.016), frame);
-      bag.geos.push(bar.geometry);
-      bar.position.set(x, 0.06, 0.35);
-      head.add(bar);
     }
-    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.22), frame);
+    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.55), frame);
+    temple.position.set(side * 0.48, 0.12, 0.42);
     bag.geos.push(temple.geometry);
-    temple.position.set(side * 0.2, 0.03, 0.16);
     head.add(temple);
   }
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.01, 0.01), frame);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.02), frame);
+  bridge.position.set(0, 0.1, 0.97);
   bag.geos.push(bridge.geometry);
-  bridge.position.set(0, 0.03, 0.34);
   head.add(bridge);
 }
 
@@ -410,32 +473,27 @@ function addHat(head: THREE.Object3D, bag: Bag, item: Item) {
   const mat = clothMaterial(item, bag, 2);
   const beanie = /beanie/i.test(`${item.id} ${item.name}`);
   if (beanie) {
-    sphere(head, bag, 0.2, mat, 0, 0.2, -0.05, [1.25, 0.7, 1.2]);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+    cap.position.set(0, 0.15, -0.05);
+    bag.geos.push(cap.geometry);
+    head.add(cap);
     return;
   }
-  sphere(head, bag, 0.32, mat, 0, 0.1, -0.02, [1.02, 0.5, 1.02]);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.16), mat);
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(1.02, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), mat);
+  crown.position.set(0, 0.2, -0.02);
+  bag.geos.push(crown.geometry);
+  head.add(crown);
+  const brim = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.55), mat);
+  brim.position.set(0, 0.05, 0.7);
   bag.geos.push(brim.geometry);
-  brim.position.set(0, 0.04, 0.22);
   head.add(brim);
   if (item.accent) {
     const logo = new THREE.MeshStandardMaterial({ color: item.accent, roughness: 0.5 });
     bag.mats.push(logo);
-    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.01), logo);
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.04), logo);
+    mark.position.set(0, 0.35, 0.95);
     bag.geos.push(mark.geometry);
-    mark.position.set(0, 0.12, 0.28);
     head.add(mark);
-  }
-}
-
-function addTop(parent: THREE.Object3D, bag: Bag, item: Item, half: number, top: number, bottom: number, open: boolean) {
-  const mat = clothMaterial(item, bag, 3);
-  const shell = torsoShell(bag, mat, half, top, bottom, open ? 1 : 0);
-  parent.add(shell);
-  if (open) {
-    const lining = clothMaterial({ ...item, color: mixHex(item.color, 0, 0.25), texture: "plain" }, bag, 1);
-    const inner = torsoShell(bag, lining, half * 0.94, top - 0.01, bottom + 0.01, 1);
-    parent.add(inner);
   }
 }
 
@@ -445,41 +503,41 @@ export function createFigure(look: FigureLook, person: Person): { group: THREE.G
   const half = shoulderSpan(person.body) / 2;
   const skin = skinMaterial(skinHex(person.skin), bag);
 
-  const chest = half * 0.62;
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, chest * 0.55, 0.14, 20), skin);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.14, 20), skin);
+  neck.position.set(0, 1.32, 0);
   bag.geos.push(neck.geometry);
-  neck.position.set(0, 1.22, 0);
   group.add(neck);
-  sphere(group, bag, 0.2, skin, 0, 1.0, 0, [chest / 0.2, 1.15, 0.72]);
+  group.add(torsoMesh(bag, skin, half * 0.94, 0.78, false));
 
   const sleeves: Array<{ item: Item; reach: "short" | "long"; girth: number }> = [];
-  const closedTop = (item: Item, grow: number, reach: "short" | "long", girth: number) => {
-    const mat = clothMaterial(item, bag, 3);
-    sphere(group, bag, 0.2 * grow, mat, 0, 1.0, 0, [chest / 0.2, 1.18, 0.76]);
-    sleeves.push({ item, reach, girth });
-  };
-  if (look.tee) closedTop(look.tee, 1.06, look.knit || look.fleece || look.coat ? "long" : "short", 0.008);
-  if (look.knit) closedTop(look.knit, 1.12, "long", 0.02);
+  if (look.tee) {
+    group.add(torsoMesh(bag, clothMaterial(look.tee, bag, 3), half, 0.82, false));
+    sleeves.push({ item: look.tee, reach: look.knit || look.fleece || look.coat ? "long" : "short", girth: 0 });
+  }
+  if (look.knit) {
+    group.add(torsoMesh(bag, clothMaterial(look.knit, bag, 3), half * 1.04, 0.8, false));
+    sleeves.push({ item: look.knit, reach: "long", girth: 0.01 });
+  }
   if (look.fleece) {
-    addTop(group, bag, look.fleece, 0.3, 1.26, 0.78, true);
-    sleeves.push({ item: look.fleece, reach: "long", girth: 0.036 });
+    group.add(torsoMesh(bag, clothMaterial(look.fleece, bag, 3), half * 1.1, 0.7, true));
+    sleeves.push({ item: look.fleece, reach: "long", girth: 0.02 });
   }
   if (look.coat) {
     const long = look.coat.length === "long";
-    addTop(group, bag, look.coat, 0.34, 1.28, long ? 0.36 : 0.74, true);
-    sleeves.push({ item: look.coat, reach: "long", girth: 0.05 });
+    group.add(torsoMesh(bag, clothMaterial(look.coat, bag, 3), half * 1.16, long ? 0.4 : 0.68, true));
+    sleeves.push({ item: look.coat, reach: "long", girth: 0.016 });
   }
 
-  addArms(group, bag, chest * 0.92, skin, sleeves);
+  addLimbs(group, bag, half, skin, sleeves);
   addLegs(group, bag, look.trousers, look.sock, look.shoe);
   const head = addHead(group, bag, person);
   if (look.hat) addHat(head, bag, look.hat);
 
   if (look.tee && look.knit) {
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 20), clothMaterial(look.tee, bag, 1));
-    bag.geos.push(collar.geometry);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(half * 0.28, 0.012, 8, 18), clothMaterial(look.tee, bag, 1));
     collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, 1.3, 0);
+    collar.position.set(0, 1.34, 0);
+    bag.geos.push(collar.geometry);
     group.add(collar);
   }
 

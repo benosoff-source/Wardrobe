@@ -30,9 +30,9 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(28, 200 / 460, 0.1, 30);
-    camera.position.set(0, 0.9, 5.15);
-    camera.lookAt(0, 0.84, 0);
+    const camera = new THREE.PerspectiveCamera(26, 200 / 460, 0.1, 30);
+    camera.position.set(0, 0.86, 4.7);
+    camera.lookAt(0, 0.78, 0);
 
     scene.add(new THREE.HemisphereLight(0xfff4e8, 0xb7aa9a, 0.95));
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -55,7 +55,7 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
 
     const model = createFigure(worn, who);
     const pivot = new THREE.Group();
-    model.group.position.y = -0.16;
+    model.group.position.y = -0.05;
     pivot.add(model.group);
     scene.add(pivot);
 
