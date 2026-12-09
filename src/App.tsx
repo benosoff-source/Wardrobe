@@ -23,7 +23,6 @@ import { TodayOutfit } from "./components/TodayOutfit";
 import { UpdateToast } from "./update/UpdateToast";
 import { Settings } from "./life/Settings";
 import { RecipesApp } from "./recipes/RecipesApp";
-import { LookBar } from "./looks/LookBar";
 import { useTheme } from "./useTheme";
 
 function SwatchProof() {
@@ -83,7 +82,6 @@ function Home() {
 
   return (
     <>
-      <LookBar />
       <header className="header">
         <p className="brand">Home</p>
         {section === "outfits" && life.ready ? (
