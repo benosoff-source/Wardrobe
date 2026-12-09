@@ -14,6 +14,7 @@ Ben and Grace share everything here except wardrobes. Each person uses their own
 - \`parties/<id>.json\` a dinner party
 - \`parties/attachments/<id>.pdf\` an optional menu PDF. The plan's \`menuFile\` points at it
 - \`looks.json\` saved outfits for Ben and for Grace
+- \`shop.json\` the ongoing list of things to buy, for the person whose wardrobe this is
 - \`calendar.json\` optional. An array of \`{ date, title, start, end, kind }\` with kind \`work\`, \`social\`, or \`off\`. If the file is missing, the app carries on.
 - \`budget/household.json\` bills, income, statement lines, and category rules. \`hoff\` is reserved for a later shared tab and is left unused.
 

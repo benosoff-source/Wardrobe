@@ -113,7 +113,7 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
   const leg = trouserShape(look.trousers);
   const closed = look.knit ?? look.tee;
   const teeTrim = look.tee && look.knit ? look.tee : null;
-  const beanie = look.hat?.id.includes("beanie");
+  const beanie = look.hat ? /beanie/i.test(`${look.hat.id} ${look.hat.name}`) : false;
   const cap = !!look.hat && !beanie;
   const coatHem = look.coat?.length === "long" ? 270 : 208;
   const outer = !!(look.fleece || look.coat);

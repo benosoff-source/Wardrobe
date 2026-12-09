@@ -12,6 +12,7 @@ import {
   type ShoppingList,
 } from "./types";
 import { LOOKS_STORAGE_KEY, emptyLooks, parseDiary, parseLooks, type DiaryEntry, type LooksFile, type SavedLook } from "./looks";
+import { SHOP_PATH, SHOP_STORAGE_KEY, emptyShop, parseShop, type ShopFile } from "../logic/shopList";
 import { wardrobeOwner } from "./owner";
 import { withMenuFile } from "./menu";
 import { emptyHousehold, parseHousehold, BUDGET_PATH, type Household } from "../budget/money";
@@ -36,8 +37,10 @@ type LifeValue = {
   looks: SavedLook[];
   diary: DiaryEntry[];
   household: Household;
+  shop: ShopFile;
   ready: boolean;
   saveLooks: (looks: SavedLook[]) => Promise<void>;
+  saveShop: (shop: ShopFile) => Promise<void>;
   connect: (token: string) => Promise<void>;
   disconnect: () => void;
   saveRecipe: (recipe: Recipe, photoDataUrl?: string) => Promise<void>;
@@ -104,6 +107,18 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       .then((stored) => {
         if (cancel) return;
         const live = stored.filter((file) => !file.deleted);
+        if (!live.some((file) => file.path === SHOP_PATH)) {
+          try {
+            const rawShop = localStorage.getItem(SHOP_STORAGE_KEY);
+            if (rawShop) {
+              const file = { path: SHOP_PATH, sha: null, text: rawShop.endsWith("\n") ? rawShop : `${rawShop}\n`, pending: true };
+              live.push(file);
+              void fileCache.put(file);
+            }
+          } catch {
+            /* The in-memory list is still empty. */
+          }
+        }
         if (!live.some((file) => file.path === "looks.json")) {
           try {
             const raw = localStorage.getItem(LOOKS_STORAGE_KEY);
@@ -197,7 +212,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         }
         await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
       }
-      const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json"];
+      const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json", SHOP_PATH];
       const recipeEntries = await ghList(token, "recipes");
       const partyEntries = await ghList(token, "parties");
       for (const entry of [...recipeEntries, ...partyEntries]) {
@@ -312,6 +327,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   const looks = looksFile.looks;
 
+  const shop = useMemo(() => {
+    const file = files.find((item) => item.path === SHOP_PATH);
+    return file ? parseShop(file.text) : emptyShop();
+  }, [files]);
+
   const diary = useMemo(() => {
     const file = files.find((item) => item.path === "calendar.json");
     return file ? parseDiary(file.text) : [];
@@ -346,6 +366,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       looks,
       diary,
       household,
+      shop,
       ready,
       saveLooks: async (next) => {
         const doc: LooksFile = { schema: 1, updatedAt: new Date().toISOString(), looks: next };
@@ -356,6 +377,15 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           /* IndexedDB still holds the copy. */
         }
         await write("looks.json", text, "Save looks");
+      },
+      saveShop: async (next) => {
+        const text = `${JSON.stringify(next, null, 2)}\n`;
+        try {
+          localStorage.setItem(SHOP_STORAGE_KEY, text);
+        } catch {
+          /* IndexedDB still holds the copy. */
+        }
+        await write(SHOP_PATH, text, "Save shop");
       },
       connect: async (token) => {
         const trimmed = token.trim();
@@ -479,7 +509,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await write(BUDGET_PATH, `${JSON.stringify(doc, null, 2)}\n`, "Save the household budget");
       },
     }),
-    [connected, detail, diary, files, household, images, looks, parties, plan, profile, ready, recipes, remember, shopping, status, sync, upsert, write],
+    [connected, detail, diary, files, household, images, looks, parties, plan, profile, ready, recipes, remember, shop, shopping, status, sync, upsert, write],
   );
 
   return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;

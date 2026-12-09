@@ -33,7 +33,9 @@ export type Texture =
   | "rib"
   | "fine-rib"
   | "triangles"
-  | "stripe";
+  | "stripe"
+  | "check"
+  | "cable";
 
 export type Thickness = "thin" | "regular" | "thick";
 

@@ -1,0 +1,138 @@
+/* Yard is the app's look: bottle green, chalk, an orange band, a heavy sans, and no curves. */
+
+html[data-look] .tile,
+html[data-look] .segment,
+html[data-look] .segment button,
+html[data-look] .tabs,
+html[data-look] .tabs button,
+html[data-look] .dock,
+html[data-look] .dock button,
+html[data-look] .day-jump button,
+html[data-look] .theme-btn,
+html[data-look] .btn,
+html[data-look] .swatch,
+html[data-look] .shop-row,
+html[data-look] .shop-tile,
+html[data-look] .shop-outfit,
+html[data-look] .shop-detail,
+html[data-look] .shop-one-body,
+html[data-look] .none-today,
+html[data-look] .finale,
+html[data-look] .rules li,
+html[data-look] .chip,
+html[data-look] .filter-chip,
+html[data-look] .layout-toggle,
+html[data-look] .layout-toggle button,
+html[data-look] .recipe-nav button,
+html[data-look] .budget-figure,
+html[data-look] input,
+html[data-look] .month-day,
+html[data-look] .day-card,
+html[data-look] .recipe-card,
+html[data-look] .recipe-hero {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-look] .header,
+html[data-look] .dock {
+  backdrop-filter: none;
+}
+
+html[data-look] .eyebrow {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+html[data-look] .quip,
+html[data-look] em,
+html[data-look] .step-title em,
+html[data-look] .finale h2 em {
+  font-style: normal;
+  font-family: var(--sans);
+  font-weight: 500;
+}
+
+html[data-look] .step-title,
+html[data-look] .guide .step-title,
+html[data-look] .finale h2,
+html[data-look] .brand,
+html[data-look] .guide-h,
+html[data-look] .rules h3,
+html[data-look] .shop-group h3 {
+  font-family: var(--display, var(--serif));
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+html[data-look="yard"][data-theme] {
+  --bg: #173026;
+  --surface: #214033;
+  --ink: #f4f0e6;
+  --muted: #d5ccb8;
+  --faint: #a89b86;
+  --line: #f4f0e6;
+  --fill: #ff6a2a;
+  --on-fill: #1a120c;
+  --soft: rgba(244, 240, 230, 0.08);
+  --brass: #ff6a2a;
+  --brass-soft: rgba(255, 106, 42, 0.2);
+  --shadow: none;
+  --sans: Archivo, sans-serif;
+  --display: Archivo, sans-serif;
+  --serif: Archivo, sans-serif;
+}
+html[data-look="yard"][data-theme] .header {
+  background: #ff6a2a;
+  color: #1a120c;
+  border-bottom: 0;
+}
+html[data-look="yard"][data-theme] .brand,
+html[data-look="yard"][data-theme] .day-jump button { color: #1a120c; }
+html[data-look="yard"][data-theme] .theme-btn { background: #1a120c; color: #ff6a2a; }
+html[data-look="yard"][data-theme] .day-jump button { border-color: #1a120c; background: transparent; }
+html[data-look="yard"][data-theme] .day-jump button[aria-pressed="true"] { background: #1a120c; color: #ff6a2a; }
+html[data-look="yard"][data-theme] .tabs { background: transparent; }
+html[data-look="yard"][data-theme] .tabs button { color: #1a120c; }
+html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"] { background: #1a120c; color: #ff6a2a; box-shadow: none; }
+html[data-look="yard"][data-theme] .dock { background: #ff6a2a; border: 0; }
+html[data-look="yard"][data-theme] .dock button { color: #1a120c; }
+html[data-look="yard"][data-theme] .dock button[aria-current="page"] { background: #1a120c; color: #ff6a2a; box-shadow: none; }
+html[data-look="yard"][data-theme] .tile,
+html[data-look="yard"][data-theme] .shop-row,
+html[data-look="yard"][data-theme] .shop-detail { border-width: 1.5px; }
+
+/* Recipes and Budget keep the Yard layout, with their own band and ground. Outfits stays orange and green. */
+html[data-look="yard"][data-theme][data-section="recipes"] {
+  --bg: #2a2416;
+  --surface: #3b3320;
+  --fill: #f0c14b;
+  --brass: #f0c14b;
+  --brass-soft: rgba(240, 193, 75, 0.35);
+}
+html[data-look="yard"][data-theme][data-section="recipes"] .header,
+html[data-look="yard"][data-theme][data-section="recipes"] .dock {
+  background: #f0c14b;
+}
+html[data-look="yard"][data-theme][data-section="recipes"] .theme-btn,
+html[data-look="yard"][data-theme][data-section="recipes"] .dock button[aria-current="page"] {
+  color: #f0c14b;
+}
+
+html[data-look="yard"][data-theme][data-section="budget"] {
+  --bg: #141820;
+  --surface: #222a38;
+  --fill: #8eb6ff;
+  --brass: #8eb6ff;
+  --brass-soft: rgba(142, 182, 255, 0.24);
+}
+html[data-look="yard"][data-theme][data-section="budget"] .header,
+html[data-look="yard"][data-theme][data-section="budget"] .dock {
+  background: #8eb6ff;
+}
+html[data-look="yard"][data-theme][data-section="budget"] .theme-btn,
+html[data-look="yard"][data-theme][data-section="budget"] .dock button[aria-current="page"] {
+  color: #8eb6ff;
+}
