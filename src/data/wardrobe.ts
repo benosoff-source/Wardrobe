@@ -265,6 +265,14 @@ export const KNITS: Item[] = [
     texture: "knit",
     pop: "yellow",
   },
+  {
+    id: "knit-cream-cable",
+    name: "Cream cable roll neck",
+    color: "#EFE6D2",
+    colorName: "Cream",
+    texture: "cable",
+    occasionalWork: true,
+  },
 ];
 
 export const FLEECES: Item[] = [
@@ -328,6 +336,14 @@ export const JACKETS: Item[] = [
     color: "#1E3348",
     colorName: "Navy",
     texture: "weave",
+    jacket: true,
+  },
+  {
+    id: "jacket-light-blue-denim",
+    name: "Light blue denim jacket",
+    color: "#8FB4D4",
+    colorName: "Light blue",
+    texture: "denim",
     jacket: true,
   },
 ];

@@ -66,7 +66,21 @@ describe("wardrobe data", () => {
       "jacket-navy-cpo",
       "jacket-navy-blazer",
       "jacket-navy-chore",
+      "jacket-light-blue-denim",
     ]);
+    const denim = JACKETS.find((item) => item.id === "jacket-light-blue-denim")!;
+    expect(denim.name).toBe("Light blue denim jacket");
+    expect(denim.colorName).toBe("Light blue");
+    expect(denim.texture).toBe("denim");
+    expect(denim.jacket).toBe(true);
+    expect(denim.arriving).toBeUndefined();
+    expect(COATS.some((item) => item.id === "jacket-light-blue-denim")).toBe(false);
+    const rollNeck = KNITS.find((item) => item.id === "knit-cream-cable")!;
+    expect(rollNeck.name).toBe("Cream cable roll neck");
+    expect(rollNeck.color).toBe("#EFE6D2");
+    expect(rollNeck.colorName).toBe("Cream");
+    expect(rollNeck.texture).toBe("cable");
+    expect(rollNeck.arriving).toBeUndefined();
     expect(JACKETS.every((item) => item.jacket)).toBe(true);
     expect(FLEECES.find((item) => item.id === "fleece-burgundy-boucle")?.pop).toBe("red");
     expect(FLEECES.some((item) => item.id === "knit-blue-melange-cardigan" || item.id === "fleece-blue-melange")).toBe(false);
