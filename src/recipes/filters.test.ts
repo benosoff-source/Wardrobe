@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankRecipe } from "../life/importRecipe";
-import { chefOptions, courseOptions, mainOptions, normaliseChef, recipeChef, recipeCourses, recipeMains } from "./filters";
+import { bookChapter, chefOptions, courseOptions, mainOptions, normaliseChef, recipeChef, recipeCourses, recipeMains } from "./filters";
 
 describe("recipe filters", () => {
   it("maps categories onto courses and keeps an unmapped one", () => {
@@ -10,6 +10,47 @@ describe("recipe filters", () => {
     const dinner = blankRecipe("Roast");
     dinner.categories = ["Dinner"];
     expect(courseOptions([tart, dinner])).toEqual(["Main", "Dessert", "Dinner party"]);
+  });
+
+  it("assigns one book chapter, preferring a course tag over the first category", () => {
+    const coq = blankRecipe("Coq au Vin");
+    coq.categories = ["Dinner", "French"];
+    expect(bookChapter(coq)).toEqual({ chapter: "Main", inferred: false });
+
+    const kale = blankRecipe("Baked Kale Chips");
+    kale.categories = ["Side dish", "Vegan", "Vegetarian"];
+    expect(bookChapter(kale)).toEqual({ chapter: "Side", inferred: false });
+
+    const gazpacho = blankRecipe("Gazpacho");
+    gazpacho.categories = ["Side dish", "Starter", "Vegan", "Vegetarian"];
+    expect(bookChapter(gazpacho)).toEqual({ chapter: "Starter", inferred: false });
+
+    const birds = blankRecipe("Chicken Pasta Salad");
+    birds.categories = ["Birds"];
+    const tags = birds.categories;
+    expect(bookChapter(birds)).toEqual({ chapter: "Main", inferred: true });
+    expect(birds.categories).toBe(tags);
+    expect(tags).toEqual(["Birds"]);
+
+    const tatin = blankRecipe("Baby beetroot tarte tatin recipe");
+    expect(bookChapter(tatin).chapter).toBe("Main");
+    expect(bookChapter(blankRecipe("Treacle tart")).chapter).toBe("Dessert");
+    expect(bookChapter(blankRecipe("Crème anglaise")).chapter).toBe("Dessert");
+    expect(bookChapter(blankRecipe("Bolognese")).chapter).toBe("Main");
+    expect(bookChapter(blankRecipe("Gnocchi with sage butter")).chapter).toBe("Main");
+    expect(bookChapter(blankRecipe("Green Bean Salad")).chapter).toBe("Side");
+    expect(bookChapter(blankRecipe("Celeriac & Butternut Squash Mash")).chapter).toBe("Side");
+    expect(bookChapter(blankRecipe("Gazpacho (Miller Howe)")).chapter).toBe("Starter");
+    expect(bookChapter(blankRecipe("Spatchcock Chicken Brine")).chapter).toBe("Components");
+    expect(bookChapter(blankRecipe("Aubergines")).chapter).toBe("Other");
+
+    const cucumber = blankRecipe("Pickled Cucumber");
+    cucumber.categories = ["Christmas", "Condiment", "Side"];
+    expect(bookChapter(cucumber)).toEqual({ chapter: "Sauce", inferred: false });
+
+    const choux = blankRecipe("Gougères (choux base)");
+    choux.categories = ["Baking", "Canapé", "Christmas"];
+    expect(bookChapter(choux)).toEqual({ chapter: "Baking", inferred: false });
   });
 
   it("finds a main ingredient without treating every onion as vegetarian", () => {

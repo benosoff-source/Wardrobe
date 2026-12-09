@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
-import { chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
+import { bookChapter, chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
 import { distinctSteps, shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
@@ -177,7 +177,7 @@ function recipePhoto(recipe: { imagePath?: string; imageUrl?: string }, images: 
 function groupChapters(recipes: Recipe[]) {
   const groups = new Map<string, Recipe[]>();
   for (const recipe of recipes) {
-    const key = recipeCourses(recipe)[0] ?? "Other";
+    const key = bookChapter(recipe).chapter;
     const list = groups.get(key) ?? [];
     list.push(recipe);
     groups.set(key, list);
