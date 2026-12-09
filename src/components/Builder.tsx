@@ -145,6 +145,12 @@ function find<T extends Item>(list: T[], id: string | null): T | null {
   return list.find((item) => item.id === id) ?? null;
 }
 
+const EVERY_ITEM: Item[] = [...TROUSERS, ...TEES, ...KNITS, ...MID_LAYERS, ...COATS, ...HATS, ...SHOES, ...SOCKS];
+
+function findAny(id: string | null): Item | null {
+  return find(EVERY_ITEM, id);
+}
+
 export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | null; freshKey?: number }) {
   const life = useLife();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -164,6 +170,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   const [fleeceSkipped, setFleeceSkipped] = useState(false);
   const [coatSkipped, setCoatSkipped] = useState(false);
   const [hatSkipped, setHatSkipped] = useState(false);
+  const [anchorId, setAnchorId] = useState<string | null>(null);
   const [highWater, setHighWater] = useState<Step>(1);
   const [quip, setQuip] = useState<string>(INTRO[1][0]);
   const lastQuip = useRef<string>(INTRO[1][0]);
@@ -178,6 +185,24 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   const hat = find(HATS, hatId);
   const shoe = find(SHOES, shoeId);
   const sock = find(SOCKS, sockId);
+  const outfitEmpty = !trouserId && !teeId && !knitId && !fleeceId && !coatId && !hatId && !shoeId && !sockId;
+  const started = findAny(anchorId);
+
+  const notePick = (nextId: string, previousId: string | null): Item | null => {
+    let id = anchorId;
+    if (id && previousId && id === previousId) id = nextId;
+    else if (!id && outfitEmpty) id = nextId;
+    if (id !== anchorId) setAnchorId(id);
+    return findAny(id);
+  };
+
+  const noteClear = (previousId: string | null): Item | null => {
+    if (previousId && anchorId === previousId) {
+      setAnchorId(null);
+      return null;
+    }
+    return started;
+  };
 
   const back = useCallback(() => {
     setStep((current) => (current > 1 ? ((current - 1) as Step) : current));
@@ -276,6 +301,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
       setFleeceSkipped(false);
       setCoatSkipped(false);
       setHatSkipped(false);
+      setAnchorId(null);
       setStep(1);
       return;
     }
@@ -285,6 +311,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
       !sockChoices({ trousers, tee, knit, fleece, coat, hat, shoe, group: next }).some((item) => item.id === sock.id)
     ) {
       setSockId(null);
+      if (anchorId && sock && anchorId === sock.id) setAnchorId(null);
       if (step === 5) setStep(4);
     }
   };
@@ -347,6 +374,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
 
   const applyLook = (look: SavedLook) => {
     touched.current = true;
+    setAnchorId(null);
     setGroup(look.group);
     setTrouserId(look.trouserId);
     setTeeId(look.teeId);
@@ -391,6 +419,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     setHatSkipped(false);
     setShoeId(null);
     setSockId(null);
+    setAnchorId(null);
     setHighWater(1);
   }, [freshKey]);
 
@@ -398,7 +427,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     if (!item || item.id === trouserId) return;
     touched.current = true;
     const first = !trouserId;
-    const next = reconcile({ ...selection(), trousers: item });
+    const pinned = notePick(item.id, trouserId);
+    const next = reconcile({ ...selection(), trousers: item }, pinned, item);
     writeSelection(next);
     if (first && highWater <= step) remark(PICK_LINES, 2);
     else remark(PICK_LINES);
@@ -408,7 +438,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     touched.current = true;
     if (item.id === tee?.id) return;
     const wasReady = !!tee && knitDecided;
-    const next = reconcile({ ...selection(), tee: item });
+    const pinned = notePick(item.id, tee?.id ?? null);
+    const next = reconcile({ ...selection(), tee: item }, pinned, item);
     writeSelection(next);
     if (!wasReady && stepReady(next, 2) && highWater <= step) remark(PICK_LINES, 3);
     else remark(PICK_LINES);
@@ -418,7 +449,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     touched.current = true;
     if (item.id === knit?.id) return;
     const wasReady = !!tee && knitDecided;
-    const next = reconcile({ ...selection(), knit: item, knitSkipped: false });
+    const pinned = notePick(item.id, knit?.id ?? null);
+    const next = reconcile({ ...selection(), knit: item, knitSkipped: false }, pinned, item);
     writeSelection(next);
     if (!wasReady && stepReady(next, 2) && highWater <= step) remark(PICK_LINES, 3);
     else remark(PICK_LINES);
@@ -427,7 +459,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   const skipKnit = () => {
     touched.current = true;
     const wasReady = !!tee && knitDecided;
-    const next = reconcile({ ...selection(), knit: null, knitSkipped: true });
+    const pinned = noteClear(knit?.id ?? null);
+    const next = reconcile({ ...selection(), knit: null, knitSkipped: true }, pinned);
     writeSelection(next);
     if (!wasReady && stepReady(next, 2) && highWater <= step) remark(SKIP_KNIT, 3);
     else remark(SKIP_KNIT);
@@ -437,7 +470,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     touched.current = true;
     if (item.id === fleece?.id) return;
     const wasReady = outerDecided;
-    const next = reconcile({ ...selection(), fleece: item, fleeceSkipped: false });
+    const pinned = notePick(item.id, fleece?.id ?? null);
+    const next = reconcile({ ...selection(), fleece: item, fleeceSkipped: false }, pinned, item);
     writeSelection(next);
     if (!wasReady && stepReady(next, 3) && highWater <= step) remark(PICK_LINES, 4);
     else remark(PICK_LINES);
@@ -446,7 +480,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   const skipFleece = () => {
     touched.current = true;
     const wasReady = outerDecided;
-    const next = reconcile({ ...selection(), fleece: null, fleeceSkipped: true });
+    const pinned = noteClear(fleece?.id ?? null);
+    const next = reconcile({ ...selection(), fleece: null, fleeceSkipped: true }, pinned);
     writeSelection(next);
     if (!wasReady && stepReady(next, 3) && highWater <= step) remark(SKIP_FLEECE, 4);
     else remark(SKIP_FLEECE);
@@ -456,7 +491,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     touched.current = true;
     if (item.id === coat?.id) return;
     const wasReady = outerDecided;
-    const next = reconcile({ ...selection(), coat: COATS.find((piece) => piece.id === item.id) ?? null, coatSkipped: false });
+    const pinned = notePick(item.id, coat?.id ?? null);
+    const next = reconcile({ ...selection(), coat: COATS.find((piece) => piece.id === item.id) ?? null, coatSkipped: false }, pinned, item);
     writeSelection(next);
     const pool = item.id === "coat-reiss" ? LONG_COAT : PICK_LINES;
     if (!wasReady && stepReady(next, 3) && highWater <= step) remark(pool, 4);
@@ -466,7 +502,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   const skipCoat = () => {
     touched.current = true;
     const wasReady = outerDecided;
-    const next = reconcile({ ...selection(), coat: null, coatSkipped: true });
+    const pinned = noteClear(coat?.id ?? null);
+    const next = reconcile({ ...selection(), coat: null, coatSkipped: true }, pinned);
     writeSelection(next);
     if (!wasReady && stepReady(next, 3) && highWater <= step) remark(SKIP_COAT, 4);
     else remark(SKIP_COAT);
@@ -476,7 +513,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     touched.current = true;
     if (item.id === hat?.id) return;
     const wasReady = outerDecided;
-    const next = reconcile({ ...selection(), hat: item, hatSkipped: false });
+    const pinned = notePick(item.id, hat?.id ?? null);
+    const next = reconcile({ ...selection(), hat: item, hatSkipped: false }, pinned, item);
     writeSelection(next);
     if (!wasReady && stepReady(next, 3) && highWater <= step) remark(PICK_LINES, 4);
     else remark(PICK_LINES);
@@ -485,7 +523,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   const skipHat = () => {
     touched.current = true;
     const wasReady = outerDecided;
-    const next = reconcile({ ...selection(), hat: null, hatSkipped: true });
+    const pinned = noteClear(hat?.id ?? null);
+    const next = reconcile({ ...selection(), hat: null, hatSkipped: true }, pinned);
     writeSelection(next);
     if (!wasReady && stepReady(next, 3) && highWater <= step) remark(SKIP_HAT, 4);
     else remark(SKIP_HAT);
@@ -495,7 +534,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     touched.current = true;
     if (item.id === shoe?.id) return;
     const wasReady = !!shoe && !!sock;
-    const next = reconcile({ ...selection(), shoe: item });
+    const pinned = notePick(item.id, shoe?.id ?? null);
+    const next = reconcile({ ...selection(), shoe: item }, pinned, item);
     writeSelection(next);
     if (!wasReady && stepReady(next, 4) && highWater <= step) remark(PICK_LINES, 5);
     else remark(PICK_LINES);
@@ -505,7 +545,8 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     touched.current = true;
     if (item.id === sock?.id) return;
     const wasReady = !!shoe && !!sock;
-    const next = reconcile({ ...selection(), sock: item });
+    const pinned = notePick(item.id, sock?.id ?? null);
+    const next = reconcile({ ...selection(), sock: item }, pinned, item);
     writeSelection(next);
     if (!wasReady && stepReady(next, 4) && highWater <= step) remark(PICK_LINES, 5);
     else remark(PICK_LINES);
@@ -522,6 +563,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
     setHatId(null);
     setShoeId(null);
     setSockId(null);
+    setAnchorId(null);
     setKnitSkipped(false);
     setFleeceSkipped(false);
     setCoatSkipped(false);
@@ -551,14 +593,14 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   ];
 
   const worn: Worn = { trousers, tee, knit, fleece, coat, hat, shoe, sock, group };
-  const trouserOptions = trouserChoices(group, worn);
-  const tees = suggestedTees(worn);
-  const knits = suggestedKnits(worn);
-  const fleeces = suggestedFleeces(worn);
-  const coats = suggestedCoats(worn);
-  const hats = suggestedHats(worn);
-  const shoes = suggestedShoes(worn);
-  const socks = suggestedSocks(worn);
+  const trouserOptions = trouserChoices(group, worn, started);
+  const tees = suggestedTees(worn, started);
+  const knits = suggestedKnits(worn, started);
+  const fleeces = suggestedFleeces(worn, started);
+  const coats = suggestedCoats(worn, started);
+  const hats = suggestedHats(worn, started);
+  const shoes = suggestedShoes(worn, started);
+  const socks = suggestedSocks(worn, started);
   const hasGrey = knits.some((item) => item.id === "knit-grey");
 
   const forward: Step | null = step < 5 ? ((step + 1) as Step) : null;

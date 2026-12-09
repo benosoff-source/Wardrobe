@@ -741,60 +741,61 @@ function agreementScore(trousers: Trouser, worn: Worn): number {
 }
 
 /** Trousers that can live with whatever is already chosen. Full list if nothing else is picked. */
-export function trouserChoices(group: PairGroup, worn: Worn): Trouser[] {
+export function trouserChoices(group: PairGroup, worn: Worn, started: Item | null = null): Trouser[] {
   const pool = trousersFor(group);
   const fitting = pool.filter((trousers) => agrees(trousers, { ...worn, group }));
-  return shown(
+  const ranked = shown(
     byScore(fitting.length > 0 ? fitting : pool, (trousers) => agreementScore(trousers, { ...worn, group })),
     group,
   );
+  return keeping(ranked, { ...worn, group }, "trousers", started);
 }
 
-export function suggestedTees(worn: Worn): Item[] {
+export function suggestedTees(worn: Worn, started: Item | null = null): Item[] {
   const base = worn.trousers
     ? teeChoices(worn.trousers, worn.knit, worn.group, worn.fleece)
     : openTees(worn.group, worn.knit, worn.fleece);
-  return preferring(base, worn.trousers, [worn.hat, worn.sock]);
+  return keeping(preferring(base, worn.trousers, [worn.hat, worn.sock]), worn, "tee", started);
 }
 
-export function suggestedKnits(worn: Worn): Item[] {
+export function suggestedKnits(worn: Worn, started: Item | null = null): Item[] {
   const base = worn.trousers ? knitChoices(worn.trousers, worn.tee, worn.group) : openKnits(worn.group, worn.tee);
-  return preferring(base, worn.trousers, [worn.fleece, worn.hat, worn.sock]);
+  return keeping(preferring(base, worn.trousers, [worn.fleece, worn.hat, worn.sock]), worn, "knit", started);
 }
 
-export function suggestedFleeces(worn: Worn): Item[] {
+export function suggestedFleeces(worn: Worn, started: Item | null = null): Item[] {
   const base = worn.trousers
     ? fleeceChoices(worn.trousers, worn.tee, worn.knit, worn.group)
     : openFleeces(worn.group, worn.tee, worn.knit);
-  return preferring(base, worn.trousers, [worn.hat, worn.sock]);
+  return keeping(preferring(base, worn.trousers, [worn.hat, worn.sock]), worn, "fleece", started);
 }
 
-export function suggestedCoats(worn: Worn): Coat[] {
-  if (!worn.trousers) {
-    return shown(
-      byScore([...COATS], (coat) =>
-        coatScore(null, coat, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group: worn.group }),
-      ),
-      worn.group,
-    );
-  }
-  return coatChoices(worn.trousers, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group: worn.group });
+export function suggestedCoats(worn: Worn, started: Item | null = null): Coat[] {
+  const coats = !worn.trousers
+    ? shown(
+        byScore([...COATS], (coat) =>
+          coatScore(null, coat, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group: worn.group }),
+        ),
+        worn.group,
+      )
+    : coatChoices(worn.trousers, { knit: worn.knit, fleece: worn.fleece, shoe: worn.shoe, group: worn.group });
+  return keeping(coats, worn, "coat", started);
 }
 
-export function suggestedHats(worn: Worn): Item[] {
+export function suggestedHats(worn: Worn, started: Item | null = null): Item[] {
   const base = worn.trousers
     ? hatChoices(worn.trousers, worn.tee, worn.knit, worn.fleece, worn.coat)
     : openHats(worn.tee, worn.knit, worn.fleece, worn.coat);
-  return preferring(base, worn.trousers, [worn.sock]);
+  return keeping(preferring(base, worn.trousers, [worn.sock]), worn, "hat", started);
 }
 
-export function suggestedShoes(worn: Worn): Item[] {
-  if (!worn.trousers) return openShoes(worn.group);
-  return shoeChoices(worn.trousers, worn.group, worn.fleece);
+export function suggestedShoes(worn: Worn, started: Item | null = null): Item[] {
+  const shoes = !worn.trousers ? openShoes(worn.group) : shoeChoices(worn.trousers, worn.group, worn.fleece);
+  return keeping(shoes, worn, "shoe", started);
 }
 
-export function suggestedSocks(worn: Worn): { suggested: Sock[]; more: Sock[] } {
-  return sockGroups({
+export function suggestedSocks(worn: Worn, started: Item | null = null): { suggested: Sock[]; more: Sock[] } {
+  const groups = sockGroups({
     trousers: worn.trousers,
     tee: worn.tee,
     knit: worn.knit,
@@ -804,6 +805,10 @@ export function suggestedSocks(worn: Worn): { suggested: Sock[]; more: Sock[] } 
     shoe: worn.shoe,
     group: worn.group,
   });
+  return {
+    suggested: keeping(groups.suggested, worn, "sock", started),
+    more: keeping(groups.more, worn, "sock", started),
+  };
 }
 
 function reconcileOpen(state: OutfitSelection): OutfitSelection {
@@ -833,8 +838,126 @@ function reconcileOpen(state: OutfitSelection): OutfitSelection {
   };
 }
 
+type ClothName = "trousers" | "tee" | "knit" | "fleece" | "coat" | "hat" | "shoe" | "sock";
+
+/** Later slots first, so a new clash gives way before an earlier piece. */
+const LATER: ClothName[] = ["sock", "shoe", "hat", "coat", "fleece", "knit", "tee", "trousers"];
+
+function clothSlot(item: Item): ClothName {
+  if (isTrouser(item)) return "trousers";
+  if (isCoat(item)) return "coat";
+  if (isSock(item)) return "sock";
+  if (item.id.startsWith("hat-")) return "hat";
+  if (item.id.startsWith("shoes-")) return "shoe";
+  if (item.id.startsWith("tee-")) return "tee";
+  if (item.id.startsWith("knit-")) return "knit";
+  return "fleece";
+}
+
+function hasItem(state: OutfitSelection, item: Item): boolean {
+  return state[clothSlot(item)]?.id === item.id;
+}
+
+function withPiece(worn: Worn, slot: ClothName, item: Item): Worn {
+  if (slot === "trousers" && isTrouser(item)) return { ...worn, trousers: item };
+  if (slot === "tee") return { ...worn, tee: item };
+  if (slot === "knit") return { ...worn, knit: item };
+  if (slot === "fleece") return { ...worn, fleece: item };
+  if (slot === "coat" && isCoat(item)) return { ...worn, coat: item };
+  if (slot === "hat") return { ...worn, hat: item };
+  if (slot === "shoe") return { ...worn, shoe: item };
+  if (slot === "sock" && isSock(item)) return { ...worn, sock: item };
+  return worn;
+}
+
+function toSelection(worn: Worn): OutfitSelection {
+  return {
+    trousers: worn.trousers,
+    tee: worn.tee,
+    knit: worn.knit,
+    knitSkipped: false,
+    fleece: worn.fleece,
+    fleeceSkipped: false,
+    coat: worn.coat,
+    coatSkipped: false,
+    hat: worn.hat,
+    hatSkipped: false,
+    shoe: worn.shoe,
+    sock: worn.sock,
+    group: worn.group,
+  };
+}
+
+/**
+ * Hide a choice that would push out the piece the outfit was started from.
+ * Starting from trousers keeps the lists exactly as they are.
+ */
+function keeping<T extends Item>(items: T[], worn: Worn, slot: ClothName, started: Item | null): T[] {
+  if (!started || isTrouser(started) || clothSlot(started) === slot) return items;
+  return items.filter((item) => {
+    const next = reconcile(toSelection(withPiece(worn, slot, item)), started, item);
+    return hasItem(next, started) && hasItem(next, item);
+  });
+}
+
+function place(state: OutfitSelection, started: Item): OutfitSelection {
+  const slot = clothSlot(started);
+  if (slot === "trousers" && isTrouser(started)) return { ...state, trousers: started };
+  if (slot === "tee") return { ...state, tee: started };
+  if (slot === "knit") return { ...state, knit: started, knitSkipped: false };
+  if (slot === "fleece") return { ...state, fleece: started, fleeceSkipped: false };
+  if (slot === "coat" && isCoat(started)) return { ...state, coat: started, coatSkipped: false };
+  if (slot === "hat") return { ...state, hat: started, hatSkipped: false };
+  if (slot === "shoe") return { ...state, shoe: started };
+  if (slot === "sock" && isSock(started)) return { ...state, sock: started };
+  return state;
+}
+
+function clearSlot(state: OutfitSelection, slot: ClothName): OutfitSelection {
+  if (slot === "trousers") return { ...state, trousers: null };
+  if (slot === "tee") return { ...state, tee: null };
+  if (slot === "knit") return { ...state, knit: null, knitSkipped: false };
+  if (slot === "fleece") return { ...state, fleece: null, fleeceSkipped: false };
+  if (slot === "coat") return { ...state, coat: null, coatSkipped: false };
+  if (slot === "hat") return { ...state, hat: null, hatSkipped: false };
+  if (slot === "shoe") return { ...state, shoe: null };
+  return { ...state, sock: null };
+}
+
+/**
+ * The ordered pass dropped the starting piece. Put it back, and let the
+ * piece just added give way when that is what makes the outfit fit again.
+ */
+function holdAnchor(state: OutfitSelection, started: Item, added: Item | null): OutfitSelection {
+  let next = place(state, started);
+  const prefer = added && clothSlot(added) !== clothSlot(started) ? clothSlot(added) : null;
+  const order = prefer ? [prefer, ...LATER.filter((slot) => slot !== prefer)] : LATER;
+  for (let pass = 0; pass < 8; pass++) {
+    if (hasItem(reconcileOrdered(next), started)) return reconcileOrdered(next);
+    const slot = order.find((name) => {
+      if (name === clothSlot(started) || !next[name]) return false;
+      return hasItem(reconcileOrdered(place(clearSlot(next, name), started)), started);
+    });
+    if (!slot) {
+      const fallback = order.find((name) => name !== clothSlot(started) && next[name]);
+      if (!fallback) break;
+      next = clearSlot(next, fallback);
+      continue;
+    }
+    next = clearSlot(next, slot);
+  }
+  const ordered = reconcileOrdered(place(next, started));
+  return hasItem(ordered, started) ? ordered : place(next, started);
+}
+
 /** Keep later pieces that still fit. Drop a choice only when the new earlier piece rules it out. */
-export function reconcile(state: OutfitSelection): OutfitSelection {
+export function reconcile(state: OutfitSelection, started: Item | null = null, added: Item | null = null): OutfitSelection {
+  const next = reconcileOrdered(state);
+  if (!started || hasItem(next, started)) return next;
+  return holdAnchor(next, started, added);
+}
+
+function reconcileOrdered(state: OutfitSelection): OutfitSelection {
   const { trousers, group } = state;
   if (!trousers) return reconcileOpen(state);
 
