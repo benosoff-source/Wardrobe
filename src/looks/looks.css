@@ -26,6 +26,7 @@ html[data-look] .budget-figure,
 html[data-look] input,
 html[data-look] .month-day,
 html[data-look] .day-card,
+html[data-look] .recipe-card,
 html[data-look] .recipe-hero {
   border-radius: 0;
   box-shadow: none;
