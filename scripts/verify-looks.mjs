@@ -46,14 +46,6 @@ async function install(page) {
   return files;
 }
 
-function tomorrow() {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 async function run(width, height) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -68,7 +60,7 @@ async function run(width, height) {
   const files = await install(page);
   files.set("calendar.json", {
     sha: "calendar",
-    text: JSON.stringify([{ date: tomorrow(), title: "Office", start: "09:00", end: "17:30", kind: "work" }]),
+    text: JSON.stringify([{ date: "2026-12-20", title: "Office", start: "09:00", end: "17:30", kind: "work" }]),
   });
   const fail = async (message) => {
     const text = await page.locator("body").innerText();
@@ -110,30 +102,42 @@ async function run(width, height) {
   await page.getByRole("button", { name: "Actions for Copy of Tuesday" }).click();
   await page.getByRole("button", { name: "Delete" }).click();
 
+  if (await page.getByRole("button", { name: "Today", exact: true }).count()) await fail("today scheduling is still in the header");
+  if (await page.getByRole("button", { name: "Tomorrow", exact: true }).count()) await fail("tomorrow scheduling is still in the header");
   await page.getByRole("button", { name: "Save this outfit" }).click();
-  await page.getByLabel("Name").fill("Tomorrow morning");
+  await page.getByLabel("Name").fill("Friday");
   await page.getByRole("button", { name: "Save outfit", exact: true }).click();
-  await page.getByRole("button", { name: "Actions for Tomorrow morning" }).click();
+  await page.getByRole("button", { name: "Actions for Friday" }).click();
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
-  await page.getByRole("button", { name: "Tomorrow morning", exact: true }).click();
+  await page.getByRole("textbox", { name: "Day", exact: true }).fill("2026-12-18");
+  await page.getByRole("button", { name: "Set day", exact: true }).click();
+  if (!(await page.getByText("Fri 18 Dec").count())) await fail("scheduled day was not shown on the outfit");
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Add to calendar" }).click();
   const ics = fs.readFileSync(await (await downloadPromise).path(), "utf8").replace(/\r\n /g, "");
-  if (!ics.includes("TZID:Europe/London") || !ics.includes("T070000")) await fail(`bad calendar file: ${ics.slice(0, 300)}`);
-  await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
-  await page.locator(".today-outfit").waitFor();
-  const tomorrowLead = await page.locator(".today-outfit .lede").first().innerText();
-  if (!tomorrowLead.includes("Tomorrow morning")) await fail(`tomorrow did not show the outfit: ${tomorrowLead}`);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  if (!ics.includes("TZID:Europe/London") || !ics.includes("T070000") || !ics.includes("20261218")) await fail(`bad calendar file: ${ics.slice(0, 300)}`);
+  await page.getByRole("button", { name: "Change day", exact: true }).click();
+  await page.getByRole("textbox", { name: "Day", exact: true }).fill("2026-12-20");
+  await page.getByRole("button", { name: "Set day", exact: true }).click();
+  if (!(await page.getByText("Sun 20 Dec").count())) await fail("changed day was not shown");
+  if (await page.getByText("Fri 18 Dec").count()) await fail("the previous day is still shown");
   await page.getByRole("button", { name: "Diary" }).click();
-  const date = tomorrow();
-  const day = () => page.getByRole("button", { name: date, exact: true });
+  const day = () => page.getByRole("button", { name: "2026-12-20", exact: true });
   for (let i = 0; i < 3 && !(await day().count()); i += 1) {
     await page.getByRole("button", { name: "Next month" }).click();
   }
   await day().click();
-  if (!(await page.getByRole("button", { name: /Tomorrow morning/ }).count())) await fail("diary day did not list the look");
+  if (!(await page.getByRole("button", { name: /Friday/ }).count())) await fail("diary day did not list the look");
   if (!(await page.getByText("Work day").count())) await fail("diary nudge was missing");
+  await page.getByRole("button", { name: "Remove day" }).click();
+  if (await page.getByText("Sun 20 Dec").count()) await fail("removed day is still shown");
+  if (await page.getByRole("button", { name: "Remove day" }).count()) await fail("remove day stayed after the day was cleared");
+  if (!(await page.getByRole("button", { name: "Schedule", exact: true }).count())) await fail("schedule was not offered again");
+  const stored = JSON.parse(files.get("looks.json").text);
+  const friday = stored.looks.find((item) => item.name === "Friday");
+  if (!friday || friday.date !== null || friday.kind !== "kept" || friday.trouserId !== "black-herringbone") {
+    await fail(`saved outfit lost its clothes or day: ${JSON.stringify(friday)}`);
+  }
   if (!files.has("looks.json")) await fail("looks were not written for sync");
 
   console.log("looks ok", width, height);

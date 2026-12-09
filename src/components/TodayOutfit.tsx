@@ -10,9 +10,8 @@ import {
   type Item,
 } from "../data/wardrobe";
 import type { SavedLook } from "../life/looks";
-import { lookVibe, outfitLine } from "../logic/outfit";
-import { Figure, type FigureLook } from "./Figure";
-import { Swatch } from "./Swatch";
+import { outfitLine } from "../logic/outfit";
+import type { FigureLook } from "./Figure";
 
 function find<T extends Item>(list: T[], id: string | null): T | null {
   if (!id) return null;
@@ -38,57 +37,4 @@ export function resolveLook(look: SavedLook): { line: string; items: Item[]; fig
     items,
     figure: { trousers, tee, knit, fleece, coat, hat, shoe, sock },
   };
-}
-
-export function TodayOutfit({
-  look,
-  when,
-  onBack,
-  onChange,
-  onFresh,
-}: {
-  look: SavedLook;
-  when: "today" | "tomorrow";
-  onBack: () => void;
-  onChange: () => void;
-  onFresh: () => void;
-}) {
-  const resolved = resolveLook(look);
-  return (
-    <section className="today-outfit" data-screen="today">
-      <div className="today-lead">
-        <button type="button" className="btn btn-quiet today-back" onClick={onBack}>
-          Back
-        </button>
-        {when === "today" ? <p className="eyebrow">This morning</p> : null}
-        <h2 className="step-title">
-          {when === "tomorrow" ? "Tomorrow's" : "Today's"} <em>outfit</em>
-        </h2>
-        <p className="lede">{look.name}</p>
-        <p className="vibe">{lookVibe(look.group, resolved.figure.trousers ?? null, resolved.items)}</p>
-      </div>
-      <div className="today-figure">
-        <Figure look={resolved.figure} caption={look.name} />
-      </div>
-      <div className="today-follow">
-        <div className="finale-grid">
-          {resolved.items.map((item) => (
-            <div className="cell" key={item.id}>
-              <Swatch item={item} labeled />
-              <p>{item.name}</p>
-            </div>
-          ))}
-        </div>
-        <p className="finale-line">{resolved.line}</p>
-        <div className="action-bar">
-          <button type="button" className="btn btn-primary" onClick={onChange}>
-            Change it
-          </button>
-          <button type="button" className="text-link today-fresh" onClick={onFresh}>
-            Start fresh
-          </button>
-        </div>
-      </div>
-    </section>
-  );
 }

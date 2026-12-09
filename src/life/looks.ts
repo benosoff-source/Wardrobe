@@ -8,7 +8,7 @@ export type SavedLook = {
   id: string;
   name: string;
   kind: LookKind;
-  /** ISO date when this saved outfit is set for a day. */
+  /** ISO date (YYYY-MM-DD) when this saved outfit is scheduled. Null when it is only saved. */
   date: string | null;
   profile: Profile;
   group: PairGroup;
@@ -79,6 +79,16 @@ export function savedOutfits(looks: SavedLook[], profile: Profile): SavedLook[] 
   return looks
     .filter((look) => look.profile === profile)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name));
+}
+
+/** Set a saved outfit on a day. Every other field stays as it was stored. */
+export function scheduleLook(look: SavedLook, date: string, updatedAt = new Date().toISOString()): SavedLook {
+  return { ...look, kind: "dated", date, updatedAt };
+}
+
+/** Take the day off a saved outfit. The outfit itself stays. */
+export function clearScheduledDay(look: SavedLook, updatedAt = new Date().toISOString()): SavedLook {
+  return { ...look, kind: "kept", date: null, updatedAt };
 }
 
 export function diaryNudge(kind: DiaryKind | undefined): string | null {
