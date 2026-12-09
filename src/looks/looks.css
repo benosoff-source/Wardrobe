@@ -100,3 +100,36 @@ html[data-look="yard"][data-theme] .dock button[aria-current="page"] { backgroun
 html[data-look="yard"][data-theme] .tile,
 html[data-look="yard"][data-theme] .shop-row,
 html[data-look="yard"][data-theme] .shop-detail { border-width: 1.5px; }
+
+/* Recipes and Budget keep the Yard layout, with their own band and ground. Outfits stays orange and green. */
+html[data-look="yard"][data-theme][data-section="recipes"] {
+  --bg: #2a2416;
+  --surface: #3b3320;
+  --fill: #f0c14b;
+  --brass: #f0c14b;
+  --brass-soft: rgba(240, 193, 75, 0.35);
+}
+html[data-look="yard"][data-theme][data-section="recipes"] .header,
+html[data-look="yard"][data-theme][data-section="recipes"] .dock {
+  background: #f0c14b;
+}
+html[data-look="yard"][data-theme][data-section="recipes"] .theme-btn,
+html[data-look="yard"][data-theme][data-section="recipes"] .dock button[aria-current="page"] {
+  color: #f0c14b;
+}
+
+html[data-look="yard"][data-theme][data-section="budget"] {
+  --bg: #141820;
+  --surface: #222a38;
+  --fill: #8eb6ff;
+  --brass: #8eb6ff;
+  --brass-soft: rgba(142, 182, 255, 0.24);
+}
+html[data-look="yard"][data-theme][data-section="budget"] .header,
+html[data-look="yard"][data-theme][data-section="budget"] .dock {
+  background: #8eb6ff;
+}
+html[data-look="yard"][data-theme][data-section="budget"] .theme-btn,
+html[data-look="yard"][data-theme][data-section="budget"] .dock button[aria-current="page"] {
+  color: #8eb6ff;
+}

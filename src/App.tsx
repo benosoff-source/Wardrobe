@@ -64,6 +64,10 @@ function Home() {
   const viewed = dayView === "tomorrow" ? tomorrowLook : dayView === "today" ? todayLook : null;
 
   useEffect(() => {
+    document.documentElement.dataset.section = section === "settings" ? "outfits" : section;
+  }, [section]);
+
+  useEffect(() => {
     const syncDay = () => {
       if (document.visibilityState === "hidden") return;
       const next = londonToday();
