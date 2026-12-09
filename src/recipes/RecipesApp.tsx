@@ -288,11 +288,11 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
       <div className="library-head library-title">
         <h2 className="step-title">Recipes</h2>
         <div className="layout-toggle" role="group" aria-label="Library layout">
-          <button type="button" aria-pressed={layout === "lines"} onClick={() => { setLayout("lines"); setChapter(null); }}>
-            Lines
-          </button>
           <button type="button" aria-pressed={layout === "chapters"} onClick={() => { setLayout("chapters"); setChapter(null); }}>
-            Chapters
+            Book
+          </button>
+          <button type="button" aria-pressed={layout === "lines"} onClick={() => { setLayout("lines"); setChapter(null); }}>
+            List
           </button>
         </div>
         <button type="button" className="filter-chip new-recipe" aria-label="New recipe" onClick={onCreate}>
