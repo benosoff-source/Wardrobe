@@ -287,6 +287,14 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
     <section>
       <div className="library-head library-title">
         <h2 className="step-title">Recipes</h2>
+        <div className="layout-toggle" role="group" aria-label="Library layout">
+          <button type="button" aria-pressed={layout === "lines"} onClick={() => { setLayout("lines"); setChapter(null); }}>
+            Lines
+          </button>
+          <button type="button" aria-pressed={layout === "chapters"} onClick={() => { setLayout("chapters"); setChapter(null); }}>
+            Chapters
+          </button>
+        </div>
         <button type="button" className="filter-chip new-recipe" aria-label="New recipe" onClick={onCreate}>
           + New
         </button>
@@ -344,18 +352,6 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
           </button>
         </div>
       ) : null}
-      <div className="layout-switch" role="group" aria-label="Library layout">
-        {(
-          [
-            ["lines", "Lines"],
-            ["chapters", "Chapters"],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" className="filter-chip" aria-pressed={layout === id} onClick={() => { setLayout(id); setChapter(null); }}>
-            {label}
-          </button>
-        ))}
-      </div>
       {shown.length === 0 ? null : layout === "lines" ? (
         <div className="recipe-lines">
           {shown.map((recipe) => {
