@@ -69,6 +69,17 @@ button {
 
 ::selection { background: var(--brass-soft); }
 
+/* Installed Home Screen apps keep a black-translucent status bar, so the page
+   draws underneath it and env(safe-area-inset-top) is the status bar (about 62px
+   on this iPhone). iOS 26 and later also paint a scroll-edge fade over that
+   strip. It is not part of the safe area: on the reported screen it stays
+   visible until about 100px and can reach about 112px, which covers the title
+   and the top of the header buttons. The page cannot turn the fade off while
+   the app stays installed with that status-bar style. */
+:root {
+  --header-pad-top: calc(10px + env(safe-area-inset-top));
+}
+
 .header {
   position: sticky;
   top: 0;
@@ -76,10 +87,17 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top)) 18px 10px;
+  padding: var(--header-pad-top) 18px 10px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(18px) saturate(1.2);
   border-bottom: 1px solid var(--line);
+}
+
+@media (display-mode: standalone) and (max-width: 520px),
+       (display-mode: fullscreen) and (max-width: 520px) {
+  :root {
+    --header-pad-top: max(calc(10px + env(safe-area-inset-top)), 120px);
+  }
 }
 
 .brand {
@@ -166,7 +184,7 @@ button {
 
 .stepper {
   position: sticky;
-  top: calc(64px + env(safe-area-inset-top));
+  top: calc(var(--header-pad-top) + 54px);
   z-index: 12;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -174,7 +192,7 @@ button {
   margin: 0 0 18px;
   padding: 8px 0 10px;
   background: var(--bg);
-  scroll-margin-top: calc(64px + env(safe-area-inset-top));
+  scroll-margin-top: calc(var(--header-pad-top) + 54px);
 }
 
 .step {
@@ -883,7 +901,7 @@ h3 {
   .rail { display: block; }
   .rail-card {
     position: sticky;
-    top: calc(72px + env(safe-area-inset-top));
+    top: calc(var(--header-pad-top) + 62px);
   }
   .chips { display: none; }
   .step-title, .finale h2 { font-size: 42px; }
