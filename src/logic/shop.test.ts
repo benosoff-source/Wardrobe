@@ -20,7 +20,6 @@ describe("shopping insights", () => {
       "colour-teal",
       "trousers-camel",
       "pattern-check",
-      "pattern-cable",
       "pattern-stripe",
     ]);
   });
@@ -62,7 +61,11 @@ describe("shopping insights", () => {
   });
 
   it("ranks a cream layer below the white tee and still allows it", () => {
-    const cable = insights.find((item) => item.id === "pattern-cable")!;
+    const withoutCable = shoppingInsights({
+      ...liveWardrobe(),
+      knits: KNITS.filter((item) => item.id !== "knit-cream-cable"),
+    });
+    const cable = withoutCable.find((item) => item.id === "pattern-cable")!;
     const cream = find(TEES, "tee-cream");
     const white = find(TEES, "tee-white");
     expect(cable.why).toContain(cream.name);
@@ -133,7 +136,7 @@ describe("shopping insights", () => {
     const versatile = insights.filter((item) => item.group === "versatile").map((item) => item.id);
     const matches = insights.filter((item) => item.group === "match").map((item) => item.id);
     expect(versatile).toEqual(["colour-teal", "pattern-check", "pattern-stripe"]);
-    expect(matches).toEqual(["trousers-camel", "pattern-cable"]);
+    expect(matches).toEqual(["trousers-camel"]);
     for (const item of insights) {
       expect(item.line.length, item.id).toBeLessThan(120);
       expect(item.line.startsWith("With "), item.id).toBe(true);
@@ -152,6 +155,13 @@ describe("shopping insights", () => {
     expect(shopSignature(again)).toBe(shopSignature(first));
     expect(again.map((item) => item.addedAt)).toEqual(first.map((item) => item.addedAt));
 
+    const withoutCable: ShopSource = {
+      ...liveWardrobe(),
+      knits: KNITS.filter((item) => item.id !== "knit-cream-cable"),
+    };
+    const open = reconcileShop([], withoutCable, "2026-12-09T00:00:00.000Z");
+    expect(open.find((item) => item.id === "pattern-cable")?.status).toBe("open");
+
     const orderedKnit: Item = {
       id: "knit-ms-cable",
       name: "M&S cable roll neck",
@@ -160,18 +170,23 @@ describe("shopping insights", () => {
       texture: "cable",
       arriving: true,
     };
-    const ordered = reconcileShop(first, { ...liveWardrobe(), knits: [...KNITS, orderedKnit] }, "2026-12-10T00:00:00.000Z");
+    const ordered = reconcileShop(open, { ...withoutCable, knits: [...withoutCable.knits, orderedKnit] }, "2026-12-10T00:00:00.000Z");
     const cable = ordered.find((item) => item.id === "pattern-cable");
     expect(cable?.status).toBe("covered");
     expect(cable?.onTheWay).toBe(true);
     expect(cable?.coveredBy).toBe("M&S cable roll neck");
     expect(ordered.filter((item) => item.status === "open").map((item) => item.id)).not.toContain("pattern-cable");
-    expect(shoppingInsights({ ...liveWardrobe(), knits: [...KNITS, orderedKnit] }).map((item) => item.id)).not.toContain("pattern-cable");
+    expect(shoppingInsights({ ...withoutCable, knits: [...withoutCable.knits, orderedKnit] }).map((item) => item.id)).not.toContain("pattern-cable");
 
     const bought = { ...orderedKnit, arriving: undefined };
-    const owned = reconcileShop(first, { ...liveWardrobe(), knits: [...KNITS, bought] }, "2026-12-10T00:00:00.000Z");
+    const owned = reconcileShop(open, { ...withoutCable, knits: [...withoutCable.knits, bought] }, "2026-12-10T00:00:00.000Z");
     expect(owned.find((item) => item.id === "pattern-cable")?.status).toBe("covered");
     expect(owned.find((item) => item.id === "pattern-cable")?.onTheWay).toBe(false);
+
+    const landed = reconcileShop(open, liveWardrobe(), "2026-12-10T00:00:00.000Z");
+    expect(landed.find((item) => item.id === "pattern-cable")?.status).toBe("covered");
+    expect(landed.find((item) => item.id === "pattern-cable")?.onTheWay).toBe(false);
+    expect(landed.find((item) => item.id === "pattern-cable")?.coveredBy).toBe("Cream cable roll neck");
 
     const round = parseShop(`${JSON.stringify({ schema: 1, updatedAt: "2026-12-09T00:00:00.000Z", suggestions: first }, null, 2)}\n`);
     expect(round.suggestions.map((item) => item.id)).toEqual(first.map((item) => item.id));
@@ -197,9 +212,15 @@ describe("shopping insights", () => {
     expect(later.some((item) => item.addedAt === "2026-12-09T00:00:00.000Z" && item.status === "open")).toBe(true);
   });
 
-  it("does not include the ordered M&S cream cable in the wardrobe", () => {
-    expect([...KNITS, ...TEES, ...TROUSERS, ...HATS].some((item) => /cable roll neck/i.test(item.name))).toBe(false);
+  it("includes the owned cream cable roll neck, not an arriving order", () => {
+    const cable = KNITS.find((item) => item.id === "knit-cream-cable");
+    expect(cable?.name).toBe("Cream cable roll neck");
+    expect(cable?.color).toBe(find(TEES, "tee-cream").color);
+    expect(cable?.texture).toBe("cable");
+    expect(cable?.arriving).toBeUndefined();
     expect(KNITS.some((item) => item.arriving)).toBe(false);
+    expect(shoppingInsights().some((item) => item.id === "pattern-cable")).toBe(false);
+    expect(SOCKS.some((item) => /sports/i.test(item.name))).toBe(false);
   });
 
   it("does not count the Yankees logo as the red you already own", () => {
