@@ -17,6 +17,8 @@ Ben and Grace share everything here except wardrobes. Each person uses their own
 - \`shop.json\` the ongoing list of things to buy, for the person whose wardrobe this is
 - \`calendar.json\` optional. An array of \`{ date, title, start, end, kind }\` with kind \`work\`, \`social\`, or \`off\`. If the file is missing, the app carries on.
 - \`budget/household.json\` bills, income, statement lines, and category rules. \`hoff\` is reserved for a later shared tab and is left unused.
+- \`cellar.json\` the wine cellar. Each wine has \`id\`, \`name\`, \`notes\` (tasting notes), \`grape\`, \`grapeDetail\`, \`alcohol\`, \`producer\`, \`producerDetail\`, \`price\` (pounds), \`bottles\`, \`colour\` (\`red\`, \`white\`, \`sparkling\`, \`rosé\`, \`orange\`, \`dessert\`), and \`label\`. Sherry is stored as \`dessert\`. \`label\` is a path such as \`cellar/labels/<id>.jpg\`, not the picture itself. Stock changes in the app write this file and keep that path.
+- \`cellar/labels/<id>.jpg\` the matching label close-up for that wine. The app shows it on the cellar list and on the wine. Photos are added here from outside the app.
 
 The field-by-field schema, including \`makeAhead.dayOffset\`, is in the public repo at \`docs/recipe-schema.md\`. A recipe added by committing a JSON file is picked up on the next sync. If the phone has also edited that file, the app refetches, merges lists by id, and keeps the newer plain fields.
 

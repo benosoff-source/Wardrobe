@@ -1090,13 +1090,17 @@ h3 {
 
 .dock button {
   appearance: none;
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   border: 0;
   background: transparent;
   min-height: 44px;
+  padding: 0 2px;
   border-radius: 999px;
   color: var(--muted);
+  font-size: 14px;
   font-weight: 620;
+  white-space: nowrap;
   cursor: pointer;
 }
 

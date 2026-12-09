@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { bottleLabel, changeStock, colourOf, labelPaths, parseCellar, priceLabel, serializeCellar, winesIn } from "./cellar";
+
+describe("cellar", () => {
+  it("reads short details and keeps producer and grape notes", () => {
+    const cellar = parseCellar({
+      schema: 1,
+      wines: [
+        {
+          id: "claret",
+          name: "Example Claret",
+          tastingNotes: "Blackcurrant.",
+          grape: "Cabernet Sauvignon",
+          grapeDetail: "A short grape note.",
+          abv: 13.5,
+          producer: "Example Estate",
+          producerNote: "A short producer note.",
+          price: 24,
+          stock: 3,
+          color: "red",
+        },
+      ],
+    });
+    const wine = cellar.wines[0];
+    expect(wine.notes).toBe("Blackcurrant.");
+    expect(wine.grapeDetail).toBe("A short grape note.");
+    expect(wine.producerDetail).toBe("A short producer note.");
+    expect(wine.alcohol).toBe("13.5%");
+    expect(wine.bottles).toBe(3);
+    expect(wine.colour).toBe("red");
+    expect(priceLabel(wine)).toBe("£24");
+    expect(wine.label).toBe("");
+  });
+
+  it("keeps a label path and drops anything that is not a private file path", () => {
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Claret", label: "cellar/labels/claret.jpg", bottles: 1, colour: "red" },
+        { name: "Example Blanc", labelPath: "cellar/labels/blanc.jpg", bottles: 1, colour: "white" },
+        { name: "Remote", label: "https://example.com/label.jpg", bottles: 1, colour: "red" },
+        { name: "Inline", label: "data:image/jpeg;base64,abc", bottles: 1, colour: "red" },
+        { name: "Slip", label: "cellar/../../secret.jpg", bottles: 1, colour: "red" },
+      ],
+    });
+    expect(cellar.wines.map((wine) => wine.label)).toEqual([
+      "cellar/labels/claret.jpg",
+      "cellar/labels/blanc.jpg",
+      "",
+      "",
+      "",
+    ]);
+    const saved = serializeCellar(cellar);
+    expect(saved.wines[0].label).toBe("cellar/labels/claret.jpg");
+    expect(changeStock(cellar.wines[0], -1).label).toBe("cellar/labels/claret.jpg");
+  });
+
+  it("counts sherry as dessert and accepts rosé spellings", () => {
+    expect(colourOf("sherry")).toBe("dessert");
+    expect(colourOf("rosé")).toBe("rosé");
+    expect(colourOf("rose")).toBe("rosé");
+    const cellar = parseCellar({
+      wines: [
+        { id: "a", name: "Example Pedro", colour: "sherry", bottles: 2 },
+        { id: "b", name: "Example Rosé", colour: "rose", bottles: 1 },
+        { id: "c", name: "Example Red", colour: "red", bottles: 1 },
+      ],
+    });
+    expect(winesIn(cellar.wines, "dessert").map((wine) => wine.name)).toEqual(["Example Pedro"]);
+    expect(winesIn(cellar.wines, "rosé").map((wine) => wine.name)).toEqual(["Example Rosé"]);
+    expect(winesIn(cellar.wines, "red")).toHaveLength(1);
+  });
+
+  it("adds a bottle and will not open below zero", () => {
+    const wine = parseCellar({ wines: [{ name: "Example", bottles: 1, colour: "white" }] }).wines[0];
+    expect(changeStock(wine, 1).bottles).toBe(2);
+    expect(changeStock(wine, -1).bottles).toBe(0);
+    expect(changeStock(changeStock(wine, -1), -1).bottles).toBe(0);
+    expect(bottleLabel(1)).toBe("1 bottle");
+    expect(bottleLabel(0)).toBe("0 bottles");
+  });
+
+  it("keeps a price that is not a plain amount, and floors a negative count", () => {
+    const cellar = parseCellar({
+      wines: [{ name: "Example", price: "about twenty", bottles: -4, colour: "nope" }],
+    });
+    const wine = cellar.wines[0];
+    expect(wine.priceText).toBe("about twenty");
+    expect(wine.pricePounds).toBeNull();
+    expect(priceLabel(wine)).toBe("about twenty");
+    expect(wine.bottles).toBe(0);
+    expect(wine.colour).toBeNull();
+    expect(winesIn(cellar.wines, "all")).toHaveLength(1);
+    expect(winesIn(cellar.wines, "white")).toHaveLength(0);
+  });
+
+  it("writes the same fields back, with sherry already stored as dessert", () => {
+    const cellar = parseCellar({
+      wines: [{ name: "Example Pedro", colour: "sherry", grapeDetail: "Palomino note.", pricePence: 2800, bottles: 2 }],
+    });
+    const saved = serializeCellar({ ...cellar, updatedAt: "2026-12-09T00:00:00.000Z" });
+    expect(saved.wines[0]).toMatchObject({
+      name: "Example Pedro",
+      colour: "dessert",
+      grapeDetail: "Palomino note.",
+      price: 28,
+      bottles: 2,
+      label: "",
+    });
+    expect(labelPaths(saved)).toEqual([]);
+  });
+});
