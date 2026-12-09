@@ -17,8 +17,9 @@ describe("person", () => {
     expect(bodyInset("broad")).toBe(0);
     expect(chestWidth("broad")).toBeGreaterThan(chestWidth("regular"));
     expect(chestWidth("regular")).toBeGreaterThan(chestWidth("narrow"));
-    expect(torsoPath(196, 0)).toBe("M 76 99 L 91 96 Q 100 108 109 96 L 124 99 L 120 196 L 80 196 Z");
-    expect(torsoPath(196, bodyInset("narrow"))).not.toBe(torsoPath(196, 0));
+    expect(torsoPath(188, 0).startsWith("M 40 128")).toBe(true);
+    expect(torsoPath(188, bodyInset("narrow")).startsWith("M 54 128")).toBe(true);
+    expect(torsoPath(188, bodyInset("narrow"))).not.toBe(torsoPath(188, 0));
   });
 
   it("ignores unknown choices and a broken file", () => {
