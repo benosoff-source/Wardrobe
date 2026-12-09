@@ -29,7 +29,9 @@ html[data-look] input,
 html[data-look] .month-day,
 html[data-look] .day-card,
 html[data-look] .recipe-card,
-html[data-look] .recipe-hero {
+html[data-look] .recipe-hero,
+html[data-look] .outfit-tile,
+html[data-look] .outfit-tile-more {
   border-radius: 0;
   box-shadow: none;
 }
@@ -61,6 +63,7 @@ html[data-look] .finale h2,
 html[data-look] .brand,
 html[data-look] .guide-h,
 html[data-look] .rules h3,
+html[data-look] .outfit-group h3,
 html[data-look] .shop-group h3 {
   font-family: var(--display, var(--serif));
   font-weight: 700;
@@ -101,6 +104,7 @@ html[data-look="yard"][data-theme] .dock { background: #ff6a2a; border: 0; }
 html[data-look="yard"][data-theme] .dock button { color: #1a120c; }
 html[data-look="yard"][data-theme] .dock button[aria-current="page"] { background: #1a120c; color: #ff6a2a; box-shadow: none; }
 html[data-look="yard"][data-theme] .tile,
+html[data-look="yard"][data-theme] .outfit-tile,
 html[data-look="yard"][data-theme] .shop-row,
 html[data-look="yard"][data-theme] .shop-detail { border-width: 1.5px; }
 

@@ -52,7 +52,7 @@ import {
   drawLine,
 } from "../logic/quips";
 import { Figure, type FigureLook } from "./Figure";
-import { Saves } from "./Looks";
+import { SaveOutfitBar, SavedOutfitLibrary, SavesProvider } from "./Looks";
 import { useLife } from "../life/Life";
 import type { SavedLook } from "../life/looks";
 import { Swatch } from "./Swatch";
@@ -616,11 +616,25 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
   };
 
   return (
+    <SavesProvider
+      looks={life.looks}
+      diary={life.diary}
+      profile={life.profile}
+      current={draftLook()}
+      describe={describeLook}
+      onSave={(look) => {
+        const rest = life.looks.filter((item) => item.profile !== life.profile || item.id !== look.id);
+        storeLooks([...rest.filter((item) => item.profile === life.profile), look]);
+      }}
+      onLoad={applyLook}
+      onDelete={(id) => storeLooks(life.looks.filter((item) => item.profile === life.profile && item.id !== id))}
+    >
     <div className="builder">
       <div className="figure-pane">
         {chosen.length > 0 ? <Figure look={figureLook} caption="The outfit, worn" /> : <p className="figure-empty">Pick a piece.</p>}
       </div>
       <div className="builder-pane">
+      <SavedOutfitLibrary />
       <div className="stepper" aria-label="Steps">
         {STEP_LABELS.map((label, index) => {
           const n = index + 1;
@@ -891,21 +905,7 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
               ) : null}
             </div>
           ) : null}
-          {chosen.length > 0 ? (
-            <Saves
-              looks={life.looks}
-              diary={life.diary}
-              profile={life.profile}
-              current={draftLook()}
-              describe={describeLook}
-              onSave={(look) => {
-                const rest = life.looks.filter((item) => item.profile !== life.profile || item.id !== look.id);
-                storeLooks([...rest.filter((item) => item.profile === life.profile), look]);
-              }}
-              onLoad={applyLook}
-              onDelete={(id) => storeLooks(life.looks.filter((item) => item.profile === life.profile && item.id !== id))}
-            />
-          ) : null}
+          {chosen.length > 0 ? <SaveOutfitBar /> : null}
         </div>
 
         <aside className="rail" aria-label="Outfit so far">
@@ -964,5 +964,6 @@ export function Builder({ incoming, freshKey = 0 }: { incoming?: SavedLook | nul
       </div>
       </div>
     </div>
+    </SavesProvider>
   );
 }

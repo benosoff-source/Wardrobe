@@ -101,21 +101,21 @@ async function run(width, height) {
   const fills = await page.locator("[data-figure] path").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("fill")).filter(Boolean));
   if (!fills.includes("#111111")) await fail("figure is missing the black cloth");
 
-  await page.getByRole("button", { name: "Save this look" }).click();
-  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await page.getByRole("button", { name: "Save this outfit" }).click();
+  await page.getByRole("button", { name: "Saved outfits", exact: true }).click();
   await page.getByLabel("Name").fill("Tuesday");
-  await page.getByRole("button", { name: "Save look" }).click();
-  await page.getByRole("button", { name: /Tuesday/ }).click();
+  await page.getByRole("button", { name: "Save outfit", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Tuesday" }).click();
   await page.getByRole("button", { name: "Duplicate" }).click();
   if (!(await page.getByText("Copy of Tuesday").count())) await fail("duplicate was not kept");
-  await page.getByText("Copy of Tuesday").click();
+  await page.getByRole("button", { name: "Actions for Copy of Tuesday" }).click();
   await page.getByRole("button", { name: "Delete" }).click();
 
-  await page.getByRole("button", { name: "Save this look" }).click();
-  await page.getByRole("button", { name: "Tomorrow morning" }).click();
+  await page.getByRole("button", { name: "Save this outfit" }).click();
+  await page.getByRole("button", { name: "Scheduled outfits", exact: true }).click();
   await page.getByLabel("Name").fill("Tomorrow morning");
-  await page.getByRole("button", { name: "Save look" }).click();
-  await page.getByRole("button", { name: "Tomorrow morning" }).click();
+  await page.getByRole("button", { name: "Save outfit", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Tomorrow morning" }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Add to calendar" }).click();
   const ics = fs.readFileSync(await (await downloadPromise).path(), "utf8").replace(/\r\n /g, "");
