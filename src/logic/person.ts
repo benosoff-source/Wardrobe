@@ -124,14 +124,14 @@ export function eyeHex(id: EyeId): string {
 
 /** How far each shoulder moves in from the broad default. Broad is zero. */
 export function bodyInset(body: BodyId): number {
-  if (body === "narrow") return 14;
-  if (body === "regular") return 7;
+  if (body === "narrow") return 16;
+  if (body === "regular") return 8;
   return 0;
 }
 
-/** Chest width at the shoulder. Broad is the drawn default, about two heads wide. */
+/** Chest width at the shoulder. Broad is the drawn default, a little over two heads. */
 export function chestWidth(body: BodyId): number {
-  return 104 - bodyInset(body) * 2;
+  return 144 - bodyInset(body) * 2;
 }
 
 export function blendHex(from: string, to: string, amount: number): string {

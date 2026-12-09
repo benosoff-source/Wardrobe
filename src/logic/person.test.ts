@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { torsoPath } from "../components/Figure";
+import { shoulderSpan } from "../components/figureModel";
 import {
   DEFAULT_PERSON,
   bodyInset,
@@ -17,9 +17,9 @@ describe("person", () => {
     expect(bodyInset("broad")).toBe(0);
     expect(chestWidth("broad")).toBeGreaterThan(chestWidth("regular"));
     expect(chestWidth("regular")).toBeGreaterThan(chestWidth("narrow"));
-    expect(torsoPath(188, 0).startsWith("M 40 128")).toBe(true);
-    expect(torsoPath(188, bodyInset("narrow")).startsWith("M 54 128")).toBe(true);
-    expect(torsoPath(188, bodyInset("narrow"))).not.toBe(torsoPath(188, 0));
+    expect(shoulderSpan("broad")).toBeGreaterThan(shoulderSpan("regular"));
+    expect(shoulderSpan("regular")).toBeGreaterThan(shoulderSpan("narrow"));
+    expect(shoulderSpan("broad")).toBeGreaterThan(shoulderSpan("narrow"));
   });
 
   it("ignores unknown choices and a broken file", () => {

@@ -1596,7 +1596,8 @@ h3 {
 
 .stage-figure { max-width: 200px; margin: 0 auto 8px; }
 .figure { margin: 8px auto 12px; padding-top: 8px; overflow: visible; }
-.figure svg { width: 100%; height: auto; display: block; overflow: visible; }
+.figure svg, .figure canvas { width: 100%; height: auto; display: block; overflow: visible; aspect-ratio: 200 / 460; touch-action: pan-y; cursor: grab; }
+.figure canvas:active { cursor: grabbing; }
 .figure-pane { display: none; }
 .builder-pane { display: contents; }
 .figure-empty { margin: 0; color: var(--muted); text-align: center; }
@@ -1730,7 +1731,7 @@ h3 {
     margin: 0;
     padding: 0;
   }
-  .figure-pane .figure svg {
+  .figure-pane .figure svg, .figure-pane .figure canvas {
     width: auto;
     height: auto;
     max-width: 100%;
@@ -1778,7 +1779,7 @@ h3 {
     margin: 0;
     padding: 0;
   }
-  .today-figure .figure svg {
+  .today-figure .figure svg, .today-figure .figure canvas {
     width: auto;
     height: auto;
     max-width: 100%;
