@@ -100,3 +100,46 @@ html[data-look="yard"][data-theme] .dock button[aria-current="page"] { backgroun
 html[data-look="yard"][data-theme] .tile,
 html[data-look="yard"][data-theme] .shop-row,
 html[data-look="yard"][data-theme] .shop-detail { border-width: 1.5px; }
+
+/* Option A. The orange band and the green ground both change with the section. */
+html[data-look="yard"][data-theme][data-palette="full"][data-section="recipes"] {
+  --bg: #2a1220;
+  --surface: #3d1c2e;
+  --fill: #ff5d8f;
+  --brass: #ff5d8f;
+  --brass-soft: rgba(255, 93, 143, 0.22);
+}
+html[data-look="yard"][data-theme][data-palette="full"][data-section="recipes"] .header,
+html[data-look="yard"][data-theme][data-palette="full"][data-section="recipes"] .dock {
+  background: #ff5d8f;
+}
+html[data-look="yard"][data-theme][data-palette="full"][data-section="recipes"] .theme-btn,
+html[data-look="yard"][data-theme][data-palette="full"][data-section="recipes"] .dock button[aria-current="page"] {
+  color: #ff5d8f;
+}
+
+html[data-look="yard"][data-theme][data-palette="full"][data-section="budget"] {
+  --bg: #141820;
+  --surface: #222a38;
+  --fill: #8eb6ff;
+  --brass: #8eb6ff;
+  --brass-soft: rgba(142, 182, 255, 0.24);
+}
+html[data-look="yard"][data-theme][data-palette="full"][data-section="budget"] .header,
+html[data-look="yard"][data-theme][data-palette="full"][data-section="budget"] .dock {
+  background: #8eb6ff;
+}
+html[data-look="yard"][data-theme][data-palette="full"][data-section="budget"] .theme-btn,
+html[data-look="yard"][data-theme][data-palette="full"][data-section="budget"] .dock button[aria-current="page"] {
+  color: #8eb6ff;
+}
+
+/* Option B. The orange header and footer stay. Only the ground and the surfaces on it change. */
+html[data-look="yard"][data-theme][data-palette="band"][data-section="recipes"] {
+  --bg: #2a1220;
+  --surface: #3d1c2e;
+}
+html[data-look="yard"][data-theme][data-palette="band"][data-section="budget"] {
+  --bg: #141820;
+  --surface: #222a38;
+}

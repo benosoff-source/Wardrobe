@@ -22,6 +22,7 @@ import type { SavedLook } from "./life/looks";
 import { TodayOutfit } from "./components/TodayOutfit";
 import { UpdateToast } from "./update/UpdateToast";
 import { Settings } from "./life/Settings";
+import { readSectionPalette, writeSectionPalette, type SectionPalette } from "./looks/sectionPalette";
 import { RecipesApp } from "./recipes/RecipesApp";
 import { useTheme } from "./useTheme";
 
@@ -54,6 +55,7 @@ function Home() {
   const { theme, toggle } = useTheme();
   const life = useLife();
   const [section, setSection] = useState<Section>("outfits");
+  const [palette, setPalette] = useState<SectionPalette>(readSectionPalette);
   const [day, setDay] = useState(londonToday);
   const [dayView, setDayView] = useState<"today" | "tomorrow" | null>(null);
   const [incoming, setIncoming] = useState<SavedLook | null>(null);
@@ -62,6 +64,13 @@ function Home() {
   const todayLook = useMemo(() => lookForDay(life.looks, life.profile, day), [life.looks, life.profile, day]);
   const tomorrowLook = useMemo(() => lookForDay(life.looks, life.profile, tomorrow), [life.looks, life.profile, tomorrow]);
   const viewed = dayView === "tomorrow" ? tomorrowLook : dayView === "today" ? todayLook : null;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.section = section === "settings" ? "outfits" : section;
+    root.dataset.palette = palette;
+    writeSectionPalette(palette);
+  }, [section, palette]);
 
   useEffect(() => {
     const syncDay = () => {
@@ -163,7 +172,7 @@ function Home() {
         ) : section === "budget" ? (
           <Budget />
         ) : (
-          <Settings />
+          <Settings palette={palette} onPalette={setPalette} />
         )}
       </main>
       <nav className="dock" aria-label="Sections">

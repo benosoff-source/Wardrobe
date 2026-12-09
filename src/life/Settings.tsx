@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { SectionPalette } from "../looks/sectionPalette";
 import { useLife } from "./Life";
 
 const STEPS = [
@@ -9,7 +10,7 @@ const STEPS = [
   "A collaborator on life-data uses their own token the same way. Recipes and plans are shared. This wardrobe is Ben's.",
 ];
 
-export function Settings() {
+export function Settings({ palette, onPalette }: { palette: SectionPalette; onPalette: (palette: SectionPalette) => void }) {
   const life = useLife();
   const [token, setToken] = useState("");
 
@@ -59,6 +60,21 @@ export function Settings() {
             Forget token
           </button>
         ) : null}
+      </div>
+      <p className="eyebrow">Section colours</p>
+      <h2 className="step-title">Which room</h2>
+      <p className="lede">Outfits stays orange and green. Recipes and Budget can take on their own colours, or keep the orange bands.</p>
+      <div className="segment" role="group" aria-label="Section colours">
+        {(
+          [
+            ["full", "Full colour"],
+            ["band", "Orange band"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={palette === id} onClick={() => onPalette(id)}>
+            {label}
+          </button>
+        ))}
       </div>
       <p className="version-stamp">Version {__APP_VERSION__}</p>
     </section>
