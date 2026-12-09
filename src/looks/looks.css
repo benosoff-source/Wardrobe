@@ -31,7 +31,11 @@ html[data-look] .day-card,
 html[data-look] .recipe-card,
 html[data-look] .recipe-hero,
 html[data-look] .outfit-tile,
-html[data-look] .outfit-tile-more {
+html[data-look] .outfit-tile-more,
+html[data-look] .wine-row,
+html[data-look] .wine-label,
+html[data-look] .wine-stock button,
+html[data-look] .wine-sheet {
   border-radius: 0;
   box-shadow: none;
 }
@@ -139,4 +143,36 @@ html[data-look="yard"][data-theme][data-section="budget"] .dock {
 html[data-look="yard"][data-theme][data-section="budget"] .theme-btn,
 html[data-look="yard"][data-theme][data-section="budget"] .dock button[aria-current="page"] {
   color: #8eb6ff;
+}
+
+/* Wine is a deep burgundy band with chalk type, so the header stays readable and is not the rejected pink. */
+html[data-look="yard"][data-theme][data-section="wine"] {
+  --bg: #1a1014;
+  --surface: #2c1820;
+  --ink: #f4f0e6;
+  --muted: #e4d4cc;
+  --faint: #b7a199;
+  --line: #f4f0e6;
+  --fill: #8f2d45;
+  --on-fill: #f4f0e6;
+  --soft: rgba(244, 240, 230, 0.08);
+  --brass: #e7c4b0;
+  --brass-soft: rgba(143, 45, 69, 0.45);
+}
+html[data-look="yard"][data-theme][data-section="wine"] .header,
+html[data-look="yard"][data-theme][data-section="wine"] .dock {
+  background: #6b1d33;
+  color: #f4f0e6;
+}
+html[data-look="yard"][data-theme][data-section="wine"] .brand,
+html[data-look="yard"][data-theme][data-section="wine"] .dock button {
+  color: #f4f0e6;
+}
+html[data-look="yard"][data-theme][data-section="wine"] .theme-btn {
+  background: #f4f0e6;
+  color: #6b1d33;
+}
+html[data-look="yard"][data-theme][data-section="wine"] .dock button[aria-current="page"] {
+  background: #f4f0e6;
+  color: #6b1d33;
 }

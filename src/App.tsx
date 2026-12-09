@@ -23,6 +23,7 @@ import { TodayOutfit } from "./components/TodayOutfit";
 import { UpdateToast } from "./update/UpdateToast";
 import { Settings } from "./life/Settings";
 import { RecipesApp } from "./recipes/RecipesApp";
+import { WineApp } from "./wine/WineApp";
 import { useTheme } from "./useTheme";
 
 function SwatchProof() {
@@ -38,7 +39,7 @@ function SwatchProof() {
   );
 }
 
-type Section = "outfits" | "recipes" | "budget" | "settings";
+type Section = "outfits" | "recipes" | "wine" | "budget" | "settings";
 
 export function App() {
   const proof = new URLSearchParams(window.location.search).has("swatches");
@@ -164,6 +165,8 @@ function Home() {
           </>
         ) : section === "recipes" ? (
           <RecipesApp />
+        ) : section === "wine" ? (
+          <WineApp />
         ) : section === "budget" ? (
           <Budget />
         ) : (
@@ -175,6 +178,7 @@ function Home() {
           [
             ["outfits", "Outfits"],
             ["recipes", "Recipes"],
+            ["wine", "Wine"],
             ["budget", "Budget"],
           ] as const
         ).map(([id, label]) => (
