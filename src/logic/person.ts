@@ -1,6 +1,6 @@
 /**
  * The person who wears the outfits. Defaults match the drawn figure:
- * the current skin, a round head, and broad shoulders.
+ * light skin, a short crop of hair, a round head, and broad shoulders.
  * A saved person lives in private life-data, not in this file.
  */
 
@@ -30,7 +30,7 @@ export type Person = {
 export const DEFAULT_PERSON: Person = {
   schema: 1,
   skin: "light",
-  hair: "none",
+  hair: "crop",
   hairColour: "brown",
   beard: "none",
   glasses: "none",

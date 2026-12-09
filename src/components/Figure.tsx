@@ -31,8 +31,8 @@ export function Figure({ look, caption }: { look: FigureLook; caption?: string }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(26, 200 / 460, 0.1, 30);
-    camera.position.set(0, 0.86, 4.7);
-    camera.lookAt(0, 0.78, 0);
+    camera.position.set(0, 0.92, 4.35);
+    camera.lookAt(0, 0.86, 0);
 
     scene.add(new THREE.HemisphereLight(0xfff4e8, 0xb7aa9a, 0.95));
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
