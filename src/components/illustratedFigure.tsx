@@ -79,7 +79,7 @@ function hairSide(style: HairId): string {
   if (style === "quiff") {
     return "M 100 48 C 124 8 176 12 188 46 C 198 72 180 88 160 78 C 176 108 168 130 148 118 C 140 70 118 62 116 88 C 104 70 92 56 100 48 Z";
   }
-  return "M 112 36 C 150 14 182 26 192 64 C 198 96 182 118 160 112 C 176 80 162 50 134 46 C 120 40 114 38 112 36 Z";
+  return "M 112 38 C 150 16 178 28 190 62 C 200 100 188 132 164 128 C 178 96 170 64 142 52 C 124 44 116 40 112 38 Z";
 }
 
 function hairBack(style: HairId): string {
@@ -97,12 +97,12 @@ function eye(cx: number, cy: number, iris: string, lid: string, mirror = false) 
   const dir = mirror ? -1 : 1;
   return (
     <g>
-      <ellipse cx={cx} cy={cy} rx={11} ry={7.4} fill="#f6f3ee" />
-      <ellipse cx={cx + dir * 0.4} cy={cy + 0.4} rx={5.6} ry={5.6} fill={iris} />
-      <ellipse cx={cx + dir * 0.4} cy={cy + 0.6} rx={2.5} ry={2.5} fill="#1c140f" />
-      <ellipse cx={cx - dir * 2.2} cy={cy - 2} rx={1.5} ry={1.5} fill="#fff" />
-      <path d={`M ${cx - 12} ${cy - 2} Q ${cx} ${cy - 12} ${cx + 12} ${cy - 2}`} fill="none" stroke={lid} strokeWidth={2.3} strokeLinecap="round" />
-      <path d={`M ${cx - 10} ${cy + 6} Q ${cx} ${cy + 9} ${cx + 10} ${cy + 6}`} fill="none" stroke={lid} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
+      <ellipse cx={cx} cy={cy} rx={16} ry={15} fill="#fff" />
+      <ellipse cx={cx + dir * 0.6} cy={cy + 1} rx={8.5} ry={8.5} fill={iris} />
+      <ellipse cx={cx + dir * 0.8} cy={cy + 1.4} rx={4} ry={4} fill="#1a120c" />
+      <ellipse cx={cx - dir * 3.2} cy={cy - 3.4} rx={2.6} ry={2.6} fill="#fff" />
+      <ellipse cx={cx + dir * 2.4} cy={cy + 3.6} rx={1.2} ry={1.2} fill="#fff" opacity={0.85} />
+      <path d={`M ${cx - 16} ${cy - 1} Q ${cx} ${cy - 18} ${cx + 16} ${cy - 1}`} fill={lid} fillOpacity={0.12} stroke={lid} strokeWidth={2.4} strokeLinecap="round" />
     </g>
   );
 }
@@ -116,11 +116,11 @@ function brow(cx: number, cy: number, color: string, mirror = false) {
 function glassesFront(frame: string) {
   return (
     <g fill="none" stroke={frame} strokeWidth={2.4} strokeLinecap="round">
-      <circle cx={99} cy={100} r={13} />
-      <circle cx={141} cy={100} r={13} />
-      <path d="M 112 102 Q 120 110 128 102" />
-      <path d="M 86 98 L 74 96" />
-      <path d="M 154 98 L 166 96" />
+      <circle cx={99} cy={96} r={18} />
+      <circle cx={141} cy={96} r={18} />
+      <path d="M 117 100 Q 120 108 123 100" />
+      <path d="M 81 94 L 72 92" />
+      <path d="M 159 94 L 168 92" />
     </g>
   );
 }
@@ -263,8 +263,8 @@ function CurlKnots({ hair, where }: { hair: string; where: "front" | "side" | "b
         ]
       : where === "side"
         ? [
-            [148, 22, 10],
-            [166, 18, 11],
+            [160, 30, 10],
+            [172, 18, 11],
             [182, 34, 11],
             [190, 58, 10],
             [180, 84, 9],
@@ -373,17 +373,17 @@ export function IllustratedFigure({
         <SideBody skin={skin} look={look} under={under} top={topColor} open={outer?.id ?? ""} boot={boot} />
       )}
       {view === "front" ? (
-        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
+        <g transform="translate(120 100) scale(1.2) translate(-120 -100)">
         <FrontHead skin={skin} skinFill={`url(#${rawId}-skin)`} hair={hair} hairPath={hairPath} face={person.face} iris={iris} lip={lip} person={person} />
         </g>
       ) : null}
       {view === "back" ? (
-        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
+        <g transform="translate(120 100) scale(1.2) translate(-120 -100)">
           <BackHead skin={skin} hair={hair} hairPath={hairPath} curls={person.hair === "curls"} />
         </g>
       ) : null}
       {view === "side" ? (
-        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
+        <g transform="translate(120 100) scale(1.2) translate(-120 -100)">
           <SideHead skin={skin} skinShade={skinShade} hair={hair} hairPath={hairPath} iris={iris} person={person} />
         </g>
       ) : null}
@@ -463,18 +463,18 @@ function FrontHead({
       <path fill={skinFill} d="M 166 102 C 176 106 178 124 170 136 C 164 130 162 114 160 104 Z" />
       <path fill="none" stroke={tone.line} strokeWidth={1.2} d="M 170 112 C 174 120 172 128 167 126" />
       <ellipse cx={120} cy={166} rx={22} ry={6} fill="#1a120c" opacity={0.12} />
-      <ellipse cx={96} cy={122} rx={10} ry={6} fill={tone.lip} opacity={0.22} />
-      <ellipse cx={144} cy={122} rx={10} ry={6} fill={tone.lip} opacity={0.22} />
-      {brow(99, 84, tone.brow)}
-      {brow(141, 84, tone.brow, true)}
-      {eye(99, 100, iris, tone.lid)}
-      {eye(141, 100, iris, tone.lid, true)}
-      <path fill={tone.nose} d="M 120 102 C 116 114 112 120 115 124 C 120 128 125 124 128 120 C 124 114 122 108 120 102 Z" />
-      <ellipse cx={114} cy={124} rx={2.2} ry={1.4} fill={tone.nostril} />
-      <ellipse cx={126} cy={124} rx={2.2} ry={1.4} fill={tone.nostril} />
+      <ellipse cx={90} cy={118} rx={13} ry={8} fill="#e07078" opacity={0.32} />
+      <ellipse cx={150} cy={118} rx={13} ry={8} fill="#e07078" opacity={0.32} />
+      {brow(99, 72, tone.brow)}
+      {brow(141, 72, tone.brow, true)}
+      {eye(99, 96, iris, tone.lid)}
+      {eye(141, 96, iris, tone.lid, true)}
+      <path fill={tone.nose} d="M 120 112 C 116 118 115 122 118 124 C 122 126 125 122 120 112 Z" />
+      <ellipse cx={116} cy={124} rx={1.8} ry={1.2} fill={tone.nostril} />
+      <ellipse cx={124} cy={124} rx={1.8} ry={1.2} fill={tone.nostril} />
       {beardFront(person, hair)}
-      <path fill={lip} d="M 106 132 Q 120 128 134 132 Q 128 138 120 139 Q 112 138 106 132 Z" />
-      <path fill={shade(lip, 0.25)} d="M 108 134 Q 120 140 132 134 Q 120 136 108 134 Z" />
+      <path d="M 106 134 Q 120 146 134 134" fill="none" stroke={lip} strokeWidth={3.4} strokeLinecap="round" />
+      <path fill={lip} d="M 110 134 Q 120 142 130 134 Q 120 138 110 134 Z" />
       {person.glasses === "round" ? glassesFront(tone.frame) : null}
       {person.glasses === "browline" ? (
         <g fill="none" stroke={tone.frame} strokeWidth={2.6} strokeLinecap="round">
@@ -533,11 +533,7 @@ function SideHead({
   const tone = featureTone(skin, hair);
   return (
     <g>
-      <path fill={skin} d="M 148 132 C 146 158 150 184 156 202 L 172 204 C 176 176 170 146 162 130 Z" />
-      {hairPath ? <path fill={hair} d={hairPath} /> : null}
-      {person.hair === "curls" ? <CurlKnots hair={hair} where="side" /> : null}
-      <path fill={skin} d="M 126 72 C 142 74 148 92 138 108 C 130 114 120 102 122 86 C 122 76 124 72 126 72 Z" />
-      <path fill={skinShade} d="M 130 84 C 136 90 136 102 130 104 C 126 96 126 86 130 84 Z" />
+      <path fill={skin} d="M 156 140 C 154 162 158 184 164 202 L 180 204 C 184 176 178 152 170 138 Z" />
       <path
         fill={skin}
         d="M 118 42
@@ -550,15 +546,19 @@ function SideHead({
           C 108 72 112 62 116 52
           C 114 46 114 44 118 42 Z"
       />
+      {hairPath ? <path fill={hair} d={hairPath} /> : null}
+      {person.hair === "curls" ? <CurlKnots hair={hair} where="side" /> : null}
+      <path fill={skin} d="M 126 72 C 142 74 148 92 138 108 C 130 114 120 102 122 86 C 122 76 124 72 126 72 Z" />
+      <path fill={skinShade} d="M 130 84 C 136 90 136 102 130 104 C 126 96 126 86 130 84 Z" />
       <ellipse cx={128} cy={156} rx={12} ry={4} fill="#1a120c" opacity={0.1} />
       <path d="M 100 70 Q 110 64 120 72" fill="none" stroke={tone.brow} strokeWidth={2} strokeLinecap="round" />
-      <ellipse cx={108} cy={84} rx={7} ry={5} fill="#f6f3ee" />
-      <ellipse cx={106} cy={84} rx={3.6} ry={3.6} fill={iris} />
-      <ellipse cx={106} cy={84} rx={1.7} ry={1.7} fill="#1c140f" />
-      <path d="M 100 80 Q 108 76 116 81" fill="none" stroke={tone.lid} strokeWidth={1.6} strokeLinecap="round" />
-      <path fill={tone.nose} d="M 96 90 C 94 96 98 102 104 98 C 102 94 100 90 96 90 Z" />
-      <path fill={tone.lip} d="M 104 112 C 100 116 102 122 110 120 C 108 116 106 112 104 112 Z" />
-      <path fill={shade(tone.lip, 0.15)} d="M 104 118 C 102 122 106 126 112 122 C 108 118 106 116 104 118 Z" />
+      <ellipse cx={108} cy={84} rx={10} ry={9} fill="#fff" />
+      <ellipse cx={106} cy={85} rx={5.4} ry={5.4} fill={iris} />
+      <ellipse cx={106} cy={85.4} rx={2.4} ry={2.4} fill="#1c140f" />
+      <ellipse cx={103} cy={82} rx={1.8} ry={1.8} fill="#fff" />
+      <path d="M 98 80 Q 108 74 118 81" fill="none" stroke={tone.lid} strokeWidth={1.8} strokeLinecap="round" />
+      <path fill={tone.nose} d="M 94 92 C 90 98 94 106 102 102 C 100 96 98 92 94 92 Z" />
+      <path d="M 102 116 Q 110 122 116 114" fill="none" stroke={tone.lip} strokeWidth={2.6} strokeLinecap="round" />
       {person.beard !== "none" && person.beard !== "moustache" ? (
         <path
           fill={hair}
@@ -573,7 +573,7 @@ function SideHead({
         <g fill="none" stroke={tone.frame} strokeWidth={2.4} strokeLinecap="round">
           <circle cx={108} cy={84} r={8} />
           <path d="M 100 88 L 96 96" strokeWidth={1.4} />
-          <path d="M 116 84 L 130 84" strokeWidth={1.6} />
+          <path d="M 116 84 L 128 84" strokeWidth={1.8} />
         </g>
       ) : null}
     </g>
