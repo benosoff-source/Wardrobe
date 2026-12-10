@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { FigureLook } from "./figureLook";
+import { rgb } from "../logic/colors";
 import { blendHex, eyeHex, hairHex, skinHex, type FaceId, type HairId, type Person } from "../logic/person";
 
 export type FigureView = "front" | "side" | "back";
@@ -12,6 +13,26 @@ function shade(hex: string, amount: number): string {
 
 function lift(hex: string, amount: number): string {
   return blendHex(hex, "#fff8f2", amount);
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = rgb(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function featureTone(skin: string, hair: string) {
+  const skinL = luminance(skin);
+  const dark = skinL < 110;
+  const close = Math.abs(luminance(hair) - skinL) < 42;
+  return {
+    line: dark ? lift(skin, 0.52) : shade(skin, 0.45),
+    nose: dark ? lift(skin, 0.4) : shade(skin, 0.16),
+    nostril: dark ? lift(skin, 0.18) : shade(skin, 0.32),
+    lip: dark ? blendHex(skin, "#f2b4b8", 0.7) : blendHex(skin, "#9a3d48", 0.52),
+    brow: close ? (dark ? lift(skin, 0.58) : shade(skin, 0.5)) : hair,
+    frame: dark ? "#f6f1ea" : shade(skin, 0.72),
+    lid: dark ? lift(skin, 0.5) : shade(skin, 0.4),
+  };
 }
 
 function frontFace(face: FaceId): string {
@@ -30,28 +51,14 @@ function frontFace(face: FaceId): string {
   ].join(" ");
 }
 
-function scallop(cx: number, cy: number, rx: number, ry: number, count: number, phase: number): string {
-  const at = (i: number, scale: number): [number, number] => {
-    const t = (i / count) * Math.PI * 2 - Math.PI / 2;
-    const wobble = scale * (1 + 0.07 * Math.sin(i * 2.1 + phase));
-    return [cx + Math.cos(t) * rx * wobble, cy + Math.sin(t) * ry * wobble];
-  };
-  const first = at(0, 1);
-  let d = `M ${first[0].toFixed(1)} ${first[1].toFixed(1)}`;
-  for (let i = 0; i < count; i++) {
-    const next = at(i + 1, 1);
-    const control = at(i + 0.5, 1.08);
-    d += ` Q ${control[0].toFixed(1)} ${control[1].toFixed(1)} ${next[0].toFixed(1)} ${next[1].toFixed(1)}`;
-  }
-  return `${d} Z`;
-}
-
 function hairFront(style: HairId): string {
   if (style === "none") return "";
   if (style === "long") {
     return "M 120 18 C 74 14 52 46 54 82 C 50 140 58 210 70 250 L 90 246 C 82 190 86 130 96 96 C 108 58 132 58 144 96 C 154 130 158 190 150 246 L 170 250 C 182 210 190 140 186 82 C 188 46 166 14 120 18 Z";
   }
-  if (style === "curls") return scallop(120, 96, 58, 58, 11, 0.4);
+  if (style === "curls") {
+    return "M 120 30 C 84 28 66 52 68 80 C 70 98 82 110 94 104 C 104 58 136 58 146 104 C 158 110 170 98 172 80 C 174 52 156 28 120 30 Z";
+  }
   if (style === "quiff") {
     return "M 120 28 C 86 26 64 46 62 74 C 60 100 74 112 86 106 C 98 56 142 40 156 18 C 176 2 196 28 184 58 C 176 78 164 92 150 96 C 164 110 160 124 146 116 C 138 70 100 64 90 108 C 76 118 68 100 72 78 C 76 50 96 28 120 28 Z";
   }
@@ -63,7 +70,9 @@ function hairFront(style: HairId): string {
 
 function hairSide(style: HairId): string {
   if (style === "none") return "";
-  if (style === "curls") return scallop(136, 104, 54, 58, 11, 1.1);
+  if (style === "curls") {
+    return "M 124 42 C 154 20 190 36 192 74 C 194 112 176 146 152 154 C 168 116 164 72 144 50 C 134 38 128 36 124 42 Z";
+  }
   if (style === "long") {
     return "M 120 30 C 156 16 190 40 188 78 C 186 140 174 220 164 258 L 146 252 C 158 190 160 120 146 84 C 136 52 114 48 112 72 C 100 46 108 28 120 30 Z";
   }
@@ -75,15 +84,16 @@ function hairSide(style: HairId): string {
 
 function hairBack(style: HairId): string {
   if (style === "none") return "";
-  if (style === "curls") return scallop(120, 104, 58, 60, 11, 0.2);
+  if (style === "curls") {
+    return "M 120 28 C 78 24 54 56 56 94 C 58 132 82 156 120 160 C 158 156 182 132 184 94 C 186 56 162 24 120 28 Z";
+  }
   if (style === "long") {
     return "M 120 24 C 76 20 54 52 56 90 C 52 160 62 230 74 268 L 94 262 C 86 200 90 140 100 102 C 110 74 130 74 140 102 C 150 140 154 200 146 262 L 166 268 C 178 230 188 160 184 90 C 186 52 164 20 120 24 Z";
   }
   return "M 120 30 C 78 26 56 60 58 98 C 60 140 84 162 120 166 C 156 162 180 140 182 98 C 184 60 162 26 120 30 Z";
 }
 
-function eye(cx: number, cy: number, iris: string, skin: string, mirror = false) {
-  const lid = shade(skin, 0.38);
+function eye(cx: number, cy: number, iris: string, lid: string, mirror = false) {
   const dir = mirror ? -1 : 1;
   return (
     <g>
@@ -92,7 +102,7 @@ function eye(cx: number, cy: number, iris: string, skin: string, mirror = false)
       <ellipse cx={cx + dir * 0.4} cy={cy + 0.6} rx={2.5} ry={2.5} fill="#1c140f" />
       <ellipse cx={cx - dir * 2.2} cy={cy - 2} rx={1.5} ry={1.5} fill="#fff" />
       <path d={`M ${cx - 12} ${cy - 2} Q ${cx} ${cy - 12} ${cx + 12} ${cy - 2}`} fill="none" stroke={lid} strokeWidth={2.3} strokeLinecap="round" />
-      <path d={`M ${cx - 10} ${cy + 6} Q ${cx} ${cy + 9} ${cx + 10} ${cy + 6}`} fill="none" stroke={shade(skin, 0.22)} strokeWidth={1.2} strokeLinecap="round" />
+      <path d={`M ${cx - 10} ${cy + 6} Q ${cx} ${cy + 9} ${cx + 10} ${cy + 6}`} fill="none" stroke={lid} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
     </g>
   );
 }
@@ -103,8 +113,7 @@ function brow(cx: number, cy: number, color: string, mirror = false) {
   return <path d={`M ${a} ${cy + 2} Q ${cx} ${cy - 6} ${b} ${cy}`} fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" />;
 }
 
-function glassesFront(skin: string) {
-  const frame = shade(skin, 0.72);
+function glassesFront(frame: string) {
   return (
     <g fill="none" stroke={frame} strokeWidth={2.4} strokeLinecap="round">
       <circle cx={99} cy={100} r={13} />
@@ -122,11 +131,13 @@ function forearm(side: number, skin: string, cloth: string, inset: number) {
   const wristOut = side < 0 ? 52 + inset : 188 - inset;
   const wristIn = side < 0 ? 72 + inset : 168 - inset;
   const tip = side < 0 ? 64 + inset : 176 - inset;
-  const thumb = side < 0 ? 11 : -11;
+  const thumb = side < 0 ? 18 : -18;
   return (
     <g>
       <path
         fill={skin}
+        stroke={shade(skin, 0.22)}
+        strokeWidth={1.15}
         d={`M ${cuffOut} 262
           C ${wristOut} 330 ${wristOut} 400 ${wristOut + (side < 0 ? 2 : -2)} 424
           C ${wristOut} 446 ${tip - 4} 462 ${tip} 472
@@ -144,7 +155,7 @@ function forearm(side: number, skin: string, cloth: string, inset: number) {
   );
 }
 
-function shirt(color: string, inset: number) {
+function shirt(color: string, inset: number, fill = color) {
   const shoulderL = 30 + inset;
   const shoulderR = 210 - inset;
   const cuffOutL = 44 + inset;
@@ -156,7 +167,7 @@ function shirt(color: string, inset: number) {
   return (
     <g>
       <path
-        fill={color}
+        fill={fill}
         d={`M ${cuffOutL} 270
           L ${shoulderL} 198
           Q ${shoulderL + 30} 166 106 162
@@ -170,7 +181,6 @@ function shirt(color: string, inset: number) {
           C 92 332 ${pitL + 4} 286 ${pitL} 228
           L ${cuffInL} 266 Z`}
       />
-      <path fill={shade(color, 0.14)} opacity={0.5} d={`M 128 172 C 156 196 ${pitR - 8} 240 150 360 L 120 368 L 124 176 Z`} />
     </g>
   );
 }
@@ -224,15 +234,55 @@ function legs(color: string) {
 }
 
 function shoes(color: string, boot: boolean) {
-  const top = boot ? 574 : 630;
+  const top = boot ? 500 : 548;
   const sole = shade(color, 0.35);
   const toe = lift(color, 0.12);
   return (
     <g>
       <path fill={color} d={`M 82 ${top + 10} C 76 ${top + 26} 86 ${top + 42} 100 ${top + 44} L 116 ${top + 40} C 120 ${top + 22} 112 ${top + 4} 102 ${top} L 90 ${top + 4} Z`} />
       <path fill={toe} d={`M 90 ${top + 34} L 114 ${top + 30} L 110 ${top + 40} L 92 ${top + 42} Z`} />
+      <path d={`M 88 ${top + 16} Q 104 ${top + 10} 116 ${top + 18}`} fill="none" stroke={sole} strokeWidth={1.6} />
       <path fill={color} d={`M 158 ${top + 10} C 164 ${top + 26} 154 ${top + 42} 140 ${top + 44} L 124 ${top + 40} C 120 ${top + 22} 128 ${top + 4} 138 ${top} L 150 ${top + 4} Z`} />
       <path fill={sole} d={`M 150 ${top + 34} L 126 ${top + 30} L 130 ${top + 40} L 148 ${top + 42} Z`} />
+      <path d={`M 152 ${top + 16} Q 136 ${top + 10} 124 ${top + 18}`} fill="none" stroke={sole} strokeWidth={1.6} />
+    </g>
+  );
+}
+
+function CurlKnots({ hair, where }: { hair: string; where: "front" | "side" | "back" }) {
+  const spots: Array<[number, number, number]> =
+    where === "front"
+      ? [
+          [70, 64, 12],
+          [92, 38, 13],
+          [120, 26, 14],
+          [148, 38, 13],
+          [172, 64, 12],
+          [62, 96, 11],
+          [180, 96, 11],
+        ]
+      : where === "side"
+        ? [
+            [158, 38, 12],
+            [178, 54, 13],
+            [190, 80, 12],
+            [184, 110, 11],
+            [166, 132, 12],
+          ]
+        : [
+            [74, 46, 12],
+            [98, 28, 13],
+            [120, 22, 14],
+            [144, 28, 13],
+            [168, 46, 12],
+            [60, 76, 11],
+            [182, 76, 11],
+          ];
+  return (
+    <g>
+      {spots.map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill={i % 2 === 0 ? hair : shade(hair, 0.22)} />
+      ))}
     </g>
   );
 }
@@ -277,7 +327,8 @@ export function IllustratedFigure({
   const skinShade = shade(skin, 0.16);
   const hair = hairHex(person.hairColour);
   const iris = eyeHex(person.eyes);
-  const lip = blendHex(skin, "#9a3d48", person.skin === "deep" || person.skin === "brown" ? 0.28 : 0.42);
+  const tone = featureTone(skin, hair);
+  const lip = tone.lip;
   const inset = person.body === "narrow" ? 16 : person.body === "regular" ? 8 : 0;
   const under = look.knit?.color ?? look.tee?.color ?? "#e7e2da";
   const outer = look.coat ?? look.fleece;
@@ -285,20 +336,20 @@ export function IllustratedFigure({
   const topColor = outer?.color ?? closed?.color ?? under;
   const boot = Boolean(look.shoe?.id.includes("boot"));
   const hairPath = view === "front" ? hairFront(person.hair) : view === "side" ? hairSide(person.hair) : hairBack(person.hair);
-  const browColor = person.hair === "none" ? shade(skin, 0.45) : shade(hair, 0.15);
-
   const body = (
     <>
-      <ellipse cx={120} cy={694} rx={58} ry={8} fill="#1b1915" opacity={0.1} />
+      <ellipse cx={120} cy={620} rx={50} ry={7} fill="#1b1915" opacity={0.1} />
       {view !== "side" ? (
         <>
-          {legs(look.trousers?.color ?? "#2a3344")}
-          {look.sock ? (
-            <g>
-              <rect x={82} y={608} width={32} height={18} fill={look.sock.color} />
-              <rect x={126} y={608} width={32} height={18} fill={look.sock.color} />
-            </g>
-          ) : null}
+          <g transform="translate(0 354) scale(1 0.78) translate(0 -354)">
+            {legs(look.trousers?.color ?? "#2a3344")}
+            {look.sock ? (
+              <g>
+                <rect x={82} y={600} width={32} height={22} fill={look.sock.color} />
+                <rect x={126} y={600} width={32} height={22} fill={look.sock.color} />
+              </g>
+            ) : null}
+          </g>
           {shoes(look.shoe?.color ?? "#161616", boot)}
           {outer ? (
             <>
@@ -308,22 +359,32 @@ export function IllustratedFigure({
             </>
           ) : (
             <>
-              {shirt(topColor, inset)}
+              {shirt(topColor, inset, `url(#${rawId}-cloth)`)}
               {collar(topColor)}
             </>
           )}
-          {forearm(-1, skin, outer ? under : topColor, inset)}
-          {forearm(1, skin, outer ? under : topColor, inset)}
+          <g transform="translate(0 266) scale(1 0.8) translate(0 -266)">
+            {forearm(-1, skin, outer ? under : topColor, inset)}
+            {forearm(1, skin, outer ? under : topColor, inset)}
+          </g>
         </>
       ) : (
         <SideBody skin={skin} look={look} under={under} top={topColor} open={outer?.id ?? ""} boot={boot} />
       )}
       {view === "front" ? (
-        <FrontHead skin={skin} skinFill={`url(#${rawId}-skin)`} skinShade={skinShade} hair={hair} hairPath={hairPath} face={person.face} iris={iris} lip={lip} brow={browColor} person={person} />
+        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
+        <FrontHead skin={skin} skinFill={`url(#${rawId}-skin)`} hair={hair} hairPath={hairPath} face={person.face} iris={iris} lip={lip} person={person} />
+        </g>
       ) : null}
-      {view === "back" ? <BackHead skin={skin} hair={hair} hairPath={hairPath} curls={person.hair === "curls"} /> : null}
+      {view === "back" ? (
+        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
+          <BackHead skin={skin} hair={hair} hairPath={hairPath} curls={person.hair === "curls"} />
+        </g>
+      ) : null}
       {view === "side" ? (
-        <SideHead skin={skin} skinShade={skinShade} hair={hair} hairPath={hairPath} iris={iris} lip={lip} brow={browColor} person={person} />
+        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
+          <SideHead skin={skin} skinShade={skinShade} hair={hair} hairPath={hairPath} iris={iris} person={person} />
+        </g>
       ) : null}
       {look.hat && view !== "side" ? (
         <path
@@ -345,6 +406,11 @@ export function IllustratedFigure({
           <stop offset="0.55" stopColor={skin} />
           <stop offset="1" stopColor={skinShade} />
         </linearGradient>
+        <linearGradient id={`${rawId}-cloth`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={lift(topColor, 0.14)} />
+          <stop offset="0.42" stopColor={topColor} />
+          <stop offset="1" stopColor={shade(topColor, 0.14)} />
+        </linearGradient>
       </defs>
       <g transform={mirror ? "translate(240 0) scale(-1 1)" : undefined}>{body}</g>
     </svg>
@@ -354,27 +420,24 @@ export function IllustratedFigure({
 function FrontHead({
   skin,
   skinFill,
-  skinShade,
   hair,
   hairPath,
   face,
   iris,
   lip,
-  brow: browColor,
   person,
 }: {
   skin: string;
   skinFill: string;
-  skinShade: string;
   hair: string;
   hairPath: string;
   face: FaceId;
   iris: string;
   lip: string;
-  brow: string;
   person: Person;
 }) {
   const clip = useId().replace(/:/g, "");
+  const tone = featureTone(skin, hair);
   return (
     <g>
       <path fill={skinFill} d="M 106 150 C 104 166 108 182 114 188 L 126 188 C 132 182 136 166 134 150 Z" />
@@ -392,24 +455,28 @@ function FrontHead({
           </g>
         </>
       ) : null}
+      {person.hair === "curls" ? <CurlKnots hair={hair} where="front" /> : null}
       <path fill={skinFill} d={frontFace(face)} />
-      <path fill={skinShade} d="M 70 104 C 60 110 58 128 66 138 C 74 128 78 114 80 104 Z" />
-      <path fill={skinShade} d="M 170 104 C 180 110 182 128 174 138 C 166 128 162 114 160 104 Z" />
-      <ellipse cx={96} cy={122} rx={10} ry={6} fill="#e09084" opacity={0.28} />
-      <ellipse cx={144} cy={122} rx={10} ry={6} fill="#e09084" opacity={0.28} />
-      {brow(99, 84, browColor)}
-      {brow(141, 84, browColor, true)}
-      {eye(99, 100, iris, skin)}
-      {eye(141, 100, iris, skin, true)}
-      <path fill={shade(skin, 0.2)} d="M 120 102 C 116 114 112 120 115 124 C 120 128 125 124 128 120 C 124 114 122 108 120 102 Z" />
-      <ellipse cx={114} cy={124} rx={2.2} ry={1.4} fill={shade(skin, 0.32)} />
-      <ellipse cx={126} cy={124} rx={2.2} ry={1.4} fill={shade(skin, 0.32)} />
+      <path fill={skinFill} d="M 74 102 C 64 106 62 124 70 136 C 76 130 78 114 80 104 Z" />
+      <path fill="none" stroke={tone.line} strokeWidth={1.2} d="M 70 112 C 66 120 68 128 73 126" />
+      <path fill={skinFill} d="M 166 102 C 176 106 178 124 170 136 C 164 130 162 114 160 104 Z" />
+      <path fill="none" stroke={tone.line} strokeWidth={1.2} d="M 170 112 C 174 120 172 128 167 126" />
+      <ellipse cx={120} cy={166} rx={22} ry={6} fill="#1a120c" opacity={0.12} />
+      <ellipse cx={96} cy={122} rx={10} ry={6} fill={tone.lip} opacity={0.22} />
+      <ellipse cx={144} cy={122} rx={10} ry={6} fill={tone.lip} opacity={0.22} />
+      {brow(99, 84, tone.brow)}
+      {brow(141, 84, tone.brow, true)}
+      {eye(99, 100, iris, tone.lid)}
+      {eye(141, 100, iris, tone.lid, true)}
+      <path fill={tone.nose} d="M 120 102 C 116 114 112 120 115 124 C 120 128 125 124 128 120 C 124 114 122 108 120 102 Z" />
+      <ellipse cx={114} cy={124} rx={2.2} ry={1.4} fill={tone.nostril} />
+      <ellipse cx={126} cy={124} rx={2.2} ry={1.4} fill={tone.nostril} />
       {beardFront(person, hair)}
       <path fill={lip} d="M 106 132 Q 120 128 134 132 Q 128 138 120 139 Q 112 138 106 132 Z" />
-      <path fill={shade(lip, 0.2)} d="M 108 134 Q 120 140 132 134 Q 120 136 108 134 Z" />
-      {person.glasses === "round" ? glassesFront(skin) : null}
+      <path fill={shade(lip, 0.25)} d="M 108 134 Q 120 140 132 134 Q 120 136 108 134 Z" />
+      {person.glasses === "round" ? glassesFront(tone.frame) : null}
       {person.glasses === "browline" ? (
-        <g fill="none" stroke={shade(skin, 0.75)} strokeWidth={2.6} strokeLinecap="round">
+        <g fill="none" stroke={tone.frame} strokeWidth={2.6} strokeLinecap="round">
           <path d="M 86 92 H 112" />
           <path d="M 128 92 H 154" />
           <path d="M 86 92 Q 99 114 112 96" />
@@ -427,6 +494,7 @@ function BackHead({ skin, hair, hairPath, curls }: { skin: string; hair: string;
     <g>
       <path fill={skin} d="M 108 158 L 112 198 L 128 198 L 132 158 Z" />
       {hairPath ? <path fill={hair} d={hairPath} /> : <path fill={shade(skin, 0.08)} d="M 120 150 C 94 150 76 122 76 96 C 76 64 94 42 120 42 C 146 42 164 64 164 96 C 164 122 146 150 120 150 Z" />}
+      {curls ? <CurlKnots hair={hair} where="back" /> : null}
       {curls && hairPath ? (
         <>
           <clipPath id={clip}>
@@ -440,8 +508,8 @@ function BackHead({ skin, hair, hairPath, curls }: { skin: string; hair: string;
           </g>
         </>
       ) : null}
-      <path fill={shade(skin, 0.12)} d="M 78 112 C 70 118 70 134 80 140 C 86 126 90 116 92 108 Z" />
-      <path fill={shade(skin, 0.12)} d="M 162 112 C 170 118 170 134 160 140 C 154 126 150 116 148 108 Z" />
+      <path fill={skin} d="M 56 108 C 48 112 48 128 56 132 C 60 122 60 114 56 108 Z" />
+      <path fill={skin} d="M 184 108 C 192 112 192 128 184 132 C 180 122 180 114 184 108 Z" />
     </g>
   );
 }
@@ -452,8 +520,6 @@ function SideHead({
   hair,
   hairPath,
   iris,
-  lip,
-  brow: browColor,
   person,
 }: {
   skin: string;
@@ -461,34 +527,33 @@ function SideHead({
   hair: string;
   hairPath: string;
   iris: string;
-  lip: string;
-  brow: string;
   person: Person;
 }) {
-  const frame = shade(skin, 0.72);
+  const tone = featureTone(skin, hair);
   return (
     <g>
-      <path fill={skin} d="M 118 156 C 114 172 118 190 128 196 L 152 196 C 156 176 154 158 148 146 Z" />
+      <path fill={skin} d="M 124 158 C 120 174 126 192 136 198 L 156 198 C 160 178 158 160 152 148 Z" />
       {hairPath ? <path fill={hair} d={hairPath} /> : null}
-      <path fill={skinShade} d="M 150 92 C 168 96 174 118 166 138 C 158 150 148 146 146 128 C 144 112 146 98 150 92 Z" />
+      {person.hair === "curls" ? <CurlKnots hair={hair} where="side" /> : null}
+      <path fill={skinShade} d="M 158 96 C 174 100 178 122 170 140 C 162 128 156 110 154 96 Z" />
       <path
         fill={skin}
-        d="M 116 46
-          C 138 30 168 40 174 68
-          C 180 98 172 128 158 146
-          C 148 160 132 166 118 160
-          C 108 156 104 146 108 136
-          C 100 130 96 122 102 116
-          C 92 110 88 100 102 86
-          C 110 76 108 58 116 46 Z"
+        d="M 108 44
+          C 128 28 158 36 166 66
+          C 174 96 166 128 152 146
+          C 142 160 126 166 112 160
+          C 102 156 98 146 102 136
+          C 94 128 90 120 96 114
+          C 84 108 80 96 94 82
+          C 102 72 100 54 108 44 Z"
       />
-      <path d="M 108 78 Q 124 70 136 82" fill="none" stroke={browColor} strokeWidth={2.4} strokeLinecap="round" />
-      <ellipse cx={112} cy={96} rx={8} ry={6} fill="#f6f3ee" />
-      <ellipse cx={113} cy={96} rx={4.2} ry={4.2} fill={iris} />
-      <ellipse cx={113} cy={96} rx={2} ry={2} fill="#1c140f" />
-      <path d="M 104 92 Q 112 86 122 92" fill="none" stroke={shade(skin, 0.38)} strokeWidth={2} strokeLinecap="round" />
-      <path fill={shade(skin, 0.18)} d="M 100 96 C 86 100 88 112 100 114 C 104 106 106 100 100 96 Z" />
-      <path fill={lip} d="M 102 122 C 96 126 98 134 108 132 C 106 126 104 122 102 122 Z" />
+      <path d="M 90 78 Q 102 70 116 78" fill="none" stroke={tone.brow} strokeWidth={2.4} strokeLinecap="round" />
+      <ellipse cx={98} cy={94} rx={8} ry={6} fill="#f6f3ee" />
+      <ellipse cx={97} cy={94} rx={4.2} ry={4.2} fill={iris} />
+      <ellipse cx={97} cy={94} rx={2} ry={2} fill="#1c140f" />
+      <path d="M 90 90 Q 98 84 108 90" fill="none" stroke={tone.lid} strokeWidth={2} strokeLinecap="round" />
+      <path fill={tone.nose} d="M 92 92 C 78 98 80 112 94 114 C 98 106 98 98 92 92 Z" />
+      <path fill={tone.lip} d="M 94 120 C 88 124 90 132 100 130 C 98 124 96 120 94 120 Z" />
       {person.beard !== "none" && person.beard !== "moustache" ? (
         <path
           fill={hair}
@@ -500,10 +565,10 @@ function SideHead({
         <path fill={hair} d="M 100 118 C 108 114 114 120 108 124 C 102 124 98 120 100 118 Z" />
       ) : null}
       {person.glasses !== "none" ? (
-        <g fill="none" stroke={frame} strokeWidth={2.4} strokeLinecap="round">
-          <circle cx={112} cy={96} r={11} />
-          <path d="M 102 98 L 96 104" />
-          <path d="M 122 94 C 136 90 150 96 160 102" />
+        <g fill="none" stroke={tone.frame} strokeWidth={2.4} strokeLinecap="round">
+          <circle cx={98} cy={94} r={10} />
+          <path d="M 90 96 L 84 104" />
+          <path d="M 108 92 C 124 88 146 98 164 106" />
         </g>
       ) : null}
     </g>
@@ -530,14 +595,19 @@ function SideBody({
   const cloth = open ? under : top;
   return (
     <g>
-      <path fill={shade(trouser, 0.08)} d="M 108 350 C 96 460 98 570 112 634 L 158 632 C 168 540 156 430 146 350 Z" />
-      {look.sock ? <path fill={look.sock.color} d="M 114 618 L 150 616 L 148 634 L 116 636 Z" /> : null}
-      <path fill={shoe} d={`M 112 ${boot ? 560 : 622} C 70 ${boot ? 590 : 640} 62 ${boot ? 640 : 668} 86 ${boot ? 656 : 678} L 152 672 C 160 648 150 ${boot ? 572 : 628} 140 ${boot ? 560 : 622} Z`} />
-      <path fill={shade(shoe, 0.25)} d={`M 86 ${boot ? 648 : 670} L 150 666 L 148 674 L 90 ${boot ? 654 : 676} Z`} />
+      <g transform="translate(0 350) scale(1 0.78) translate(0 -350)">
+      <path fill={shade(trouser, 0.08)} d="M 100 350 C 86 450 88 560 104 634 L 164 632 C 176 530 160 430 148 350 Z" />
+      {look.sock ? <path fill={look.sock.color} d="M 114 600 L 150 598 L 148 632 L 116 634 Z" /> : null}
+      </g>
+      <path fill={shoe} d={`M 116 ${boot ? 530 : 558} C 82 ${boot ? 548 : 572} 78 ${boot ? 578 : 598} 98 ${boot ? 588 : 606} L 150 602 C 158 584 148 ${boot ? 538 : 562} 136 ${boot ? 530 : 558} Z`} />
+      <path fill={shade(shoe, 0.28)} d="M 98 596 L 148 592 L 146 604 L 100 606 Z" />
       <path fill={cloth} d="M 114 164 C 82 186 76 236 92 280 C 100 320 98 344 110 358 L 168 362 C 186 300 190 210 174 180 C 162 160 140 152 126 158 Z" />
       <path fill={shade(cloth, 0.12)} opacity={0.45} d="M 150 170 C 168 200 172 280 160 358 L 140 360 C 150 280 146 200 132 168 Z" />
       <path fill={cloth} d="M 150 170 C 132 196 122 232 118 266 L 158 270 C 162 224 166 190 170 174 Z" />
-      <path fill={skin} d="M 120 258 L 156 264 L 150 396 C 148 424 140 456 126 470 C 112 460 108 434 116 408 L 114 396 L 118 262 Z" />
+      <g transform="translate(0 258) scale(1 0.78) translate(0 -258)">
+      <path fill={skin} d="M 118 258 L 158 264 L 152 396 C 150 424 140 456 124 472 C 110 462 106 434 114 408 L 112 396 L 116 262 Z" />
+      <ellipse cx={136} cy={430} rx={16} ry={8} fill="#1a120c" opacity={0.08} />
+      </g>
       <path d="M 128 266 L 150 270" stroke={shade(cloth, 0.4)} strokeWidth={2.2} strokeLinecap="round" />
       <path fill="none" stroke={shade(skin, 0.32)} strokeWidth={1.2} strokeLinecap="round" d="M 118 448 Q 117 458 120 466 M 124 446 Q 124 458 126 468 M 130 450 Q 129 458 128 464" />
       {collar(cloth)}
