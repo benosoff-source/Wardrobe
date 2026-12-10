@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { shoulderSpan } from "../components/figureModel";
 import {
   DEFAULT_PERSON,
   bodyInset,
   chestWidth,
   normalisePerson,
   parsePerson,
+  shoulderSpan,
   skinHex,
 } from "./person";
 

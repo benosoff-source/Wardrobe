@@ -134,6 +134,13 @@ export function chestWidth(body: BodyId): number {
   return 144 - bodyInset(body) * 2;
 }
 
+/** Full shoulder width. Broad is the default and the widest. */
+export function shoulderSpan(body: BodyId): number {
+  if (body === "narrow") return 0.4;
+  if (body === "regular") return 0.48;
+  return 0.56;
+}
+
 export function blendHex(from: string, to: string, amount: number): string {
   const [ar, ag, ab] = rgb(from);
   const [br, bg, bb] = rgb(to);
