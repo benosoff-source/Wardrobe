@@ -71,7 +71,7 @@ function hairFront(style: HairId): string {
 function hairSide(style: HairId): string {
   if (style === "none") return "";
   if (style === "curls") {
-    return "M 132 44 C 170 16 214 30 222 76 C 228 120 206 160 174 170 C 192 124 188 72 156 50 C 144 38 136 40 132 44 Z";
+    return "M 116 40 C 145 22 178 28 186 58 C 192 88 176 112 158 108 C 170 78 150 52 128 50 C 120 44 116 42 116 40 Z";
   }
   if (style === "long") {
     return "M 116 36 C 160 12 208 32 212 78 C 216 140 198 230 184 268 L 164 262 C 176 190 178 120 156 78 C 144 48 128 40 116 36 Z";
@@ -79,7 +79,7 @@ function hairSide(style: HairId): string {
   if (style === "quiff") {
     return "M 100 48 C 124 8 176 12 188 46 C 198 72 180 88 160 78 C 176 108 168 130 148 118 C 140 70 118 62 116 88 C 104 70 92 56 100 48 Z";
   }
-  return "M 130 50 C 172 28 212 40 222 80 C 226 104 210 118 196 108 C 210 76 180 54 148 56 C 136 50 132 48 130 50 Z";
+  return "M 112 36 C 150 14 182 26 192 64 C 198 96 182 118 160 112 C 176 80 162 50 134 46 C 120 40 114 38 112 36 Z";
 }
 
 function hairBack(style: HairId): string {
@@ -263,12 +263,12 @@ function CurlKnots({ hair, where }: { hair: string; where: "front" | "side" | "b
         ]
       : where === "side"
         ? [
-            [176, 28, 12],
-            [200, 44, 14],
-            [220, 74, 14],
-            [222, 108, 13],
-            [200, 138, 12],
-            [174, 156, 11],
+            [148, 22, 10],
+            [166, 18, 11],
+            [182, 34, 11],
+            [190, 58, 10],
+            [180, 84, 9],
+            [162, 100, 8],
           ]
         : [
             [74, 46, 12],
@@ -382,7 +382,11 @@ export function IllustratedFigure({
           <BackHead skin={skin} hair={hair} hairPath={hairPath} curls={person.hair === "curls"} />
         </g>
       ) : null}
-      {view === "side" ? <SideHead skin={skin} skinShade={skinShade} hair={hair} hairPath={hairPath} iris={iris} person={person} /> : null}
+      {view === "side" ? (
+        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
+          <SideHead skin={skin} skinShade={skinShade} hair={hair} hairPath={hairPath} iris={iris} person={person} />
+        </g>
+      ) : null}
       {look.hat && view !== "side" ? (
         <path
           fill={look.hat.color}
@@ -529,32 +533,32 @@ function SideHead({
   const tone = featureTone(skin, hair);
   return (
     <g>
-      <path fill={skin} d="M 122 168 C 118 188 122 208 132 220 L 158 222 C 164 200 160 178 150 164 Z" />
+      <path fill={skin} d="M 148 132 C 146 158 150 184 156 202 L 172 204 C 176 176 170 146 162 130 Z" />
       {hairPath ? <path fill={hair} d={hairPath} /> : null}
       {person.hair === "curls" ? <CurlKnots hair={hair} where="side" /> : null}
-      <path fill={skin} d="M 156 96 C 176 100 184 122 174 142 C 164 152 150 144 148 124 C 146 106 148 96 156 96 Z" />
-      <path fill={skinShade} d="M 162 108 C 170 114 172 128 164 134 C 158 124 156 112 162 108 Z" />
+      <path fill={skin} d="M 126 72 C 142 74 148 92 138 108 C 130 114 120 102 122 86 C 122 76 124 72 126 72 Z" />
+      <path fill={skinShade} d="M 130 84 C 136 90 136 102 130 104 C 126 96 126 86 130 84 Z" />
       <path
         fill={skin}
-        d="M 132 54
-          C 176 26 214 42 220 88
-          C 224 130 202 164 172 176
-          Q 146 186 124 168
-          Q 114 156 118 144
-          Q 110 134 120 126
-          L 108 116
-          Q 94 106 106 94
-          L 122 76
-          Q 130 62 132 54 Z"
+        d="M 118 42
+          C 150 22 176 32 184 64
+          C 190 96 178 128 156 142
+          C 140 154 122 156 112 146
+          C 104 138 102 128 108 120
+          C 100 114 98 108 106 102
+          C 90 96 86 88 98 80
+          C 108 72 112 62 116 52
+          C 114 46 114 44 118 42 Z"
       />
-      <ellipse cx={126} cy={172} rx={14} ry={5} fill="#1a120c" opacity={0.1} />
-      <path d="M 112 74 Q 122 68 132 76" fill="none" stroke={tone.brow} strokeWidth={2} strokeLinecap="round" />
-      <ellipse cx={120} cy={88} rx={7} ry={5} fill="#f6f3ee" />
-      <ellipse cx={118} cy={88} rx={3.6} ry={3.6} fill={iris} />
-      <ellipse cx={118} cy={88} rx={1.7} ry={1.7} fill="#1c140f" />
-      <path d="M 112 84 Q 120 80 128 85" fill="none" stroke={tone.lid} strokeWidth={1.6} strokeLinecap="round" />
-      <path fill={tone.nose} d="M 102 98 C 100 104 104 110 110 106 C 108 102 106 98 102 98 Z" />
-      <path fill={tone.lip} d="M 112 124 C 106 128 108 136 118 132 C 116 126 114 124 112 124 Z" />
+      <ellipse cx={128} cy={156} rx={12} ry={4} fill="#1a120c" opacity={0.1} />
+      <path d="M 100 70 Q 110 64 120 72" fill="none" stroke={tone.brow} strokeWidth={2} strokeLinecap="round" />
+      <ellipse cx={108} cy={84} rx={7} ry={5} fill="#f6f3ee" />
+      <ellipse cx={106} cy={84} rx={3.6} ry={3.6} fill={iris} />
+      <ellipse cx={106} cy={84} rx={1.7} ry={1.7} fill="#1c140f" />
+      <path d="M 100 80 Q 108 76 116 81" fill="none" stroke={tone.lid} strokeWidth={1.6} strokeLinecap="round" />
+      <path fill={tone.nose} d="M 96 90 C 94 96 98 102 104 98 C 102 94 100 90 96 90 Z" />
+      <path fill={tone.lip} d="M 104 112 C 100 116 102 122 110 120 C 108 116 106 112 104 112 Z" />
+      <path fill={shade(tone.lip, 0.15)} d="M 104 118 C 102 122 106 126 112 122 C 108 118 106 116 104 118 Z" />
       {person.beard !== "none" && person.beard !== "moustache" ? (
         <path
           fill={hair}
@@ -567,9 +571,9 @@ function SideHead({
       ) : null}
       {person.glasses !== "none" ? (
         <g fill="none" stroke={tone.frame} strokeWidth={2.4} strokeLinecap="round">
-          <circle cx={120} cy={88} r={8} />
-          <path d="M 112 92 L 106 100" strokeWidth={1.4} />
-          <path d="M 128 86 Q 150 78 168 112" strokeWidth={1.4} />
+          <circle cx={108} cy={84} r={8} />
+          <path d="M 100 88 L 96 96" strokeWidth={1.4} />
+          <path d="M 116 84 L 130 84" strokeWidth={1.6} />
         </g>
       ) : null}
     </g>
