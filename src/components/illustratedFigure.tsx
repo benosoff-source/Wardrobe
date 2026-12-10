@@ -71,7 +71,7 @@ function hairFront(style: HairId): string {
 function hairSide(style: HairId): string {
   if (style === "none") return "";
   if (style === "curls") {
-    return "M 156 42 Q 168 18 180 16 Q 192 4 200 20 Q 208 8 204 28 Q 212 38 204 48 Q 210 58 200 66 Q 206 76 196 84 Q 188 94 176 90 Q 166 98 164 84 Q 158 72 166 60 Q 154 50 160 40 Q 150 34 156 42 Z";
+    return "M 146 36 C 160 18 174 10 186 20 C 198 28 202 42 200 54 C 206 66 202 80 200 94 C 206 108 200 122 188 132 C 174 144 158 150 150 138 C 144 124 150 110 156 96 C 148 82 152 68 160 56 C 152 44 146 38 146 36 Z";
   }
   if (style === "long") {
     return "M 116 36 C 160 12 208 32 212 78 C 216 140 198 230 184 268 L 164 262 C 176 190 178 120 156 78 C 144 48 128 40 116 36 Z";
@@ -539,7 +539,6 @@ function SideHead({
   const clip = useId().replace(/:/g, "");
   return (
     <g>
-      <path fill={skin} d="M 114 144 C 108 158 106 172 110 188 L 146 192 C 158 178 156 158 148 146 C 136 150 124 148 114 144 Z" />
       <path
         fill={skin}
         d="M 118 42
@@ -552,6 +551,8 @@ function SideHead({
           C 108 72 112 62 116 52
           C 114 46 114 44 118 42 Z"
       />
+      <path fill={skin} d="M 108 140 C 96 148 100 160 106 174 C 112 190 126 204 142 202 L 154 198 C 164 184 158 160 146 150 C 132 142 118 140 108 140 Z" />
+      <path fill={skin} d="M 112 142 C 98 150 96 164 106 174 C 116 166 126 156 128 148 C 122 144 116 142 112 142 Z" />
       {hairPath ? <path fill={hair} d={hairPath} /> : null}
       {person.hair === "curls" && hairPath ? (
         <>
@@ -559,14 +560,14 @@ function SideHead({
             <path d={hairPath} />
           </clipPath>
           <g clipPath={`url(#${clip})`} fill="none" stroke={lift(hair, 0.28)} strokeWidth={2} strokeLinecap="round" opacity={0.45}>
-            <path d="M 162 30 Q 176 22 188 34" />
-            <path d="M 176 36 Q 194 30 204 48" />
-            <path d="M 168 58 Q 186 52 200 68" />
-            <path d="M 166 80 Q 182 76 196 90" />
+            <path d="M 170 32 Q 186 26 198 38" />
+            <path d="M 176 60 Q 194 56 204 72" />
+            <path d="M 172 88 Q 190 86 202 100" />
+            <path d="M 166 112 Q 182 110 194 124" />
           </g>
         </>
       ) : null}
-      <path fill={skin} stroke={tone.line} strokeWidth={2.2} d="M 126 72 C 142 74 148 92 138 108 C 130 114 120 102 122 86 C 122 76 124 72 126 72 Z" />
+      <path fill={skin} d="M 126 72 C 142 74 148 92 138 108 C 130 114 120 102 122 86 C 122 76 124 72 126 72 Z" />
       <path fill={skinShade} d="M 130 84 C 136 90 136 102 130 104 C 126 96 126 86 130 84 Z" />
       <path d="M 100 70 Q 110 64 120 72" fill="none" stroke={tone.brow} strokeWidth={2} strokeLinecap="round" />
       <ellipse cx={108} cy={84} rx={10} ry={9} fill="#fff" />
@@ -588,9 +589,8 @@ function SideHead({
       ) : null}
       {person.glasses !== "none" ? (
         <g fill="none" stroke={tone.frame} strokeWidth={2.4} strokeLinecap="round">
-          <circle cx={108} cy={84} r={8} />
-          <path d="M 100 88 L 96 96" strokeWidth={1.4} />
-          <path d="M 116 84 L 128 84" strokeWidth={1.8} />
+          <circle cx={106} cy={84} r={9} />
+          <path d="M 115 84 L 134 90" strokeWidth={1.8} />
         </g>
       ) : null}
     </g>
