@@ -1425,6 +1425,49 @@ h3 {
   border-radius: 12px;
 }
 
+.you { margin: 0 0 28px; }
+.you-preview { max-width: 220px; margin: 0 auto 8px; }
+.you-choice { border: 0; margin: 0 0 14px; padding: 0; }
+.you-choice legend {
+  padding: 0;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.you-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.you-pill {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.you-pill[aria-pressed="true"] { background: var(--fill); color: var(--on-fill); border-color: transparent; }
+.you-swatch {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  padding: 0;
+}
+.you-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brass); }
+@media (min-width: 740px) {
+  .you {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .you-preview { position: sticky; top: 12px; margin: 0; max-width: none; }
+}
+
 .token-steps { margin: 0 0 18px; padding-left: 1.2rem; }
 .token-steps li { margin: 8px 0; }
 
@@ -1553,7 +1596,8 @@ h3 {
 
 .stage-figure { max-width: 200px; margin: 0 auto 8px; }
 .figure { margin: 8px auto 12px; padding-top: 8px; overflow: visible; }
-.figure svg { width: 100%; height: auto; display: block; overflow: visible; }
+.figure svg, .figure canvas { width: 100%; height: auto; display: block; overflow: visible; aspect-ratio: 200 / 460; touch-action: pan-y; cursor: grab; }
+.figure svg:active, .figure canvas:active { cursor: grabbing; }
 .figure-pane { display: none; }
 .builder-pane { display: contents; }
 .figure-empty { margin: 0; color: var(--muted); text-align: center; }
@@ -1687,7 +1731,7 @@ h3 {
     margin: 0;
     padding: 0;
   }
-  .figure-pane .figure svg {
+  .figure-pane .figure svg, .figure-pane .figure canvas {
     width: auto;
     height: auto;
     max-width: 100%;
@@ -1735,7 +1779,7 @@ h3 {
     margin: 0;
     padding: 0;
   }
-  .today-figure .figure svg {
+  .today-figure .figure svg, .today-figure .figure canvas {
     width: auto;
     height: auto;
     max-width: 100%;

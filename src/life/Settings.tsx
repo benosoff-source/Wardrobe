@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { You } from "../components/You";
 import { useLife } from "./Life";
 
 const STEPS = [
@@ -24,6 +25,7 @@ export function Settings() {
 
   return (
     <section className="life-settings">
+      <You />
       <p className="eyebrow">This phone</p>
       <h2 className="step-title">Settings</h2>
       <p className="lede">

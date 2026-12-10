@@ -12,6 +12,7 @@ import {
   TROUSERS,
 } from "./data/wardrobe";
 import { Builder } from "./components/Builder";
+import { FigureBoard } from "./components/FigureBoard";
 import { Guide } from "./components/Guide";
 import { Shop } from "./components/Shop";
 import { Swatch } from "./components/Swatch";
@@ -43,6 +44,13 @@ type Section = "outfits" | "recipes" | "budget" | "settings";
 export function App() {
   const proof = new URLSearchParams(window.location.search).has("swatches");
   if (proof) return <SwatchProof />;
+  if (new URLSearchParams(window.location.search).has("figureboard")) {
+    return (
+      <LifeProvider>
+        <FigureBoard />
+      </LifeProvider>
+    );
+  }
   return (
     <LifeProvider>
       <Home />
