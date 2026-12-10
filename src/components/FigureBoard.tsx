@@ -67,8 +67,8 @@ export function FigureBoard() {
         ).map(([label, person, look]) => (
           <div key={label}>
             <p style={{ margin: "0 0 8px", textAlign: "center", font: "600 14px sans-serif", color: "#3a342c" }}>{label}</p>
-            <div style={{ width: 520, height: 560, overflow: "hidden", background: "#f3efe6" }}>
-              <div style={{ width: 780, marginLeft: -130, marginTop: -30 }}>
+            <div style={{ width: 520, height: 640, overflow: "hidden", background: "#f3efe6" }}>
+              <div style={{ width: 720, marginLeft: -100, marginTop: 8 }}>
                 <Figure look={look} person={person} turn={Math.PI / 2} caption={label} />
               </div>
             </div>

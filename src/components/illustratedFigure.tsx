@@ -71,7 +71,7 @@ function hairFront(style: HairId): string {
 function hairSide(style: HairId): string {
   if (style === "none") return "";
   if (style === "curls") {
-    return "M 116 40 C 145 22 178 28 186 58 C 192 88 176 112 158 108 C 170 78 150 52 128 50 C 120 44 116 42 116 40 Z";
+    return "M 156 42 Q 168 18 180 16 Q 192 4 200 20 Q 208 8 204 28 Q 212 38 204 48 Q 210 58 200 66 Q 206 76 196 84 Q 188 94 176 90 Q 166 98 164 84 Q 158 72 166 60 Q 154 50 160 40 Q 150 34 156 42 Z";
   }
   if (style === "long") {
     return "M 116 36 C 160 12 208 32 212 78 C 216 140 198 230 184 268 L 164 262 C 176 190 178 120 156 78 C 144 48 128 40 116 36 Z";
@@ -126,61 +126,66 @@ function glassesFront(frame: string) {
 }
 
 function forearm(side: number, skin: string, cloth: string, inset: number) {
-  const cuffOut = side < 0 ? 44 + inset : 196 - inset;
-  const cuffIn = side < 0 ? 82 + inset : 158 - inset;
-  const wristOut = side < 0 ? 52 + inset : 188 - inset;
-  const wristIn = side < 0 ? 72 + inset : 168 - inset;
-  const tip = side < 0 ? 64 + inset : 176 - inset;
-  const thumb = side < 0 ? 18 : -18;
+  const left = side < 0;
+  const cuffOut = left ? 46 + inset : 194 - inset;
+  const cuffIn = left ? 80 + inset : 160 - inset;
+  const out = left ? -1 : 1;
+  const palm = (cuffOut + cuffIn) / 2 + out * 2;
+  const thumb = (cuffOut + cuffIn) / 2 - out * 18;
+  const wristOut = cuffOut + out * 6;
+  const wristIn = cuffIn - out * 2;
   return (
     <g>
       <path
         fill={skin}
-        stroke={shade(skin, 0.22)}
-        strokeWidth={1.15}
         d={`M ${cuffOut} 262
-          C ${wristOut} 330 ${wristOut} 400 ${wristOut + (side < 0 ? 2 : -2)} 424
-          C ${wristOut} 446 ${tip - 4} 462 ${tip} 472
-          C ${tip + thumb * 0.7} 478 ${tip + thumb} 466 ${tip + thumb * 0.45} 454
-          C ${wristIn + thumb} 446 ${wristIn + thumb * 1.15} 428 ${wristIn + thumb * 0.7} 416
-          C ${wristIn} 408 ${wristIn - thumb * 0.2} 390 ${cuffIn} 264 Z`}
+          C ${wristOut} 320 ${wristOut + out * 4} 380 ${palm + out * 12} 424
+          C ${palm + out * 18} 444 ${palm + out * 10} 464 ${palm} 470
+          C ${palm - out * 12} 476 ${thumb + out * 8} 466 ${thumb} 450
+          C ${thumb - out * 6} 436 ${wristIn - out * 8} 422 ${wristIn} 404
+          C ${wristIn} 350 ${cuffIn - out * 2} 300 ${cuffIn} 264 Z`}
       />
-      <path d={`M ${cuffOut} 266 L ${cuffIn} 264`} stroke={shade(cloth, 0.4)} strokeWidth={2.2} strokeLinecap="round" />
-      <g fill="none" stroke={shade(skin, 0.42)} strokeWidth={1.3} strokeLinecap="round">
-        <path d={`M ${tip - 6} 456 Q ${tip - 8} 466 ${tip - 4} 472`} />
-        <path d={`M ${tip} 454 Q ${tip - 1} 466 ${tip + 1} 474`} />
-        <path d={`M ${tip + 6} 456 Q ${tip + 5} 464 ${tip + 3} 470`} />
-      </g>
+      <path d={`M ${cuffOut} 266 L ${cuffIn} 264`} stroke={shade(cloth, 0.35)} strokeWidth={2.4} strokeLinecap="round" />
+      <path
+        d={`M ${palm - out * 6} 450 Q ${palm} 464 ${palm + out * 8} 452`}
+        fill="none"
+        stroke={shade(skin, 0.28)}
+        strokeWidth={1.3}
+        strokeLinecap="round"
+      />
     </g>
   );
 }
 
 function shirt(color: string, inset: number, fill = color) {
-  const shoulderL = 30 + inset;
-  const shoulderR = 210 - inset;
-  const cuffOutL = 44 + inset;
-  const cuffInL = 82 + inset;
-  const cuffOutR = 196 - inset;
-  const cuffInR = 158 - inset;
-  const pitL = 86 + inset;
-  const pitR = 154 - inset;
+  const cuffOutL = 46 + inset;
+  const cuffInL = 80 + inset;
+  const cuffOutR = 194 - inset;
+  const cuffInR = 160 - inset;
+  const shoulderL = 34 + inset;
+  const shoulderR = 206 - inset;
+  const pitL = 88 + inset;
+  const pitR = 152 - inset;
+  const fold = shade(color, 0.18);
   return (
     <g>
       <path
         fill={fill}
-        d={`M ${cuffOutL} 270
-          L ${shoulderL} 198
-          Q ${shoulderL + 30} 166 106 162
-          Q 120 176 134 162
-          Q ${shoulderR - 30} 166 ${shoulderR} 198
-          L ${cuffOutR} 270
-          L ${cuffInR} 266
-          L ${pitR} 228
-          C ${pitR - 4} 286 148 332 152 362
-          L 88 362
-          C 92 332 ${pitL + 4} 286 ${pitL} 228
-          L ${cuffInL} 266 Z`}
+        d={`M ${cuffOutL} 268
+          C ${cuffOutL - 10} 236 ${shoulderL - 2} 208 ${shoulderL + 8} 186
+          C ${shoulderL + 30} 162 ${86 + inset} 154 106 162
+          Q 120 178 134 162
+          C ${154 - inset} 154 ${shoulderR - 30} 162 ${shoulderR - 8} 186
+          C ${shoulderR + 2} 208 ${cuffOutR + 10} 236 ${cuffOutR} 268
+          L ${cuffInR} 264
+          C ${cuffInR - 4} 232 ${pitR} 212 ${pitR - 2} 204
+          C ${pitR - 8} 256 ${146} 322 ${150} 362
+          L 90 362
+          C 94 322 ${pitL + 8} 256 ${pitL + 2} 204
+          C ${pitL} 212 ${cuffInL + 4} 232 ${cuffInL} 264 Z`}
       />
+      <path d="M 110 196 Q 102 270 98 348" fill="none" stroke={fold} strokeWidth={6} strokeLinecap="round" opacity={0.22} />
+      <path d="M 130 194 Q 140 260 144 332" fill="none" stroke={fold} strokeWidth={4} strokeLinecap="round" opacity={0.16} />
     </g>
   );
 }
@@ -225,26 +230,26 @@ function legs(color: string) {
   const seam = shade(color, 0.16);
   return (
     <g>
-      <path fill={color} d="M 90 354 C 80 430 78 530 88 618 L 112 620 C 116 520 112 420 118 354 Z" />
-      <path fill={color} d="M 150 354 C 160 430 162 530 152 618 L 128 620 C 124 520 128 420 122 354 Z" />
-      <path d="M 118 368 L 116 628" stroke={seam} strokeWidth={2} opacity={0.65} />
-      <path fill={shade(color, 0.1)} opacity={0.45} d="M 128 360 C 148 450 152 560 146 636 L 128 638 L 122 360 Z" />
+      <path fill={color} d="M 86 350 C 72 420 74 520 86 618 L 114 620 C 118 510 114 410 120 350 Z" />
+      <path fill={color} d="M 154 350 C 168 420 166 520 154 618 L 126 620 C 122 510 126 410 120 350 Z" />
+      <path d="M 118 368 Q 116 500 116 620" stroke={seam} strokeWidth={2} opacity={0.55} fill="none" />
+      <path fill={shade(color, 0.1)} opacity={0.4} d="M 128 356 C 150 450 154 560 146 630 L 126 632 L 122 356 Z" />
     </g>
   );
 }
 
 function shoes(color: string, boot: boolean) {
-  const top = boot ? 500 : 548;
-  const sole = shade(color, 0.35);
-  const toe = lift(color, 0.12);
+  const top = boot ? 496 : 544;
+  const sole = shade(color, 0.42);
+  const toe = lift(color, 0.22);
   return (
     <g>
-      <path fill={color} d={`M 82 ${top + 10} C 76 ${top + 26} 86 ${top + 42} 100 ${top + 44} L 116 ${top + 40} C 120 ${top + 22} 112 ${top + 4} 102 ${top} L 90 ${top + 4} Z`} />
-      <path fill={toe} d={`M 90 ${top + 34} L 114 ${top + 30} L 110 ${top + 40} L 92 ${top + 42} Z`} />
-      <path d={`M 88 ${top + 16} Q 104 ${top + 10} 116 ${top + 18}`} fill="none" stroke={sole} strokeWidth={1.6} />
-      <path fill={color} d={`M 158 ${top + 10} C 164 ${top + 26} 154 ${top + 42} 140 ${top + 44} L 124 ${top + 40} C 120 ${top + 22} 128 ${top + 4} 138 ${top} L 150 ${top + 4} Z`} />
-      <path fill={sole} d={`M 150 ${top + 34} L 126 ${top + 30} L 130 ${top + 40} L 148 ${top + 42} Z`} />
-      <path d={`M 152 ${top + 16} Q 136 ${top + 10} 124 ${top + 18}`} fill="none" stroke={sole} strokeWidth={1.6} />
+      <path fill={sole} d={`M 74 ${top + 40} C 72 ${top + 56} 90 ${top + 64} 114 ${top + 60} C 126 ${top + 56} 124 ${top + 46} 114 ${top + 44} L 80 ${top + 46} Z`} />
+      <path fill={color} d={`M 84 ${top + 8} C 74 ${top + 20} 74 ${top + 36} 88 ${top + 46} L 116 ${top + 44} C 126 ${top + 32} 120 ${top + 10} 104 ${top + 2} C 94 ${top} 88 ${top + 2} 84 ${top + 8} Z`} />
+      <path fill={toe} d={`M 92 ${top + 12} C 102 ${top + 6} 114 ${top + 14} 112 ${top + 22} C 104 ${top + 16} 94 ${top + 16} 92 ${top + 12} Z`} />
+      <path fill={sole} d={`M 166 ${top + 40} C 168 ${top + 56} 150 ${top + 64} 126 ${top + 60} C 114 ${top + 56} 116 ${top + 46} 126 ${top + 44} L 160 ${top + 46} Z`} />
+      <path fill={color} d={`M 156 ${top + 8} C 166 ${top + 20} 166 ${top + 36} 152 ${top + 46} L 124 ${top + 44} C 114 ${top + 32} 120 ${top + 10} 136 ${top + 2} C 146 ${top} 152 ${top + 2} 156 ${top + 8} Z`} />
+      <path fill={toe} d={`M 148 ${top + 12} C 138 ${top + 6} 126 ${top + 14} 128 ${top + 22} C 136 ${top + 16} 146 ${top + 16} 148 ${top + 12} Z`} />
     </g>
   );
 }
@@ -531,9 +536,10 @@ function SideHead({
   person: Person;
 }) {
   const tone = featureTone(skin, hair);
+  const clip = useId().replace(/:/g, "");
   return (
     <g>
-      <path fill={skin} d="M 156 140 C 154 162 158 184 164 202 L 180 204 C 184 176 178 152 170 138 Z" />
+      <path fill={skin} d="M 114 144 C 108 158 106 172 110 188 L 146 192 C 158 178 156 158 148 146 C 136 150 124 148 114 144 Z" />
       <path
         fill={skin}
         d="M 118 42
@@ -547,10 +553,21 @@ function SideHead({
           C 114 46 114 44 118 42 Z"
       />
       {hairPath ? <path fill={hair} d={hairPath} /> : null}
-      {person.hair === "curls" ? <CurlKnots hair={hair} where="side" /> : null}
-      <path fill={skin} d="M 126 72 C 142 74 148 92 138 108 C 130 114 120 102 122 86 C 122 76 124 72 126 72 Z" />
+      {person.hair === "curls" && hairPath ? (
+        <>
+          <clipPath id={clip}>
+            <path d={hairPath} />
+          </clipPath>
+          <g clipPath={`url(#${clip})`} fill="none" stroke={lift(hair, 0.28)} strokeWidth={2} strokeLinecap="round" opacity={0.45}>
+            <path d="M 162 30 Q 176 22 188 34" />
+            <path d="M 176 36 Q 194 30 204 48" />
+            <path d="M 168 58 Q 186 52 200 68" />
+            <path d="M 166 80 Q 182 76 196 90" />
+          </g>
+        </>
+      ) : null}
+      <path fill={skin} stroke={tone.line} strokeWidth={2.2} d="M 126 72 C 142 74 148 92 138 108 C 130 114 120 102 122 86 C 122 76 124 72 126 72 Z" />
       <path fill={skinShade} d="M 130 84 C 136 90 136 102 130 104 C 126 96 126 86 130 84 Z" />
-      <ellipse cx={128} cy={156} rx={12} ry={4} fill="#1a120c" opacity={0.1} />
       <path d="M 100 70 Q 110 64 120 72" fill="none" stroke={tone.brow} strokeWidth={2} strokeLinecap="round" />
       <ellipse cx={108} cy={84} rx={10} ry={9} fill="#fff" />
       <ellipse cx={106} cy={85} rx={5.4} ry={5.4} fill={iris} />
@@ -598,27 +615,40 @@ function SideBody({
   const trouser = look.trousers?.color ?? "#2a3344";
   const shoe = look.shoe?.color ?? "#161616";
   const cloth = open ? under : top;
+  const ankle = boot ? 518 : 558;
   return (
     <g>
       <g transform="translate(0 350) scale(1 0.78) translate(0 -350)">
-      <path fill={shade(trouser, 0.08)} d="M 100 350 C 86 450 88 560 104 634 L 164 632 C 176 530 160 430 148 350 Z" />
-      {look.sock ? <path fill={look.sock.color} d="M 114 600 L 150 598 L 148 632 L 116 634 Z" /> : null}
+        <path fill={shade(trouser, 0.06)} d="M 108 348 C 92 440 96 540 112 636 L 158 634 C 172 520 164 420 150 348 Z" />
+        <path fill={shade(trouser, 0.16)} opacity={0.35} d="M 140 352 C 156 450 160 540 150 632 L 132 634 L 128 352 Z" />
+        {look.sock ? <path fill={look.sock.color} d="M 116 598 L 152 596 L 150 634 L 118 636 Z" /> : null}
       </g>
-      <path fill={shoe} d={`M 116 ${boot ? 530 : 558} C 82 ${boot ? 548 : 572} 78 ${boot ? 578 : 598} 98 ${boot ? 588 : 606} L 150 602 C 158 584 148 ${boot ? 538 : 562} 136 ${boot ? 530 : 558} Z`} />
-      <path fill={shade(shoe, 0.28)} d="M 98 596 L 148 592 L 146 604 L 100 606 Z" />
-      <path fill={cloth} d="M 136 224 C 104 240 92 280 104 324 C 112 356 114 366 124 378 L 176 382 C 198 330 204 260 186 232 C 174 218 154 216 136 224 Z" />
-      <path fill={shade(cloth, 0.1)} opacity={0.4} d="M 160 228 C 184 250 190 310 176 380 L 150 382 C 164 310 158 250 146 226 Z" />
-      <path fill={cloth} d="M 176 230 C 160 256 152 286 148 318 L 170 322 C 176 286 184 256 188 232 Z" />
-      <path fill={shade(cloth, 0.22)} d="M 132 214 C 138 230 156 232 164 216 L 156 208 C 146 216 136 214 132 214 Z" />
-      <g transform="translate(0 312) scale(1 0.82) translate(0 -312)">
-      <path fill={skin} d="M 150 308 L 172 314 L 166 400 C 164 426 154 456 140 470 C 126 460 122 434 130 410 L 128 400 L 146 312 Z" />
-      <ellipse cx={156} cy={420} rx={14} ry={7} fill="#1a120c" opacity={0.08} />
-      </g>
-      <path d="M 148 316 L 170 320" stroke={shade(cloth, 0.4)} strokeWidth={2.2} strokeLinecap="round" />
+      <path fill={shade(shoe, 0.4)} d={`M 68 ${ankle + 46} C 64 ${ankle + 58} 88 ${ankle + 64} 154 ${ankle + 56} L 160 ${ankle + 46} L 78 ${ankle + 50} Z`} />
+      <path
+        fill={shoe}
+        d={`M 146 ${ankle + 2} C 118 ${ankle + 8} 92 ${ankle + 22} 76 ${ankle + 42} C 72 ${ankle + 50} 88 ${ankle + 52} 112 ${ankle + 46} L 152 ${ankle + 42} C 164 ${ankle + 32} 162 ${ankle + 10} 146 ${ankle + 2} Z`}
+      />
+      <path d={`M 86 ${ankle + 34} Q 112 ${ankle + 26} 140 ${ankle + 32}`} fill="none" stroke={shade(shoe, 0.28)} strokeWidth={1.6} />
+      <path
+        fill={cloth}
+        d="M 124 198 C 104 210 96 248 106 292 C 112 330 116 352 128 372 L 170 376 C 190 340 198 270 184 226 C 174 198 152 188 136 196 Z"
+      />
+      <path fill={lift(cloth, 0.16)} opacity={0.38} d="M 116 230 C 108 270 112 320 122 360 L 138 358 C 128 310 124 260 130 220 Z" />
+      <path fill={shade(cloth, 0.12)} opacity={0.4} d="M 158 214 C 176 250 180 320 166 372 L 150 370 C 162 310 158 250 146 208 Z" />
+      <path d="M 132 248 Q 126 310 134 358" fill="none" stroke={shade(cloth, 0.2)} strokeWidth={3} strokeLinecap="round" opacity={0.35} />
+      <path fill={cloth} d="M 160 228 C 174 220 188 234 184 258 C 180 282 170 304 158 318 L 144 312 C 154 286 152 258 148 240 C 150 232 154 228 160 228 Z" />
+      <path fill={shade(cloth, 0.22)} d="M 120 202 C 128 216 150 218 162 206 L 154 198 C 142 208 128 206 120 202 Z" />
+      <path
+        fill={skin}
+        d="M 148 308 C 140 348 138 388 144 418 C 140 434 148 454 160 458 C 172 460 178 444 172 428 C 180 396 182 348 168 310 Z"
+      />
+      <path fill={skin} d="M 162 396 C 176 400 184 416 174 428 C 164 432 154 418 158 406 Z" />
+      <path d="M 144 312 L 168 316" stroke={shade(cloth, 0.4)} strokeWidth={2.4} strokeLinecap="round" />
+      <path d="M 152 436 Q 160 448 168 438" fill="none" stroke={shade(skin, 0.3)} strokeWidth={1.2} strokeLinecap="round" />
       {open ? (
         <g data-open-item={open}>
-          <path fill={top} d="M 112 180 L 100 360 L 118 362 L 124 200 Z" />
-          <path fill={top} d="M 140 176 L 150 360 L 132 362 L 128 196 Z" />
+          <path fill={top} d="M 108 188 C 96 210 94 280 102 360 L 120 362 L 126 206 Z" />
+          <path fill={top} d="M 148 184 C 160 210 164 280 156 360 L 138 362 L 134 200 Z" />
         </g>
       ) : null}
     </g>
