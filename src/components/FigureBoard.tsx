@@ -49,13 +49,32 @@ const cells = [
 
 export function FigureBoard() {
   return (
-    <div data-figure-board style={{ display: "flex", gap: 18, padding: 24, background: "#f3efe6", width: "max-content" }}>
-      {cells.map(([label, person, look, turn]) => (
-        <div key={label} style={{ width: 220 }}>
-          <p style={{ margin: "0 0 8px", textAlign: "center", font: "600 14px sans-serif", color: "#3a342c" }}>{label}</p>
-          <Figure look={look} person={person} turn={turn} caption={label} />
-        </div>
-      ))}
+    <div data-figure-board style={{ background: "#f3efe6", width: "max-content" }}>
+      <div style={{ display: "flex", gap: 18, padding: 24 }}>
+        {cells.map(([label, person, look, turn]) => (
+          <div key={label} style={{ width: 220 }}>
+            <p style={{ margin: "0 0 8px", textAlign: "center", font: "600 14px sans-serif", color: "#3a342c" }}>{label}</p>
+            <Figure look={look} person={person} turn={turn} caption={label} />
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 24, padding: "0 24px 24px" }}>
+        {(
+          [
+            ["plain side close-up", plain, plainLook],
+            ["curls side close-up", curls, curlsLook],
+          ] as const
+        ).map(([label, person, look]) => (
+          <div key={label}>
+            <p style={{ margin: "0 0 8px", textAlign: "center", font: "600 14px sans-serif", color: "#3a342c" }}>{label}</p>
+            <div style={{ width: 520, height: 560, overflow: "hidden", background: "#f3efe6" }}>
+              <div style={{ width: 780, marginLeft: -130, marginTop: -30 }}>
+                <Figure look={look} person={person} turn={Math.PI / 2} caption={label} />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -71,15 +71,15 @@ function hairFront(style: HairId): string {
 function hairSide(style: HairId): string {
   if (style === "none") return "";
   if (style === "curls") {
-    return "M 124 42 C 154 20 190 36 192 74 C 194 112 176 146 152 154 C 168 116 164 72 144 50 C 134 38 128 36 124 42 Z";
+    return "M 132 44 C 170 16 214 30 222 76 C 228 120 206 160 174 170 C 192 124 188 72 156 50 C 144 38 136 40 132 44 Z";
   }
   if (style === "long") {
-    return "M 120 30 C 156 16 190 40 188 78 C 186 140 174 220 164 258 L 146 252 C 158 190 160 120 146 84 C 136 52 114 48 112 72 C 100 46 108 28 120 30 Z";
+    return "M 116 36 C 160 12 208 32 212 78 C 216 140 198 230 184 268 L 164 262 C 176 190 178 120 156 78 C 144 48 128 40 116 36 Z";
   }
   if (style === "quiff") {
-    return "M 108 40 C 128 6 176 10 182 42 C 188 66 170 80 156 74 C 168 104 160 122 146 114 C 138 72 114 66 110 92 C 98 74 96 52 108 40 Z";
+    return "M 100 48 C 124 8 176 12 188 46 C 198 72 180 88 160 78 C 176 108 168 130 148 118 C 140 70 118 62 116 88 C 104 70 92 56 100 48 Z";
   }
-  return "M 114 30 C 148 18 184 40 184 74 C 184 108 166 122 152 112 C 146 68 118 58 112 90 C 98 100 88 80 98 54 C 102 38 106 32 114 30 Z";
+  return "M 130 50 C 172 28 212 40 222 80 C 226 104 210 118 196 108 C 210 76 180 54 148 56 C 136 50 132 48 130 50 Z";
 }
 
 function hairBack(style: HairId): string {
@@ -263,11 +263,12 @@ function CurlKnots({ hair, where }: { hair: string; where: "front" | "side" | "b
         ]
       : where === "side"
         ? [
-            [158, 38, 12],
-            [178, 54, 13],
-            [190, 80, 12],
-            [184, 110, 11],
-            [166, 132, 12],
+            [176, 28, 12],
+            [200, 44, 14],
+            [220, 74, 14],
+            [222, 108, 13],
+            [200, 138, 12],
+            [174, 156, 11],
           ]
         : [
             [74, 46, 12],
@@ -381,11 +382,7 @@ export function IllustratedFigure({
           <BackHead skin={skin} hair={hair} hairPath={hairPath} curls={person.hair === "curls"} />
         </g>
       ) : null}
-      {view === "side" ? (
-        <g transform="translate(120 100) scale(1.12) translate(-120 -100)">
-          <SideHead skin={skin} skinShade={skinShade} hair={hair} hairPath={hairPath} iris={iris} person={person} />
-        </g>
-      ) : null}
+      {view === "side" ? <SideHead skin={skin} skinShade={skinShade} hair={hair} hairPath={hairPath} iris={iris} person={person} /> : null}
       {look.hat && view !== "side" ? (
         <path
           fill={look.hat.color}
@@ -532,28 +529,32 @@ function SideHead({
   const tone = featureTone(skin, hair);
   return (
     <g>
-      <path fill={skin} d="M 124 158 C 120 174 126 192 136 198 L 156 198 C 160 178 158 160 152 148 Z" />
+      <path fill={skin} d="M 122 168 C 118 188 122 208 132 220 L 158 222 C 164 200 160 178 150 164 Z" />
       {hairPath ? <path fill={hair} d={hairPath} /> : null}
       {person.hair === "curls" ? <CurlKnots hair={hair} where="side" /> : null}
-      <path fill={skinShade} d="M 158 96 C 174 100 178 122 170 140 C 162 128 156 110 154 96 Z" />
+      <path fill={skin} d="M 156 96 C 176 100 184 122 174 142 C 164 152 150 144 148 124 C 146 106 148 96 156 96 Z" />
+      <path fill={skinShade} d="M 162 108 C 170 114 172 128 164 134 C 158 124 156 112 162 108 Z" />
       <path
         fill={skin}
-        d="M 108 44
-          C 128 28 158 36 166 66
-          C 174 96 166 128 152 146
-          C 142 160 126 166 112 160
-          C 102 156 98 146 102 136
-          C 94 128 90 120 96 114
-          C 84 108 80 96 94 82
-          C 102 72 100 54 108 44 Z"
+        d="M 132 54
+          C 176 26 214 42 220 88
+          C 224 130 202 164 172 176
+          Q 146 186 124 168
+          Q 114 156 118 144
+          Q 110 134 120 126
+          L 108 116
+          Q 94 106 106 94
+          L 122 76
+          Q 130 62 132 54 Z"
       />
-      <path d="M 90 78 Q 102 70 116 78" fill="none" stroke={tone.brow} strokeWidth={2.4} strokeLinecap="round" />
-      <ellipse cx={98} cy={94} rx={8} ry={6} fill="#f6f3ee" />
-      <ellipse cx={97} cy={94} rx={4.2} ry={4.2} fill={iris} />
-      <ellipse cx={97} cy={94} rx={2} ry={2} fill="#1c140f" />
-      <path d="M 90 90 Q 98 84 108 90" fill="none" stroke={tone.lid} strokeWidth={2} strokeLinecap="round" />
-      <path fill={tone.nose} d="M 92 92 C 78 98 80 112 94 114 C 98 106 98 98 92 92 Z" />
-      <path fill={tone.lip} d="M 94 120 C 88 124 90 132 100 130 C 98 124 96 120 94 120 Z" />
+      <ellipse cx={126} cy={172} rx={14} ry={5} fill="#1a120c" opacity={0.1} />
+      <path d="M 112 74 Q 122 68 132 76" fill="none" stroke={tone.brow} strokeWidth={2} strokeLinecap="round" />
+      <ellipse cx={120} cy={88} rx={7} ry={5} fill="#f6f3ee" />
+      <ellipse cx={118} cy={88} rx={3.6} ry={3.6} fill={iris} />
+      <ellipse cx={118} cy={88} rx={1.7} ry={1.7} fill="#1c140f" />
+      <path d="M 112 84 Q 120 80 128 85" fill="none" stroke={tone.lid} strokeWidth={1.6} strokeLinecap="round" />
+      <path fill={tone.nose} d="M 102 98 C 100 104 104 110 110 106 C 108 102 106 98 102 98 Z" />
+      <path fill={tone.lip} d="M 112 124 C 106 128 108 136 118 132 C 116 126 114 124 112 124 Z" />
       {person.beard !== "none" && person.beard !== "moustache" ? (
         <path
           fill={hair}
@@ -566,9 +567,9 @@ function SideHead({
       ) : null}
       {person.glasses !== "none" ? (
         <g fill="none" stroke={tone.frame} strokeWidth={2.4} strokeLinecap="round">
-          <circle cx={98} cy={94} r={10} />
-          <path d="M 90 96 L 84 104" />
-          <path d="M 108 92 C 124 88 146 98 164 106" />
+          <circle cx={120} cy={88} r={8} />
+          <path d="M 112 92 L 106 100" strokeWidth={1.4} />
+          <path d="M 128 86 Q 150 78 168 112" strokeWidth={1.4} />
         </g>
       ) : null}
     </g>
@@ -601,16 +602,15 @@ function SideBody({
       </g>
       <path fill={shoe} d={`M 116 ${boot ? 530 : 558} C 82 ${boot ? 548 : 572} 78 ${boot ? 578 : 598} 98 ${boot ? 588 : 606} L 150 602 C 158 584 148 ${boot ? 538 : 562} 136 ${boot ? 530 : 558} Z`} />
       <path fill={shade(shoe, 0.28)} d="M 98 596 L 148 592 L 146 604 L 100 606 Z" />
-      <path fill={cloth} d="M 114 164 C 82 186 76 236 92 280 C 100 320 98 344 110 358 L 168 362 C 186 300 190 210 174 180 C 162 160 140 152 126 158 Z" />
-      <path fill={shade(cloth, 0.12)} opacity={0.45} d="M 150 170 C 168 200 172 280 160 358 L 140 360 C 150 280 146 200 132 168 Z" />
-      <path fill={cloth} d="M 150 170 C 132 196 122 232 118 266 L 158 270 C 162 224 166 190 170 174 Z" />
-      <g transform="translate(0 258) scale(1 0.78) translate(0 -258)">
-      <path fill={skin} d="M 118 258 L 158 264 L 152 396 C 150 424 140 456 124 472 C 110 462 106 434 114 408 L 112 396 L 116 262 Z" />
-      <ellipse cx={136} cy={430} rx={16} ry={8} fill="#1a120c" opacity={0.08} />
+      <path fill={cloth} d="M 136 224 C 104 240 92 280 104 324 C 112 356 114 366 124 378 L 176 382 C 198 330 204 260 186 232 C 174 218 154 216 136 224 Z" />
+      <path fill={shade(cloth, 0.1)} opacity={0.4} d="M 160 228 C 184 250 190 310 176 380 L 150 382 C 164 310 158 250 146 226 Z" />
+      <path fill={cloth} d="M 176 230 C 160 256 152 286 148 318 L 170 322 C 176 286 184 256 188 232 Z" />
+      <path fill={shade(cloth, 0.22)} d="M 132 214 C 138 230 156 232 164 216 L 156 208 C 146 216 136 214 132 214 Z" />
+      <g transform="translate(0 312) scale(1 0.82) translate(0 -312)">
+      <path fill={skin} d="M 150 308 L 172 314 L 166 400 C 164 426 154 456 140 470 C 126 460 122 434 130 410 L 128 400 L 146 312 Z" />
+      <ellipse cx={156} cy={420} rx={14} ry={7} fill="#1a120c" opacity={0.08} />
       </g>
-      <path d="M 128 266 L 150 270" stroke={shade(cloth, 0.4)} strokeWidth={2.2} strokeLinecap="round" />
-      <path fill="none" stroke={shade(skin, 0.32)} strokeWidth={1.2} strokeLinecap="round" d="M 118 448 Q 117 458 120 466 M 124 446 Q 124 458 126 468 M 130 450 Q 129 458 128 464" />
-      {collar(cloth)}
+      <path d="M 148 316 L 170 320" stroke={shade(cloth, 0.4)} strokeWidth={2.2} strokeLinecap="round" />
       {open ? (
         <g data-open-item={open}>
           <path fill={top} d="M 112 180 L 100 360 L 118 362 L 124 200 Z" />
