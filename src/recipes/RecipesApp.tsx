@@ -3,6 +3,7 @@ import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
 import { bookChapter, chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
+import { sharePaprikaRecipe } from "./paprika";
 import { distinctSteps, shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
@@ -447,6 +448,18 @@ function RecipeView({
     }
   };
 
+  const sharePaprika = async () => {
+    setSharing(true);
+    try {
+      await sharePaprikaRecipe({ recipe, servings, imageUrl: photo });
+      setShareOpen(false);
+    } catch {
+      life.reportError("Could not make the Paprika file on this phone.");
+    } finally {
+      setSharing(false);
+    }
+  };
+
   return (
     <article className="recipe-view">
       <button type="button" className="back-btn" onClick={onBack}>
@@ -505,6 +518,9 @@ function RecipeView({
               </button>
               <button type="button" disabled={sharing} onClick={() => void share("png")}>
                 Image
+              </button>
+              <button type="button" disabled={sharing} onClick={() => void sharePaprika()}>
+                Paprika (.paprikarecipes)
               </button>
             </div>
           </div>

@@ -170,6 +170,23 @@ html[data-look="yard"][data-theme] .wine-stock button {
   appearance: none;
   -webkit-text-fill-color: currentColor;
 }
+/* The share sheet and the recipe actions sit on the dark page. Safari, including
+   an installed Home Screen app, paints button text with ButtonText unless the
+   fill is locked, and color-scheme keeps a gold primary label from flipping white. */
+html[data-look="yard"][data-theme] .sheet-list button,
+html[data-look="yard"][data-theme] .sheet-list button:hover,
+html[data-look="yard"][data-theme] .sheet-list button:focus-visible,
+html[data-look="yard"][data-theme] .sheet-list button:active,
+html[data-look="yard"][data-theme] .action-bar .btn,
+html[data-look="yard"][data-theme] .action-bar .btn:hover,
+html[data-look="yard"][data-theme] .action-bar .btn:focus-visible,
+html[data-look="yard"][data-theme] .action-bar .btn:active {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-text-fill-color: currentColor;
+  color-scheme: only light;
+  forced-color-adjust: none;
+}
 html[data-look="yard"][data-theme] .dock { background: #ff6a2a; border: 0; }
 html[data-look="yard"][data-theme] .dock button {
   color: #1a120c;
