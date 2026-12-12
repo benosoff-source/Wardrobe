@@ -49,6 +49,9 @@ export default defineConfig({
   ],
   test: {
     environment: "node",
+    // Shopping insights exceeds the 5s default on GitHub-hosted runners.
+    // 20s matches the slow outfit and generate cases.
+    testTimeout: 20000,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "danielle/src/**/*.test.ts"],
   },
 });
