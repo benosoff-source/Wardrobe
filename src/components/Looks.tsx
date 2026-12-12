@@ -68,6 +68,7 @@ export function SavesProvider({
   profile,
   current,
   describe,
+  initialName = "",
   onSave,
   onLoad,
   onDelete,
@@ -78,6 +79,8 @@ export function SavesProvider({
   profile: SavedLook["profile"];
   current: SavedLook;
   describe: (look: SavedLook) => LookDetail;
+  /** Name offered when saving a new outfit. The builder leaves this blank. */
+  initialName?: string;
   onSave: (look: SavedLook) => void;
   onLoad: (look: SavedLook) => void;
   onDelete: (id: string) => void;
@@ -109,7 +112,7 @@ export function SavesProvider({
 
   const requestSave = () => {
     setEditing(null);
-    if (!open || editing) setName("");
+    if (!open || editing) setName(initialName);
     setOpen(true);
   };
 
