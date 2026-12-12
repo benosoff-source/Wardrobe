@@ -114,15 +114,59 @@ html[data-look="yard"][data-theme] .day-jump button[aria-pressed="true"] {
   -webkit-text-fill-color: #ff6a2a;
 }
 html[data-look="yard"][data-theme] .tabs { background: transparent; }
-html[data-look="yard"][data-theme] .tabs button {
+/* Build, Generate, Colours, and Shop sit on the bottle-green page. #1a120c is
+   the ink for the orange band, so it disappears here; chalk is the page ink.
+   The selected tab keeps the dock's black pill and orange label. The category
+   buttons on Generate use the same pair.
+   iOS Safari, including an installed Home Screen app, paints <button> text
+   with the light-scheme ButtonText colour (near-black) unless
+   -webkit-text-fill-color is set as well. color-scheme: only light and
+   forced-color-adjust: none keep that near-black pill from being replaced
+   with white, the same treatment as the cloth swatches. */
+html[data-look="yard"][data-theme] .tabs button,
+html[data-look="yard"][data-theme] .segment.generate-cats button {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: transparent;
+  color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
+  color-scheme: only light;
+  forced-color-adjust: none;
+}
+html[data-look="yard"][data-theme] .tabs button:hover,
+html[data-look="yard"][data-theme] .tabs button:focus-visible,
+html[data-look="yard"][data-theme] .tabs button:active,
+html[data-look="yard"][data-theme] .segment.generate-cats button:hover,
+html[data-look="yard"][data-theme] .segment.generate-cats button:focus-visible,
+html[data-look="yard"][data-theme] .segment.generate-cats button:active {
   color: #f4f0e6;
   -webkit-text-fill-color: #f4f0e6;
 }
-html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"] {
-  background: #1a120c;
+html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"],
+html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"]:hover,
+html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"]:focus-visible,
+html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"]:active,
+html[data-look="yard"][data-theme] .segment.generate-cats button[aria-pressed="true"],
+html[data-look="yard"][data-theme] .segment.generate-cats button[aria-pressed="true"]:hover,
+html[data-look="yard"][data-theme] .segment.generate-cats button[aria-pressed="true"]:focus-visible,
+html[data-look="yard"][data-theme] .segment.generate-cats button[aria-pressed="true"]:active {
+  background-color: #1a120c;
   color: #ff6a2a;
   -webkit-text-fill-color: #ff6a2a;
   box-shadow: none;
+}
+/* Sibling tab controls already use chalk, muted chalk, or black-on-orange.
+   The text fill locks those colours against the same Safari button colour. */
+html[data-look="yard"][data-theme] .segment button,
+html[data-look="yard"][data-theme] .recipe-nav button,
+html[data-look="yard"][data-theme] .filter-chip,
+html[data-look="yard"][data-theme] .layout-toggle button,
+html[data-look="yard"][data-theme] .who button,
+html[data-look="yard"][data-theme] .dock button,
+html[data-look="yard"][data-theme] .theme-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-text-fill-color: currentColor;
 }
 html[data-look="yard"][data-theme] .dock { background: #ff6a2a; border: 0; }
 html[data-look="yard"][data-theme] .dock button {
@@ -135,23 +179,21 @@ html[data-look="yard"][data-theme] .dock button[aria-current="page"] {
   -webkit-text-fill-color: #ff6a2a;
   box-shadow: none;
 }
-html[data-look="yard"][data-theme] .generate-cats button {
-  color: #f4f0e6;
-  -webkit-text-fill-color: #f4f0e6;
-}
-html[data-look="yard"][data-theme] .generate-cats button[aria-pressed="true"] {
-  background: #1a120c;
-  color: #ff6a2a;
-  -webkit-text-fill-color: #ff6a2a;
-  box-shadow: none;
-}
-html[data-look="yard"][data-theme] .generate-again {
+html[data-look="yard"][data-theme] .generate-again,
+html[data-look="yard"][data-theme] .generate-again:hover,
+html[data-look="yard"][data-theme] .generate-again:focus-visible,
+html[data-look="yard"][data-theme] .generate-again:active {
   background: #1a120c;
   color: #ff6a2a;
   -webkit-text-fill-color: #ff6a2a;
   border-color: #1a120c;
+  color-scheme: only light;
+  forced-color-adjust: none;
 }
-html[data-look="yard"][data-theme] .generate-tweak {
+html[data-look="yard"][data-theme] .generate-tweak,
+html[data-look="yard"][data-theme] .generate-tweak:hover,
+html[data-look="yard"][data-theme] .generate-tweak:focus-visible,
+html[data-look="yard"][data-theme] .generate-tweak:active {
   background: transparent;
   color: #f4f0e6;
   -webkit-text-fill-color: #f4f0e6;
