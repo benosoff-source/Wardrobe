@@ -163,7 +163,9 @@ html[data-look="yard"][data-theme] .filter-chip,
 html[data-look="yard"][data-theme] .layout-toggle button,
 html[data-look="yard"][data-theme] .who button,
 html[data-look="yard"][data-theme] .dock button,
-html[data-look="yard"][data-theme] .theme-btn {
+html[data-look="yard"][data-theme] .theme-btn,
+html[data-look="yard"][data-theme] .wine-main,
+html[data-look="yard"][data-theme] .wine-stock button {
   -webkit-appearance: none;
   appearance: none;
   -webkit-text-fill-color: currentColor;

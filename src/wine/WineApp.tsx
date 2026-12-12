@@ -121,36 +121,39 @@ export function WineApp() {
             <ul className="wine-list">
               {shown.map((wine) => {
                 const src = labelImage(wine, life.images);
+                const meta = metaLine(wine);
                 return (
                   <li key={wine.id} className="wine-row">
-                    <div className="wine-body">
-                      {src ? <img className="wine-label" src={src} alt="" /> : null}
-                      <div className="wine-copy">
-                        <button type="button" className="wine-main" onClick={() => setOpenId(wine.id)}>
-                          <span>{wine.name}</span>
-                          <span className="wine-price">{priceLabel(wine)}</span>
+                    <button type="button" className="wine-main" onClick={() => setOpenId(wine.id)}>
+                      <span className="wine-thumb" data-colour={wine.colour ?? "none"}>
+                        {src ? <img src={src} alt="" /> : null}
+                      </span>
+                      <span className="wine-copy">
+                        <span className="wine-name">{wine.name}</span>
+                        {meta ? <span className="wine-meta">{meta}</span> : null}
+                        {wine.location ? <span className="wine-place">{wine.location}</span> : null}
+                      </span>
+                    </button>
+                    <div className="wine-side">
+                      <span className="wine-price">{priceLabel(wine)}</span>
+                      <div className="wine-stock">
+                        <button
+                          type="button"
+                          disabled={wine.bottles === 0}
+                          aria-label={`Open one bottle of ${wine.name}`}
+                          onClick={() => adjust(wine.id, -1)}
+                        >
+                          −
                         </button>
-                        <p className="wine-meta">{metaLine(wine)}</p>
-                        {wine.location ? <p className="wine-place">{wine.location}</p> : null}
-                        <div className="wine-stock">
-                          <span>{bottleLabel(wine.bottles)}</span>
-                          <button
-                            type="button"
-                            disabled={wine.bottles === 0}
-                            aria-label={`Open one bottle of ${wine.name}`}
-                            onClick={() => adjust(wine.id, -1)}
-                          >
-                            Open
-                          </button>
-                          <button
-                            type="button"
-                            className="wine-add"
-                            aria-label={`Add one bottle of ${wine.name}`}
-                            onClick={() => adjust(wine.id, 1)}
-                          >
-                            +1
-                          </button>
-                        </div>
+                        <span className="wine-count">{wine.bottles}</span>
+                        <button
+                          type="button"
+                          className="wine-add"
+                          aria-label={`Add one bottle of ${wine.name}`}
+                          onClick={() => adjust(wine.id, 1)}
+                        >
+                          +
+                        </button>
                       </div>
                     </div>
                   </li>
@@ -206,7 +209,7 @@ function FilterChip({ label, pressed, onClick }: { label: string; pressed: boole
 }
 
 function metaLine(wine: Wine): string {
-  const parts = [wine.colour ? colourLabel(wine.colour) : "", wine.grape].filter(Boolean);
+  const parts = [wine.colour ? colourLabel(wine.colour) : "", wine.producer, wine.grape].filter(Boolean);
   return parts.join(" · ");
 }
 
