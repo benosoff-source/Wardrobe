@@ -98,16 +98,94 @@ html[data-look="yard"][data-theme] .header {
   border-bottom: 0;
 }
 html[data-look="yard"][data-theme] .brand,
-html[data-look="yard"][data-theme] .day-jump button { color: #1a120c; }
-html[data-look="yard"][data-theme] .theme-btn { background: #1a120c; color: #ff6a2a; }
+html[data-look="yard"][data-theme] .day-jump button {
+  color: #1a120c;
+  -webkit-text-fill-color: #1a120c;
+}
+html[data-look="yard"][data-theme] .theme-btn {
+  background: #1a120c;
+  color: #ff6a2a;
+  -webkit-text-fill-color: #ff6a2a;
+}
 html[data-look="yard"][data-theme] .day-jump button { border-color: #1a120c; background: transparent; }
-html[data-look="yard"][data-theme] .day-jump button[aria-pressed="true"] { background: #1a120c; color: #ff6a2a; }
+html[data-look="yard"][data-theme] .day-jump button[aria-pressed="true"] {
+  background: #1a120c;
+  color: #ff6a2a;
+  -webkit-text-fill-color: #ff6a2a;
+}
 html[data-look="yard"][data-theme] .tabs { background: transparent; }
-html[data-look="yard"][data-theme] .tabs button { color: #1a120c; }
-html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"] { background: #1a120c; color: #ff6a2a; box-shadow: none; }
+html[data-look="yard"][data-theme] .tabs button {
+  color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
+}
+html[data-look="yard"][data-theme] .tabs button[aria-pressed="true"] {
+  background: #1a120c;
+  color: #ff6a2a;
+  -webkit-text-fill-color: #ff6a2a;
+  box-shadow: none;
+}
 html[data-look="yard"][data-theme] .dock { background: #ff6a2a; border: 0; }
-html[data-look="yard"][data-theme] .dock button { color: #1a120c; }
-html[data-look="yard"][data-theme] .dock button[aria-current="page"] { background: #1a120c; color: #ff6a2a; box-shadow: none; }
+html[data-look="yard"][data-theme] .dock button {
+  color: #1a120c;
+  -webkit-text-fill-color: #1a120c;
+}
+html[data-look="yard"][data-theme] .dock button[aria-current="page"] {
+  background: #1a120c;
+  color: #ff6a2a;
+  -webkit-text-fill-color: #ff6a2a;
+  box-shadow: none;
+}
+html[data-look="yard"][data-theme] .generate-cats button {
+  color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
+}
+html[data-look="yard"][data-theme] .generate-cats button[aria-pressed="true"] {
+  background: #1a120c;
+  color: #ff6a2a;
+  -webkit-text-fill-color: #ff6a2a;
+  box-shadow: none;
+}
+html[data-look="yard"][data-theme] .generate-again {
+  background: #1a120c;
+  color: #ff6a2a;
+  -webkit-text-fill-color: #ff6a2a;
+  border-color: #1a120c;
+}
+html[data-look="yard"][data-theme] .generate-tweak {
+  background: transparent;
+  color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
+  border-color: #f4f0e6;
+}
+html[data-look="yard"][data-theme] .generate .btn-primary {
+  color: #1a120c;
+  -webkit-text-fill-color: #1a120c;
+}
+html[data-look="yard"][data-theme] .generate .step-title,
+html[data-look="yard"][data-theme] .generate .cell p {
+  color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
+}
+html[data-look="yard"][data-theme] .generate .cell p.slot {
+  color: #d5ccb8;
+  -webkit-text-fill-color: #d5ccb8;
+}
+html[data-look="yard"][data-theme] .generate .error-toast,
+html[data-look="yard"][data-theme] .generate .error-toast p,
+html[data-look="yard"][data-theme] .generate .error-toast button {
+  color: #1a120c;
+  -webkit-text-fill-color: #1a120c;
+}
+html[data-look="yard"][data-theme] .generate .field span,
+html[data-look="yard"][data-theme] .generate .field input::placeholder {
+  color: #d5ccb8;
+  -webkit-text-fill-color: #d5ccb8;
+  opacity: 1;
+}
+html[data-look="yard"][data-theme] .generate .field input {
+  color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
+}
 html[data-look="yard"][data-theme] .tile,
 html[data-look="yard"][data-theme] .outfit-tile,
 html[data-look="yard"][data-theme] .shop-row,
@@ -128,6 +206,7 @@ html[data-look="yard"][data-theme][data-section="recipes"] .dock {
 html[data-look="yard"][data-theme][data-section="recipes"] .theme-btn,
 html[data-look="yard"][data-theme][data-section="recipes"] .dock button[aria-current="page"] {
   color: #f0c14b;
+  -webkit-text-fill-color: #f0c14b;
 }
 
 html[data-look="yard"][data-theme][data-section="budget"] {
@@ -144,6 +223,7 @@ html[data-look="yard"][data-theme][data-section="budget"] .dock {
 html[data-look="yard"][data-theme][data-section="budget"] .theme-btn,
 html[data-look="yard"][data-theme][data-section="budget"] .dock button[aria-current="page"] {
   color: #8eb6ff;
+  -webkit-text-fill-color: #8eb6ff;
 }
 
 /* Wine is a deep burgundy band with chalk type, so the header stays readable and is not the rejected pink. */
@@ -168,12 +248,15 @@ html[data-look="yard"][data-theme][data-section="wine"] .dock {
 html[data-look="yard"][data-theme][data-section="wine"] .brand,
 html[data-look="yard"][data-theme][data-section="wine"] .dock button {
   color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
 }
 html[data-look="yard"][data-theme][data-section="wine"] .theme-btn {
   background: #f4f0e6;
   color: #6b1d33;
+  -webkit-text-fill-color: #6b1d33;
 }
 html[data-look="yard"][data-theme][data-section="wine"] .dock button[aria-current="page"] {
   background: #f4f0e6;
   color: #6b1d33;
+  -webkit-text-fill-color: #6b1d33;
 }
