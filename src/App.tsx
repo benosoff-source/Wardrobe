@@ -12,8 +12,10 @@ import {
   TROUSERS,
 } from "./data/wardrobe";
 import { Builder } from "./components/Builder";
+import { Generator } from "./components/Generator";
 import { Guide } from "./components/Guide";
 import { Shop } from "./components/Shop";
+import type { SavedLook } from "./life/looks";
 import { Swatch } from "./components/Swatch";
 import { LifeProvider, useLife } from "./life/Life";
 import { UpdateToast } from "./update/UpdateToast";
@@ -125,12 +127,16 @@ function Home() {
 }
 
 function Outfits({ theme }: { theme: "light" | "dark" }) {
-  const [tab, setTab] = useState<"build" | "guide" | "shop">("build");
+  const [tab, setTab] = useState<"build" | "generate" | "guide" | "shop">("build");
+  const [incoming, setIncoming] = useState<SavedLook | null>(null);
   return (
     <>
       <nav className="tabs outfits-tabs" aria-label="Outfits">
         <button type="button" aria-pressed={tab === "build"} onClick={() => setTab("build")}>
           Build
+        </button>
+        <button type="button" aria-pressed={tab === "generate"} onClick={() => setTab("generate")}>
+          Generate
         </button>
         <button type="button" aria-pressed={tab === "guide"} onClick={() => setTab("guide")}>
           Colours
@@ -139,7 +145,20 @@ function Outfits({ theme }: { theme: "light" | "dark" }) {
           Shop
         </button>
       </nav>
-      {tab === "build" ? <Builder /> : tab === "guide" ? <Guide theme={theme} /> : <Shop />}
+      {tab === "build" ? (
+        <Builder incoming={incoming} />
+      ) : tab === "generate" ? (
+        <Generator
+          onTweak={(look) => {
+            setIncoming(look);
+            setTab("build");
+          }}
+        />
+      ) : tab === "guide" ? (
+        <Guide theme={theme} />
+      ) : (
+        <Shop />
+      )}
     </>
   );
 }
