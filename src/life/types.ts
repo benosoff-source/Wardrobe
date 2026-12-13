@@ -77,6 +77,7 @@ export type PartyTask = {
   /** 24h "HH:MM", mainly for the day itself. */
   time: string;
   text: string;
+  /** Set from the recipe when the schedule is built. Empty when the step has no recipe. */
   recipeId: string;
   done: boolean;
 };

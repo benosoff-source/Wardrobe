@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
@@ -14,11 +14,13 @@ import {
   dayLabel,
   describeItem,
   isoDate,
+  linkedRecipeId,
   mondayOf,
   shopFromParty,
   shopFromPlan,
   weekDates,
 } from "../life/plan";
+import { PlanStep } from "./PlanStep";
 import {
   newId,
   type MealSlot,
@@ -41,6 +43,24 @@ type Screen =
 const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+function scrollContainer(): HTMLElement | null {
+  const frame = document.querySelector("main.frame");
+  if (!(frame instanceof HTMLElement)) return null;
+  const overflow = getComputedStyle(frame).overflowY;
+  return overflow === "auto" || overflow === "scroll" ? frame : null;
+}
+
+function readScroll(): number {
+  const frame = scrollContainer();
+  return frame ? frame.scrollTop : window.scrollY;
+}
+
+function writeScroll(y: number) {
+  const frame = scrollContainer();
+  if (frame) frame.scrollTop = y;
+  else window.scrollTo(0, y);
+}
+
 function useWideLayout(): boolean {
   const query = "(min-width: 1024px)";
   const [wide, setWide] = useState(() => window.matchMedia(query).matches);
@@ -57,21 +77,50 @@ export function RecipesApp() {
   const life = useLife();
   const wide = useWideLayout();
   const [screen, setScreen] = useState<Screen>({ name: "library" });
+  const pendingScroll = useRef<number | null>(null);
 
   useEffect(() => {
     if (!history.state?.recipesView) history.replaceState({ recipesView: "library" }, "");
     const onPop = (event: PopStateEvent) => {
-      const state = event.state as { recipesView?: string; id?: string } | null;
+      const state = event.state as { recipesView?: string; id?: string; scroll?: number } | null;
       if (state?.recipesView === "recipe" && state.id) setScreen({ name: "recipe", id: state.id });
       else if (state?.recipesView === "cook" && state.id) setScreen({ name: "cook", id: state.id });
       else if (state?.recipesView === "edit") setScreen({ name: "edit", id: state.id ?? null });
-      else setScreen({ name: "library" });
+      else if (state?.recipesView === "party" && state.id) {
+        pendingScroll.current = typeof state.scroll === "number" ? state.scroll : null;
+        setScreen({ name: "party", id: state.id });
+      } else setScreen({ name: "library" });
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const openRecipe = (id: string) => {
+  useLayoutEffect(() => {
+    if (screen.name === "party" && pendingScroll.current != null) {
+      const y = pendingScroll.current;
+      writeScroll(y);
+      const frame = requestAnimationFrame(() => {
+        writeScroll(y);
+        pendingScroll.current = null;
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    if (screen.name === "recipe") {
+      writeScroll(0);
+      const frame = requestAnimationFrame(() => writeScroll(0));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [screen]);
+
+  const openRecipe = (id: string, fromPartyId?: string) => {
+    if (fromPartyId) {
+      const scroll = readScroll();
+      const state = history.state as { recipesView?: string; id?: string } | null;
+      const entry = { recipesView: "party", id: fromPartyId, scroll };
+      // The party view itself is not on the stack until a step opens a recipe.
+      if (state?.recipesView === "party" && state.id === fromPartyId) history.replaceState(entry, "");
+      else history.pushState(entry, "");
+    }
     history.pushState({ recipesView: "recipe", id }, "");
     setScreen({ name: "recipe", id });
   };
@@ -146,7 +195,9 @@ export function RecipesApp() {
       {screen.name === "calendar" ? <MonthCalendar onOpen={openRecipe} /> : null}
       {screen.name === "shop" ? <ShopList /> : null}
       {screen.name === "parties" ? <PartyList onOpen={(id) => setScreen({ name: "party", id })} /> : null}
-      {screen.name === "party" ? <PartyDetail id={screen.id} onBack={() => setScreen({ name: "parties" })} /> : null}
+      {screen.name === "party" ? (
+        <PartyDetail id={screen.id} onBack={() => setScreen({ name: "parties" })} onOpenRecipe={(recipeId) => openRecipe(recipeId, screen.id)} />
+      ) : null}
     </div>
   );
 }
@@ -1372,7 +1423,7 @@ function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => v
   );
 }
 
-function PartyDetail({ id, onBack }: { id: string; onBack: () => void }) {
+function PartyDetail({ id, onBack, onOpenRecipe }: { id: string; onBack: () => void; onOpenRecipe: (recipeId: string) => void }) {
   const life = useLife();
   const party = life.parties.find((item) => item.id === id);
   const [notes, setNotes] = useState(party?.notes ?? "");
@@ -1418,35 +1469,24 @@ function PartyDetail({ id, onBack }: { id: string; onBack: () => void }) {
             {party.tasks
               .filter((task) => task.dayOffset === offset)
               .map((task) => (
-                <li key={task.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={task.done}
-                      onChange={() =>
-                        save({
-                          ...party,
-                          tasks: party.tasks.map((item) => (item.id === task.id ? { ...item, done: !item.done } : item)),
-                        })
-                      }
-                    />
-                    <span>
-                      {task.time ? `${task.time} · ` : ""}
-                      <input
-                        className="inline-edit"
-                        defaultValue={task.text}
-                        aria-label="Task"
-                        onBlur={(event) => {
-                          if (event.target.value === task.text) return;
-                          save({
-                            ...party,
-                            tasks: party.tasks.map((item) => (item.id === task.id ? { ...item, text: event.target.value } : item)),
-                          });
-                        }}
-                      />
-                    </span>
-                  </label>
-                </li>
+                <PlanStep
+                  key={task.id}
+                  task={task}
+                  recipeId={linkedRecipeId(task, life.recipes)}
+                  onOpen={onOpenRecipe}
+                  onToggle={() =>
+                    save({
+                      ...party,
+                      tasks: party.tasks.map((item) => (item.id === task.id ? { ...item, done: !item.done } : item)),
+                    })
+                  }
+                  onText={(text) =>
+                    save({
+                      ...party,
+                      tasks: party.tasks.map((item) => (item.id === task.id ? { ...item, text } : item)),
+                    })
+                  }
+                />
               ))}
           </ul>
         </section>

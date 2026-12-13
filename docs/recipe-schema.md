@@ -76,7 +76,7 @@ calendar.json
 
 `shopping.json` is the ticked list. The app rebuilds it from the current week and keeps ticks when the ingredient and unit still match.
 
-`parties/<id>.json` holds the date, `serveTime` (`HH:MM`), guests, menu (`recipeId` and `servings`), notes, generated tasks and a shopping list. Tasks can be edited after they are generated. `menuFile` is optional. When it is a path such as `parties/attachments/<id>.pdf`, that PDF is the menu. When it is `""`, the app builds the menu from the recipes. A missing `menuFile` does the same, except Christmas lunch 2026, which uses `parties/attachments/christmas-lunch-2026-menus.pdf`.
+`parties/<id>.json` holds the date, `serveTime` (`HH:MM`), guests, menu (`recipeId` and `servings`), notes, generated tasks and a shopping list. Tasks can be edited after they are generated. Each task stores `recipeId` from the recipe it was generated from. An empty `recipeId` is a loose step, including one whose text says "(no recipe)". A task written before that field existed still opens a recipe only when its text starts with that recipe's exact name and then ": ". `menuFile` is optional. When it is a path such as `parties/attachments/<id>.pdf`, that PDF is the menu. When it is `""`, the app builds the menu from the recipes. A missing `menuFile` does the same, except Christmas lunch 2026, which uses `parties/attachments/christmas-lunch-2026-menus.pdf`.
 
 `looks.json` is `{ schema, updatedAt, looks }`. Each look has `profile` (`ben` or `grace`), `kind` (`dated` or `kept`), an optional `date`, a name, and the chosen item ids. Dated looks can be added to a calendar at 07:00 Europe/London.
 

@@ -44,7 +44,9 @@ describe("plans", () => {
     const brine = tasks.find((task) => task.text.includes("Brine"));
     const roast = tasks.find((task) => task.text.includes("Roast"));
     expect(brine?.dayOffset).toBe(-3);
+    expect(brine?.recipeId).toBe(recipe.id);
     expect(roast?.dayOffset).toBe(0);
+    expect(roast?.recipeId).toBe(recipe.id);
     expect(roast?.time).toBe("18:30");
   });
 

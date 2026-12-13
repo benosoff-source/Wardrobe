@@ -124,6 +124,38 @@ export function buildSchedule(recipes: Recipe[], serveTime: string): PartyTask[]
   return [...tasks, ...dayOf].sort((a, b) => a.dayOffset - b.dayOffset || a.time.localeCompare(b.time));
 }
 
+/** A parenthetical the plan uses when a step was never tied to a recipe. */
+const UNLINKED_STEP = /\(no recipe\b[^)]*\)/i;
+
+/**
+ * The recipe a plan step should open.
+ * A stored recipe id wins when that recipe is still in the library.
+ * Older steps that only have text match when the text starts with one recipe's
+ * exact name and ": ". A "(no recipe)" note never matches by name.
+ */
+export function linkedRecipeId(
+  task: { recipeId?: string | null; text: string },
+  recipes: ReadonlyArray<Pick<Recipe, "id" | "name">>,
+): string | null {
+  const stored = (task.recipeId ?? "").trim();
+  if (stored) return recipes.some((recipe) => recipe.id === stored) ? stored : null;
+  if (UNLINKED_STEP.test(task.text)) return null;
+  const text = task.text.normalize("NFC").trim();
+  let match: { id: string; length: number } | null = null;
+  let ambiguous = false;
+  for (const recipe of recipes) {
+    const name = recipe.name.normalize("NFC").trim();
+    if (!name || !text.startsWith(`${name}: `)) continue;
+    if (!match || name.length > match.length) {
+      match = { id: recipe.id, length: name.length };
+      ambiguous = false;
+    } else if (name.length === match.length && recipe.id !== match.id) {
+      ambiguous = true;
+    }
+  }
+  return match && !ambiguous ? match.id : null;
+}
+
 function ingredientKey(item: Ingredient | ShopItem): string {
   return `${item.item.trim().toLowerCase()}|${item.unit}`;
 }

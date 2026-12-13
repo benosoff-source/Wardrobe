@@ -36,7 +36,10 @@ html[data-look] .wine-row,
 html[data-look] .wine-label,
 html[data-look] .wine-stock button,
 html[data-look] .wine-sheet,
-html[data-look] .wine-total {
+html[data-look] .wine-total,
+html[data-look] .plan-step-open,
+html[data-look] .plan-step-edit,
+html[data-look] .plan-step-input {
   border-radius: 0;
   box-shadow: none;
 }
@@ -165,7 +168,9 @@ html[data-look="yard"][data-theme] .who button,
 html[data-look="yard"][data-theme] .dock button,
 html[data-look="yard"][data-theme] .theme-btn,
 html[data-look="yard"][data-theme] .wine-main,
-html[data-look="yard"][data-theme] .wine-stock button {
+html[data-look="yard"][data-theme] .wine-stock button,
+html[data-look="yard"][data-theme] .plan-step-open,
+html[data-look="yard"][data-theme] .plan-step-edit {
   -webkit-appearance: none;
   appearance: none;
   -webkit-text-fill-color: currentColor;
@@ -268,6 +273,11 @@ html[data-look="yard"][data-theme][data-section="recipes"] .theme-btn,
 html[data-look="yard"][data-theme][data-section="recipes"] .dock button[aria-current="page"] {
   color: #f0c14b;
   -webkit-text-fill-color: #f0c14b;
+}
+html[data-look="yard"][data-theme][data-section="recipes"] .plan-step-input {
+  color: #f4f0e6;
+  -webkit-text-fill-color: #f4f0e6;
+  background-color: #3b3320;
 }
 
 html[data-look="yard"][data-theme][data-section="budget"] {

@@ -1502,6 +1502,117 @@ h3 {
   cursor: pointer;
 }
 .tick-list small { display: block; color: var(--faint); }
+.tick-list li.plan-step {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: 2px 4px;
+  padding: 2px 0;
+}
+.tick-list li.plan-step .plan-step-check {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 12px 0 0;
+  cursor: pointer;
+}
+.plan-step-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--brass);
+}
+.tick-list li.plan-step .plan-step-open,
+.tick-list li.plan-step .plan-step-static,
+.tick-list li.plan-step .plan-step-input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+}
+.tick-list li.plan-step .plan-step-open,
+.tick-list li.plan-step .plan-step-static {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 8px;
+  min-height: 44px;
+  padding: 10px 4px;
+}
+.tick-list button.plan-step-open {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-text-fill-color: currentColor;
+  touch-action: manipulation;
+}
+.tick-list button.plan-step-open:active {
+  background: var(--brass-soft);
+}
+.plan-step-static {
+  cursor: default;
+  color: var(--ink);
+}
+.plan-step-time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-fill-color: currentColor;
+}
+.plan-step-copy {
+  flex: 1 1 8rem;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.plan-step-chevron {
+  flex: none;
+  margin-left: auto;
+  margin-top: 2px;
+  color: var(--brass);
+}
+.tick-list button.plan-step-edit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-text-fill-color: currentColor;
+  touch-action: manipulation;
+}
+.tick-list button.plan-step-edit:active {
+  background: var(--soft);
+  color: var(--ink);
+}
+.plan-step-edit-gap { width: 44px; }
+.tick-list li.plan-step .plan-step-input {
+  display: block;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  caret-color: var(--ink);
+  resize: none;
+  overflow: hidden;
+  -webkit-text-fill-color: currentColor;
+}
 .method { margin: 0 0 16px; padding-left: 1.2rem; }
 .method li { margin: 8px 0; }
 
