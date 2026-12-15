@@ -19,6 +19,7 @@ import {
   type WineLocation,
   type WineSort,
 } from "./cellar";
+import { WineLog } from "../health/WineLog";
 import "./wine.css";
 
 type Sheet = { title: string; detail: string };
@@ -31,6 +32,7 @@ export function WineApp() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [editing, setEditing] = useState(false);
+  const [logging, setLogging] = useState<string | null>(null);
   const cellarRef = useRef(life.cellar);
   cellarRef.current = life.cellar;
   const wines = life.cellar.wines;
@@ -78,6 +80,7 @@ export function WineApp() {
           }}
           onProducer={() => setSheet({ title: open.producer, detail: open.producerDetail })}
           onGrape={() => setSheet({ title: open.grape, detail: open.grapeDetail })}
+          onLog={() => setLogging(open.id)}
         />
       ) : (
         <>
@@ -181,6 +184,7 @@ export function WineApp() {
           </div>
         </div>
       ) : null}
+      {logging ? <WineLog wineId={logging} onClose={() => setLogging(null)} /> : null}
     </section>
   );
 }
@@ -227,6 +231,7 @@ function WineDetail({
   onSave,
   onProducer,
   onGrape,
+  onLog,
 }: {
   wine: Wine;
   label: string;
@@ -237,6 +242,7 @@ function WineDetail({
   onSave: (wine: Wine) => Promise<void>;
   onProducer: () => void;
   onGrape: () => void;
+  onLog: () => void;
 }) {
   return (
     <div className="wine-detail" data-screen="wine-detail">
@@ -287,9 +293,14 @@ function WineDetail({
               <p className="wine-notes">Not recorded.</p>
             )}
           </div>
-          <button type="button" className="btn btn-quiet" onClick={onEdit}>
-            Edit
-          </button>
+          <div className="action-bar">
+            <button type="button" className="btn btn-primary" onClick={onLog}>
+              Log a glass
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={onEdit}>
+              Edit
+            </button>
+          </div>
         </>
       )}
     </div>

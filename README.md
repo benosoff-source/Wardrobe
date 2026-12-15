@@ -18,6 +18,10 @@ npm run dev
 
 The dev server uses the `/Wardrobe/` base path, same as the published site.
 
+## Health
+
+The Health tab tracks calories for weight loss. Personal logs stay in the private `life-data` repository under `health/<person>/`. The files an assistant writes are described in `docs/health-data.md`.
+
 ## Pages
 
 Pushes to `main` run `.github/workflows/pages.yml`, which builds and deploys with GitHub Actions.

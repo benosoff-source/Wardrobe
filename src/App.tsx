@@ -20,6 +20,7 @@ import { Swatch } from "./components/Swatch";
 import { LifeProvider, useLife } from "./life/Life";
 import { UpdateToast } from "./update/UpdateToast";
 import { Settings } from "./life/Settings";
+import { HealthApp } from "./health/HealthApp";
 import { RecipesApp } from "./recipes/RecipesApp";
 import { WineApp } from "./wine/WineApp";
 import { useTheme } from "./useTheme";
@@ -37,22 +38,29 @@ function SwatchProof() {
   );
 }
 
-type Section = "outfits" | "recipes" | "wine" | "budget" | "settings";
+type Section = "outfits" | "recipes" | "wine" | "budget" | "health" | "settings";
+
+function initialSection(locked: boolean): Section {
+  if (locked) return "health";
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  if (tab === "recipes" || tab === "wine" || tab === "budget" || tab === "health" || tab === "settings" || tab === "outfits") return tab;
+  return "outfits";
+}
 
 export function App() {
   const proof = new URLSearchParams(window.location.search).has("swatches");
   if (proof) return <SwatchProof />;
   return (
     <LifeProvider>
-      <Home />
+      <Home locked={import.meta.env.VITE_SURFACE === "health"} />
     </LifeProvider>
   );
 }
 
-function Home() {
+function Home({ locked }: { locked: boolean }) {
   const { theme, toggle } = useTheme();
   const life = useLife();
-  const [section, setSection] = useState<Section>("outfits");
+  const [section, setSection] = useState<Section>(() => initialSection(locked));
 
   useEffect(() => {
     document.documentElement.dataset.section = section === "settings" ? "outfits" : section;
@@ -61,8 +69,13 @@ function Home() {
   return (
     <>
       <header className="header">
-        <p className="brand">Home</p>
-        <button type="button" className="theme-btn" aria-label="Settings" onClick={() => setSection("settings")}>
+        <p className="brand">{locked ? "Health" : "Home"}</p>
+        <button
+          type="button"
+          className="theme-btn"
+          aria-label="Settings"
+          onClick={() => setSection((current) => (locked && current === "settings" ? "health" : "settings"))}
+        >
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
             <path d="M12 3.5 V6 M12 18 V20.5 M3.5 12 H6 M18 12 H20.5 M6 6 L7.7 7.7 M16.3 16.3 L18 18 M18 6 L16.3 7.7 M7.7 16.3 L6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -95,10 +108,13 @@ function Home() {
           <WineApp />
         ) : section === "budget" ? (
           <Budget />
+        ) : section === "health" ? (
+          <HealthApp />
         ) : (
           <Settings />
         )}
       </main>
+      {locked ? null : (
       <nav className="dock" aria-label="Sections">
         {(
           [
@@ -106,6 +122,7 @@ function Home() {
             ["recipes", "Recipes"],
             ["wine", "Wine"],
             ["budget", "Budget"],
+            ["health", "Health"],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
@@ -113,6 +130,7 @@ function Home() {
           </button>
         ))}
       </nav>
+      )}
       <UpdateToast />
       {life.detail ? (
         <div className="error-toast" role="alert">

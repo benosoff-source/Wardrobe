@@ -17,6 +17,9 @@ import { wardrobeOwner } from "./owner";
 import { withMenuFile } from "./menu";
 import { emptyHousehold, parseHousehold, BUDGET_PATH, type Household } from "../budget/money";
 import { CELLAR_PATH, emptyCellar, labelPaths, parseCellar, serializeCellar, type Cellar } from "../wine/cellar";
+import { londonNow } from "../health/dates";
+import { healthPaths } from "../health/paths";
+import { previewDocuments, previewRequested } from "../health/preview";
 import { mondayOf } from "./plan";
 
 const TOKEN_KEY = "life-github-token";
@@ -56,6 +59,8 @@ type LifeValue = {
   openAttachment: (path: string) => Promise<string | null>;
   saveHousehold: (next: Household) => Promise<void>;
   saveCellar: (next: Cellar) => Promise<void>;
+  documents: { path: string; text: string }[];
+  saveDocument: (path: string, text: string, message: string) => Promise<void>;
 };
 
 const LifeContext = createContext<LifeValue | null>(null);
@@ -105,6 +110,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancel = false;
+    try {
+      tokenRef.current = localStorage.getItem(TOKEN_KEY);
+      setConnected(Boolean(tokenRef.current));
+    } catch {
+      tokenRef.current = null;
+    }
     fileCache
       .all()
       .then((stored) => {
@@ -134,18 +145,19 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             /* The in-memory list is still empty. */
           }
         }
+        if (previewRequested() && !tokenRef.current) {
+          const seen = new Set(live.map((file) => file.path));
+          for (const doc of previewDocuments(wardrobeOwner(), londonNow().date)) {
+            if (seen.has(doc.path)) continue;
+            live.push({ path: doc.path, sha: null, text: doc.text, pending: false });
+          }
+        }
         remember(live);
         setReady(true);
       })
       .catch(() => {
         if (!cancel) setReady(true);
       });
-    try {
-      tokenRef.current = localStorage.getItem(TOKEN_KEY);
-      setConnected(Boolean(tokenRef.current));
-    } catch {
-      tokenRef.current = null;
-    }
     return () => {
       cancel = true;
     };
@@ -216,6 +228,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
       }
       const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json", SHOP_PATH, CELLAR_PATH];
+      const health = healthPaths(wardrobeOwner());
+      paths.push(health.profile, health.weights, health.nutrition);
+      const healthWeeks = await ghList(token, health.weeksDir);
+      for (const entry of healthWeeks) {
+        if (entry.type === "file" && entry.path.endsWith(".json")) paths.push(entry.path);
+      }
       const recipeEntries = await ghList(token, "recipes");
       const partyEntries = await ghList(token, "parties");
       for (const entry of [...recipeEntries, ...partyEntries]) {
@@ -356,6 +374,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     return file ? parseCellar(parseJson(file.text, null)) : emptyCellar();
   }, [files]);
 
+  const documents = useMemo(
+    () => files.filter((file) => !file.deleted && !file.text.startsWith("data:")).map((file) => ({ path: file.path, text: file.text })),
+    [files],
+  );
+
   const images = useMemo(() => {
     const found: Record<string, string> = {};
     for (const file of files) {
@@ -382,6 +405,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       household,
       cellar,
       shop,
+      documents,
       ready,
       saveLooks: async (next) => {
         const doc: LooksFile = { schema: 1, updatedAt: new Date().toISOString(), looks: next };
@@ -527,8 +551,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         const doc = serializeCellar({ ...next, schema: 1, updatedAt: new Date().toISOString() });
         await write(CELLAR_PATH, `${JSON.stringify(doc, null, 2)}\n`, "Save the cellar");
       },
+      saveDocument: async (path, text, message) => {
+        await write(path, text.endsWith("\n") ? text : `${text}\n`, message);
+      },
     }),
-    [cellar, connected, detail, diary, files, household, images, looks, parties, plan, profile, ready, recipes, remember, shop, shopping, status, sync, upsert, write],
+    [cellar, connected, detail, diary, documents, files, household, images, looks, parties, plan, profile, ready, recipes, remember, shop, shopping, status, sync, upsert, write],
   );
 
   return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;
