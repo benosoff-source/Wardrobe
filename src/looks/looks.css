@@ -331,3 +331,44 @@ html[data-look="yard"][data-theme][data-section="wine"] .dock button[aria-curren
   color: #6b1d33;
   -webkit-text-fill-color: #6b1d33;
 }
+
+/* Health is a lime band on a darker green than Outfits, so the dock shows which tab this is. */
+html[data-look="yard"][data-theme][data-section="health"] {
+  --bg: #101c16;
+  --surface: #1a2c24;
+  --ink: #f4f0e6;
+  --muted: #d7d0c2;
+  --faint: #a89b86;
+  --line: #f4f0e6;
+  --fill: #d6f25c;
+  --on-fill: #1a120c;
+  --soft: rgba(244, 240, 230, 0.08);
+  --brass: #d6f25c;
+  --brass-soft: rgba(214, 242, 92, 0.22);
+  --shadow: none;
+}
+html[data-look="yard"][data-theme][data-section="health"] .header,
+html[data-look="yard"][data-theme][data-section="health"] .dock {
+  background: #d6f25c;
+  color: #1a120c;
+  border: 0;
+}
+html[data-look="yard"][data-theme][data-section="health"] .brand,
+html[data-look="yard"][data-theme][data-section="health"] .dock button {
+  color: #1a120c;
+  -webkit-text-fill-color: #1a120c;
+}
+html[data-look="yard"][data-theme][data-section="health"] .theme-btn,
+html[data-look="yard"][data-theme][data-section="health"] .dock button[aria-current="page"] {
+  background: #1a120c;
+  color: #d6f25c;
+  -webkit-text-fill-color: #d6f25c;
+}
+html[data-look="yard"][data-theme][data-section="health"] .filter-chip[aria-pressed="true"],
+html[data-look="yard"][data-theme][data-section="health"] .recipe-nav button[aria-pressed="true"] {
+  background: #1a120c;
+  color: #d6f25c;
+  -webkit-text-fill-color: #d6f25c;
+  border-color: transparent;
+  box-shadow: none;
+}

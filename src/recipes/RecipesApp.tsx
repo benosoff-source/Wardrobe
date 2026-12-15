@@ -20,6 +20,7 @@ import {
   shopFromPlan,
   weekDates,
 } from "../life/plan";
+import { RecipeEnergy } from "../health/RecipeEnergy";
 import { PlanStep } from "./PlanStep";
 import {
   newId,
@@ -537,6 +538,7 @@ function RecipeView({
           +
         </button>
       </div>
+      <RecipeEnergy recipe={recipe} />
       <div className="action-bar">
         <button type="button" className="btn btn-primary" onClick={onCook}>
           Cook
