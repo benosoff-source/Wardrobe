@@ -1,4 +1,70 @@
 .health { width: min(100%, 46rem); margin: 0 auto; padding-top: 4px; }
+.health-together {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.health-together button {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.health-together button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+}
+.health-who {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--faint);
+}
+.health-together strong {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.health-together-unit {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 650;
+}
+.health-together .health-bar { width: 100%; margin-top: 6px; }
+.health-together .health-quiet { margin: 4px 0 0; }
+.health-eaten { margin: 4px 0 8px; text-align: center; }
+.health-eaten strong {
+  display: block;
+  font-size: 48px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+.health-eaten span {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 650;
+}
+.health-portions { list-style: none; margin: 0 0 10px; padding: 0; }
+.health-portions li { margin: 0 0 4px; font-variant-numeric: tabular-nums; }
 .health-nav { margin-top: 2px; }
 
 .health-ring {
@@ -186,7 +252,7 @@
 .health-wine-btn { margin-top: 10px; }
 
 .health-quick { margin-top: 6px; }
-.health-quick-row { display: flex; gap: 8px; align-items: flex-end; }
+.health-quick-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .health-quick-row .field { margin: 0; min-width: 0; }
 .health-quick-row .field:first-child { flex: 1; }
 .health-quick-row .field:nth-child(2) { width: 5.6rem; flex: none; }

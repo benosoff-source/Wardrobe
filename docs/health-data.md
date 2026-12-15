@@ -2,7 +2,9 @@
 
 The public app never stores a person's food, weight or body. It reads and writes this private repository through the GitHub contents API, the same way recipes, the cellar and the budget do. The token stays in the browser. An assistant adds a meal by committing JSON. No app release is required, and no vision or calorie API runs inside the app.
 
-Ben and Grace do not share a log. Each person has a directory. Recipe energy is the exception: one shared file, because a recipe is the same dish whoever cooks it.
+Each person has their own directory. Either phone can read both, and can log into either one. Recipe energy is shared, because a recipe is the same dish whoever eats it.
+
+A shared meal is two entries, one in each person's week file, each with that person's own `kcal`, `servings` and `grams`. The entry shape does not change. Do not put both people in one file.
 
 ## Layout
 
