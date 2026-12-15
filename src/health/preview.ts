@@ -1,4 +1,3 @@
-import type { Profile } from "../life/types";
 import { addDays, mondayOf } from "./dates";
 import { healthPaths } from "./paths";
 import { jsonText } from "./parse";
@@ -30,9 +29,9 @@ function recipe(partial: Pick<Recipe, "id" | "name" | "servings" | "ingredients"
 }
 
 /** Obviously fictional files for a local preview. Never written unless this device has no GitHub token. */
-export function previewDocuments(person: Profile, today: string): { path: string; text: string }[] {
-  if (person !== "ben") return [];
+export function previewDocuments(today: string): { path: string; text: string }[] {
   const paths = healthPaths("ben");
+  const gracePaths = healthPaths("grace");
   const monday = mondayOf(today);
   const saturday = addDays(monday, 5);
   const profile = {
@@ -150,6 +149,66 @@ export function previewDocuments(person: Profile, today: string): { path: string
     { path: "recipes/preview-tomato-soup.json", text: jsonText(soup) },
     { path: "recipes/preview-omelette.json", text: jsonText(omelette) },
     { path: "cellar.json", text: jsonText(cellar) },
+    {
+      path: gracePaths.profile,
+      text: jsonText({
+        schema: 1,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        sex: "female",
+        age: 36,
+        heightCm: 165,
+        weightKg: 64,
+        activity: "light",
+        targetWeightKg: 60,
+        lossKgPerWeek: 0.25,
+        work: { slots: ["breakfast", "lunch", "dinner", "treats"], lightLunch: false },
+        rest: { slots: ["breakfast", "lunch", "dinner", "treats"], lightLunch: false },
+        treats: [{ id: "preview-grace-pot", name: "Preview pot", kcal: 80 }],
+      }),
+    },
+    {
+      path: gracePaths.weights,
+      text: jsonText({
+        schema: 1,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        entries: [
+          { id: "preview-g1", date: addDays(today, -14), kg: 65.4 },
+          { id: "preview-g2", date: today, kg: 64 },
+        ],
+      }),
+    },
+    {
+      path: gracePaths.week(monday),
+      text: jsonText({
+        schema: 1,
+        weekOf: monday,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        higherDays: [],
+        days: {},
+        entries: [
+          {
+            id: "preview-grace-breakfast",
+            date: today,
+            time: "08:10",
+            slot: "breakfast",
+            name: "Preview oats",
+            quantity: "1 serving",
+            kcal: 320,
+            source: "app",
+          },
+          {
+            id: "preview-grace-lunch",
+            date: today,
+            time: "13:00",
+            slot: "lunch",
+            name: "Preview salad",
+            quantity: "1 serving",
+            kcal: 1100,
+            source: "app",
+          },
+        ],
+      }),
+    },
   ];
 }
 

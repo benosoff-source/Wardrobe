@@ -4,7 +4,8 @@ import { formatDay, formatKcal, formatKg, londonNow } from "./dates";
 import "./health.css";
 import { defaultPatterns, defaultSlot } from "./slots";
 import { ACTIVITIES, ACTIVITY_LABEL, SLOT_LABEL, SLOTS, type Activity, type DayPattern, type FoodEntry, type Sex, type Slot } from "./types";
-import { useHealth, type DayView, type SlotView } from "./useHealth";
+import { ownPortion } from "./people";
+import { useHealth, type DayView, type Glance, type SlotView } from "./useHealth";
 import { WineLog } from "./WineLog";
 
 type Pane = "today" | "week" | "ideas" | "body";
@@ -28,6 +29,7 @@ export function HealthApp() {
           </button>
         ))}
       </nav>
+      <People glance={pane === "today"} />
       {pane === "today" ? (
         <Today onBody={() => setPane("body")} />
       ) : pane === "week" ? (
@@ -35,9 +37,44 @@ export function HealthApp() {
       ) : pane === "ideas" ? (
         <Ideas onLogged={() => setPane("today")} />
       ) : (
-        <Body onSaved={() => setPane("today")} />
+        <Body key={health.person} onSaved={() => setPane("today")} />
       )}
     </section>
+  );
+}
+
+function People({ glance }: { glance: boolean }) {
+  const health = useHealth();
+  return (
+    <div className="health-together" role="group" aria-label="Person" data-screen="health-people">
+      {health.glances.map((item) => (
+        <button key={item.person} type="button" aria-pressed={health.person === item.person} onClick={() => health.choose(item.person)}>
+          <span className="health-who">{item.label}</span>
+          {glance ? <GlanceFigures item={item} /> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GlanceFigures({ item }: { item: Glance }) {
+  const left = item.remaining;
+  const figure = left === null ? item.eaten : Math.abs(left);
+  const unit = left === null ? "kcal" : left < 0 ? "over" : "left";
+  const weekPct = item.weekBudget ? Math.min(100, (item.weekUsed / item.weekBudget) * 100) : 0;
+  return (
+    <>
+      <strong>{formatKcal(figure)}</strong>
+      <span className="health-together-unit">{unit}</span>
+      {item.weekBudget !== null ? (
+        <div className="health-bar health-bar-thin" aria-hidden="true">
+          <span style={{ width: `${weekPct}%` }} />
+        </div>
+      ) : null}
+      <span className="health-quiet">
+        {item.weekBudget !== null ? `${formatKcal(item.weekUsed)} / ${formatKcal(item.weekBudget)}` : `${formatKcal(item.weekUsed)} kcal`}
+      </span>
+    </>
   );
 }
 
@@ -70,17 +107,16 @@ function Today({ onBody }: { onBody: () => void }) {
     return () => window.clearTimeout(timer);
   }, [treatsAllowance, treatsEaten]);
 
-  if (!day || !health.energy) return <Body onSaved={() => undefined} />;
-
-  const weekBudget = health.energy.daily * 7;
-  const weekUsed = health.weekPlan?.reduce((sum, item) => sum + item.eaten, 0) ?? 0;
+  const targeted = Boolean(health.energy && day.allowance > 0);
+  const weekBudget = health.energy ? health.energy.daily * 7 : 0;
+  const weekUsed = health.weekRows.reduce((sum, item) => sum + item.eaten, 0);
   const wineSlot = day.slots.find((slot) => slot.slot === "dinner" && !slot.skipped) ?? day.slots.find((slot) => slot.slot === "treats" && !slot.skipped);
 
   return (
     <div className="health-today">
       <div className="health-hero">
-        <Ring allowance={day.allowance} eaten={day.eaten} celebrate={hit} />
-        <WeekMeter used={weekUsed} budget={weekBudget} />
+        {targeted ? <Ring allowance={day.allowance} eaten={day.eaten} celebrate={hit} /> : <EatenFigure eaten={day.eaten} />}
+        {targeted ? <WeekMeter used={weekUsed} budget={weekBudget} /> : null}
         <p className="health-streaks">
           <span>
             <strong>{health.streak.logged}</strong> logged
@@ -101,6 +137,7 @@ function Today({ onBody }: { onBody: () => void }) {
             key={slot.slot}
             slot={slot}
             light={slot.slot === "lunch" && day.lightLunch}
+            targeted={targeted}
             treatHit={slot.slot === "treats" && treatHit}
             treats={slot.slot === "treats" ? health.treats : []}
             showWine={wineSlot?.slot === slot.slot}
@@ -175,9 +212,19 @@ function WeekMeter({ used, budget }: { used: number; budget: number }) {
   );
 }
 
+function EatenFigure({ eaten }: { eaten: number }) {
+  return (
+    <p className="health-eaten">
+      <strong>{formatKcal(eaten)}</strong>
+      <span>kcal</span>
+    </p>
+  );
+}
+
 function SlotCard({
   slot,
   light,
+  targeted,
   treatHit,
   treats,
   showWine,
@@ -188,6 +235,7 @@ function SlotCard({
 }: {
   slot: SlotView;
   light: boolean;
+  targeted: boolean;
   treatHit: boolean;
   treats: { id: string; name: string; kcal: number }[];
   showWine: boolean;
@@ -196,7 +244,7 @@ function SlotCard({
   onTreat: (treat: { id: string; name: string; kcal: number }) => void;
   onWine: () => void;
 }) {
-  const treatsCard = slot.slot === "treats" && !slot.skipped;
+  const treatsCard = targeted && slot.slot === "treats" && !slot.skipped;
   return (
     <section className={`health-slot${slot.skipped ? " is-skipped" : ""}${treatsCard ? " health-treats" : ""}${treatHit ? " is-hit" : ""}`}>
       <div className="health-slot-head">
@@ -204,10 +252,12 @@ function SlotCard({
           {slot.label}
           {light ? <em>Light</em> : null}
         </h3>
-        {!treatsCard && !slot.skipped ? <p className="health-slot-kcal">{formatKcal(slot.allowance)} kcal</p> : null}
-        <button type="button" className="filter-chip" aria-pressed={slot.skipped} onClick={onSkip}>
-          {slot.skipped ? "Eat" : "Skip"}
-        </button>
+        {targeted && !treatsCard && !slot.skipped ? <p className="health-slot-kcal">{formatKcal(slot.allowance)} kcal</p> : null}
+        {targeted ? (
+          <button type="button" className="filter-chip" aria-pressed={slot.skipped} onClick={onSkip}>
+            {slot.skipped ? "Eat" : "Skip"}
+          </button>
+        ) : null}
       </div>
       {treatsCard ? (
         <p className="health-treats-figure">
@@ -215,7 +265,7 @@ function SlotCard({
           <span>of {formatKcal(slot.allowance)} kcal</span>
         </p>
       ) : null}
-      {!slot.skipped && !treatsCard ? <MiniBar eaten={slot.eaten} allowance={slot.allowance} /> : null}
+      {targeted && !slot.skipped && !treatsCard ? <MiniBar eaten={slot.eaten} allowance={slot.allowance} /> : null}
       {treatsCard && treats.length > 0 ? (
         <div className="health-chips">
           {treats.map((treat) => (
@@ -264,14 +314,14 @@ function QuickAdd({ day }: { day: DayView }) {
   const [kcal, setKcal] = useState("");
   const [slot, setSlot] = useState<Slot>(defaultSlot(londonNow().hour, active));
 
-  const add = () => {
+  const log = (both: boolean) => {
     const amount = Number(kcal);
     if (!name.trim() || !Number.isFinite(amount) || amount < 0) {
       health.reportError("Enter a name and the kcal.");
       return;
     }
-    void health.saveEntry({
-      id: newId("log"),
+    const entry = (id: string): FoodEntry => ({
+      id,
       date: day.date,
       time: londonNow().time,
       slot,
@@ -279,6 +329,8 @@ function QuickAdd({ day }: { day: DayView }) {
       kcal: Math.round(amount),
       source: "app",
     });
+    if (both) void health.logBoth(() => entry(newId("log")));
+    else void health.saveEntry(entry(newId("log")));
     setName("");
     setKcal("");
   };
@@ -288,7 +340,7 @@ function QuickAdd({ day }: { day: DayView }) {
       className="health-quick"
       onSubmit={(event) => {
         event.preventDefault();
-        add();
+        log(false);
       }}
     >
       <div className="health-quick-row">
@@ -303,6 +355,11 @@ function QuickAdd({ day }: { day: DayView }) {
         <button type="submit" className="btn btn-primary">
           Add
         </button>
+        {slot === "dinner" ? (
+          <button type="button" className="btn btn-quiet" onClick={() => log(true)}>
+            Both
+          </button>
+        ) : null}
       </div>
       <div className="health-chips" role="group" aria-label="Meal">
         {SLOTS.map((id) => (
@@ -409,16 +466,15 @@ function Macro({ label, value, onChange }: { label: string; value?: number; onCh
 
 function Week() {
   const health = useHealth();
-  const plan = health.weekPlan;
-  if (!plan || !health.energy) return <Body onSaved={() => undefined} />;
-  const used = plan.reduce((sum, day) => sum + day.eaten, 0);
-  const budget = health.energy.daily * 7;
+  const rows = health.weekRows;
+  const used = rows.reduce((sum, day) => sum + day.eaten, 0);
+  const budget = health.energy ? health.energy.daily * 7 : 0;
   return (
     <div className="health-week" data-screen="health-week">
-      <WeekMeter used={used} budget={budget} />
+      {health.energy ? <WeekMeter used={used} budget={budget} /> : null}
       <ul className="health-week-list">
-        {plan.map((day) => {
-          const pct = day.allowance > 0 ? Math.min(100, (day.eaten / day.allowance) * 100) : 0;
+        {rows.map((day) => {
+          const pct = day.allowance ? Math.min(100, (day.eaten / day.allowance) * 100) : 0;
           return (
             <li key={day.date} className={day.date === health.today ? "is-today" : ""}>
               <div>
@@ -426,16 +482,20 @@ function Week() {
                   {formatDay(day.date)}
                   {day.higher ? <em>Higher</em> : null}
                 </p>
-                <div className="health-bar health-bar-thin" aria-hidden="true">
-                  <span style={{ width: `${pct}%` }} data-over={day.eaten > day.allowance ? "true" : "false"} />
-                </div>
+                {day.allowance !== null ? (
+                  <div className="health-bar health-bar-thin" aria-hidden="true">
+                    <span style={{ width: `${pct}%` }} data-over={day.eaten > day.allowance ? "true" : "false"} />
+                  </div>
+                ) : null}
                 <p className="health-quiet">
-                  {formatKcal(day.eaten)} / {formatKcal(day.allowance)}
+                  {day.allowance !== null ? `${formatKcal(day.eaten)} / ${formatKcal(day.allowance)}` : `${formatKcal(day.eaten)} kcal`}
                 </p>
               </div>
-              <button type="button" className="filter-chip" aria-pressed={day.higher} onClick={() => void health.toggleHigher(day.date)}>
-                Higher
-              </button>
+              {health.energy ? (
+                <button type="button" className="filter-chip" aria-pressed={day.higher} onClick={() => void health.toggleHigher(day.date)}>
+                  Higher
+                </button>
+              ) : null}
             </li>
           );
         })}
@@ -461,6 +521,33 @@ function Ideas({ onLogged }: { onLogged: () => void }) {
               {idea.grams ? ` · ${idea.grams} g` : ""}
             </p>
           </div>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              void health
+                .logBoth((person) => {
+                  const glance = health.glances.find((item) => item.person === person);
+                  const portion = ownPortion(idea.kcalPerServing, idea.gramsPerServing, glance?.remaining ?? null);
+                  return {
+                    id: newId("log"),
+                    date: health.today,
+                    time: londonNow().time,
+                    slot: "dinner",
+                    name: idea.name,
+                    quantity: formatServings(portion.servings),
+                    grams: portion.grams,
+                    kcal: portion.kcal,
+                    recipeId: idea.recipeId,
+                    servings: portion.servings,
+                    source: "app",
+                  };
+                })
+                .then(onLogged);
+            }}
+          >
+            Both
+          </button>
           <button
             type="button"
             className="btn btn-primary"

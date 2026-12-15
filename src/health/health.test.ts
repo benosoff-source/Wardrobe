@@ -4,6 +4,7 @@ import { bmr, dailyTarget, safeFloor, tdee } from "./energy";
 import { daysAgo, mealIdeas } from "./ideas";
 import { estimateRecipe, nutritionFor, recipeFingerprint } from "./nutrition";
 import { parseProfile, parseWeek, serializeEntry } from "./parse";
+import { ownPortion, personBundle } from "./people";
 import { previewDocuments } from "./preview";
 import { defaultPatterns, isWorkDay, resolveDay, slotAllowances } from "./slots";
 import { streaks, weightTrend } from "./trend";
@@ -237,10 +238,43 @@ describe("trend", () => {
   });
 });
 
+describe("two people", () => {
+  it("shows a log before body settings exist", () => {
+    const bundle = personBundle({
+      person: "grace",
+      profile: null,
+      weights: [],
+      weeks: [
+        {
+          schema: 1,
+          weekOf: "2026-12-14",
+          updatedAt: "",
+          higherDays: [],
+          days: {},
+          entries: [{ id: "a", date: "2026-12-15", time: "13:00", slot: "lunch", name: "Preview soup", kcal: 280, source: "app" }],
+        },
+      ],
+      diary: [],
+      today: "2026-12-15",
+    });
+    expect(bundle.energy).toBeNull();
+    expect(bundle.glance.remaining).toBeNull();
+    expect(bundle.glance.eaten).toBe(280);
+    expect(bundle.todayView.slots.find((slot) => slot.slot === "lunch")?.items[0]?.name).toBe("Preview soup");
+    expect(bundle.weekRows.find((day) => day.date === "2026-12-15")?.allowance).toBeNull();
+  });
+
+  it("sizes a shared dish to each person's remaining kcal", () => {
+    expect(ownPortion(560, 279, 2000)).toEqual({ servings: 1, kcal: 560, grams: 279 });
+    expect(ownPortion(560, 279, 400)).toMatchObject({ servings: 0.7, kcal: 392, grams: 195 });
+    expect(ownPortion(560, undefined, null)).toEqual({ servings: 1, kcal: 560 });
+  });
+});
+
 describe("preview fixtures", () => {
   it("parses as health files and a cellar, with a higher day and no real person", () => {
     expect(mondayOf("2026-12-15")).toBe("2026-12-14");
-    const docs = Object.fromEntries(previewDocuments("ben", "2026-12-15").map((doc) => [doc.path, doc.text]));
+    const docs = Object.fromEntries(previewDocuments("2026-12-15").map((doc) => [doc.path, doc.text]));
     const profile = parseProfile(JSON.parse(docs["health/ben/profile.json"] ?? ""), "ben");
     expect(profile?.weightKg).toBe(90);
     expect(profile?.treats.map((treat) => treat.name)).toEqual(["Jaffa cake", "Chocolate pot"]);
@@ -251,5 +285,9 @@ describe("preview fixtures", () => {
     expect(cellar.wines[0]?.name).toBe("House red");
     expect(cellar.wines[0]?.bottles).toBe(4);
     expect(cellar.wines[0]?.producer).toBe("Preview cellar");
+    const grace = parseProfile(JSON.parse(docs["health/grace/profile.json"] ?? ""), "grace");
+    expect(grace?.sex).toBe("female");
+    const graceWeek = parseWeek(JSON.parse(docs["health/grace/weeks/2026-12-14.json"] ?? ""), "2026-12-14");
+    expect(graceWeek.entries[0]?.name).toBe("Preview oats");
   });
 });

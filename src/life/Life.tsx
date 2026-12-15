@@ -147,7 +147,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         }
         if (previewRequested() && !tokenRef.current) {
           const seen = new Set(live.map((file) => file.path));
-          for (const doc of previewDocuments(wardrobeOwner(), londonNow().date)) {
+          for (const doc of previewDocuments(londonNow().date)) {
             if (seen.has(doc.path)) continue;
             live.push({ path: doc.path, sha: null, text: doc.text, pending: false });
           }
@@ -228,11 +228,14 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
       }
       const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json", SHOP_PATH, CELLAR_PATH];
-      const health = healthPaths(wardrobeOwner());
-      paths.push(health.profile, health.weights, health.nutrition);
-      const healthWeeks = await ghList(token, health.weeksDir);
-      for (const entry of healthWeeks) {
-        if (entry.type === "file" && entry.path.endsWith(".json")) paths.push(entry.path);
+      paths.push(healthPaths("ben").nutrition);
+      for (const person of ["ben", "grace"] as const) {
+        const health = healthPaths(person);
+        paths.push(health.profile, health.weights);
+        const healthWeeks = await ghList(token, health.weeksDir);
+        for (const entry of healthWeeks) {
+          if (entry.type === "file" && entry.path.endsWith(".json")) paths.push(entry.path);
+        }
       }
       const recipeEntries = await ghList(token, "recipes");
       const partyEntries = await ghList(token, "parties");
