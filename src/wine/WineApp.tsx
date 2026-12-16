@@ -24,12 +24,12 @@ import "./wine.css";
 
 type Sheet = { title: string; detail: string };
 
-export function WineApp() {
+export function WineApp({ initialId = null }: { initialId?: string | null }) {
   const life = useLife();
   const [filter, setFilter] = useState<WineColour | "all">("all");
   const [place, setPlace] = useState<WineLocation | "all">("all");
   const [sort, setSort] = useState<WineSort>("price-desc");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialId);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [editing, setEditing] = useState(false);
   const [logging, setLogging] = useState<string | null>(null);
@@ -38,6 +38,14 @@ export function WineApp() {
   const wines = life.cellar.wines;
   const shown = sortWines(winesIn(wines, filter, place), sort);
   const open = wines.find((wine) => wine.id === openId) ?? null;
+
+  useEffect(() => {
+    setOpenId(initialId);
+    if (!initialId) return;
+    const frame = document.querySelector("main.frame");
+    if (frame instanceof HTMLElement) frame.scrollTop = 0;
+    else window.scrollTo(0, 0);
+  }, [initialId]);
 
   useEffect(() => {
     if (!sheet) return;

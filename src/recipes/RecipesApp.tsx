@@ -21,6 +21,9 @@ import {
   weekDates,
 } from "../life/plan";
 import { RecipeEnergy } from "../health/RecipeEnergy";
+import { CoursePairing, WinePairing } from "./WinePairing";
+import { pairParty } from "./pairing";
+import { useOpenWine } from "../life/openWine";
 import { PlanStep } from "./PlanStep";
 import { PrepList } from "./PrepList";
 import {
@@ -545,6 +548,7 @@ function RecipeView({
         </button>
       </div>
       <RecipeEnergy recipe={recipe} />
+      <WinePairing recipe={recipe} />
       <div className="action-bar">
         <button type="button" className="btn btn-primary" onClick={onCook}>
           Cook
@@ -709,6 +713,7 @@ function Editor({
       makeAhead: ahead.filter((item) => item.text.trim()),
       imagePath: initial?.imagePath,
       imageUrl: initial?.imageUrl,
+      ...(initial?.winePairing ? { winePairing: initial.winePairing } : {}),
       createdAt: initial?.createdAt ?? now,
       updatedAt: now,
     };
@@ -1335,9 +1340,11 @@ function readDataUrl(file: File): Promise<string> {
 
 function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => void }) {
   const life = useLife();
+  const openWine = useOpenWine();
   const input = useRef<HTMLInputElement>(null);
   const path = menuPath(party);
   const groups = partyMenu(party, life.recipes);
+  const courses = pairParty(party, life.recipes, life.cellar.wines);
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -1412,21 +1419,40 @@ function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => v
           }}
         />
       </div>
-      {path
-        ? null
-        : groups.map((group) => (
-            <div key={group.course || "dishes"}>
-              {group.course ? <h3>{group.course}</h3> : null}
+      {groups.map((group, index) => {
+        const row = courses[index];
+        if (path && group.course && !row?.pairing) return null;
+        return (
+          <div key={group.course || "dishes"}>
+            {group.course ? <h3>{group.course}</h3> : null}
+            {group.course ? (
+              <>
+                {path ? null : (
+                  <ul className="menu-dishes">
+                    {group.dishes.map((dish) => (
+                      <li key={dish.id}>
+                        <p>{dish.name}</p>
+                        {dish.description ? <p>{dish.description}</p> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {row?.pairing ? <CoursePairing pairing={row.pairing} onOpen={openWine} /> : null}
+              </>
+            ) : (
               <ul className="menu-dishes">
-                {group.dishes.map((dish) => (
+                {group.dishes.map((dish, dishIndex) => (
                   <li key={dish.id}>
                     <p>{dish.name}</p>
-                    {dish.description ? <p>{dish.description}</p> : null}
+                    {!path && dish.description ? <p>{dish.description}</p> : null}
+                    {row?.byDish?.[dishIndex] ? <CoursePairing pairing={row.byDish[dishIndex]} onOpen={openWine} /> : null}
                   </li>
                 ))}
               </ul>
-            </div>
-          ))}
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

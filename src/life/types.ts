@@ -22,6 +22,19 @@ export type MakeAhead = {
   text: string;
 };
 
+/**
+ * Optional pairing written on the recipe. In-stock `wineIds` are shown
+ * first, in that order. The rule engine fills any gap, and is the whole
+ * list when every id is missing or out of stock. `style` and `note` are
+ * shown with the bottles. `updatedAt` is kept and not shown.
+ */
+export type WinePairing = {
+  wineIds?: string[];
+  style?: string;
+  note?: string;
+  updatedAt?: string;
+};
+
 export type Recipe = {
   schema: typeof RECIPE_SCHEMA;
   id: string;
@@ -42,6 +55,8 @@ export type Recipe = {
   makeAhead: MakeAhead[];
   imagePath?: string;
   imageUrl?: string;
+  /** Manual pairing. Omit it and the app ranks bottles from the cellar. */
+  winePairing?: WinePairing;
   createdAt: string;
   updatedAt: string;
 };

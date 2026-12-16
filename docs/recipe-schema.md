@@ -62,6 +62,41 @@ calendar.json
 - `dayOffset` is days relative to a dinner party. `0` is the day, `-1` the day before, `-3` three days before.
 - `imagePath` points at a file committed beside the recipe. `imageUrl` is optional, for a picture that already lives on the web.
 - Photos committed under `recipes/images/` should be JPEG or PNG. The app displays `imagePath` from the device cache, then `imageUrl`.
+- `winePairing` is optional. Leave it out and the app ranks bottles from `cellar.json` (quantity above zero) with a fixed rule set. There is no model and no network call inside the app. When nothing in the cellar fits, the recipe shows a style line instead, such as `Full-bodied red, e.g. Barolo or Syrah`.
+
+## `winePairing`
+
+Written on `recipes/<id>.json`. Every field is optional. The app keeps the object when the recipe is edited. The example ids are fictional. Do not copy a real bottle id into this public repository.
+
+```json
+"winePairing": {
+  "wineIds": ["example-barolo", "example-chianti"],
+  "style": "Full-bodied red, e.g. Barolo or Syrah",
+  "note": "The tannin meets the fat.",
+  "updatedAt": "2026-12-16T12:00:00.000Z"
+}
+```
+
+- `wineIds` is an array of cellar wine ids, in the order to show them. A listed bottle that is missing, or whose `bottles` is `0`, is skipped. Every one still in stock is shown, in this order. If fewer than three are in stock, the rule engine adds further in-stock bottles, best first, until there are three or it runs out of bottles that fit. It does not repeat a bottle already listed. A party menu shows only the first of that list.
+- `style` is one line, such as `Full-bodied red, e.g. Barolo or Syrah`. It is shown above the bottles. If no listed bottle and no rule-engine bottle is in stock, this line is the whole section. If `style` is omitted in that case, the app writes its own ideal line.
+- `note` is one line on why the pairing works, shown under `style`. A line break in the file is collapsed to a space. It is not shown on a party menu.
+- `updatedAt` is when the pairing was written, ISO-8601. The app stores it and does not show it.
+- Omit the whole object to leave the choice to the rules. The rules read the dish from the title, categories, tags and ingredients, and the bottle from colour, grape, and any `region`, `style`, `sweetness` or `body` on the wine. `body` is `light`, `medium` or `full`. When `body` is blank it is inferred from the grape and the region. `sweetness` is `dry`, `off-dry`, `medium` or `sweet`.
+
+### Cellar wine ids
+
+`wineIds` must be the `id` of an object in `cellar.json` → `wines`. Copy that field. Do not invent one from the producer or the vintage when `id` is already set.
+
+When a wine object has no `id`, the app assigns one while reading the file, and writes it back the next time stock is saved:
+
+1. Lowercase the `name`.
+2. Strip accents (`Château` becomes `chateau`).
+3. Turn every run of characters that are not `a-z` or `0-9` into a single hyphen, and trim hyphens from the ends.
+4. If nothing is left, the base is `wine`.
+5. Append a hyphen and the wine's position in the `wines` array, counting from 1. The first wine named `Example Barolo` becomes `example-barolo-1`. The second wine of the same name becomes `example-barolo-2`.
+6. If that id is already used by an earlier wine, append the same `-<position>` suffix again.
+
+An id that is already on the object is kept as written, including its capitals and hyphens. Two objects must not share an id. A later duplicate is given the generated suffix instead.
 
 ## Other files
 

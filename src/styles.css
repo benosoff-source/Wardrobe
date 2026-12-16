@@ -1758,6 +1758,83 @@ h3 {
 .menu-dishes p { margin: 0; }
 .menu-dishes p + p { margin-top: 4px; color: var(--faint); }
 
+.wine-pairing { margin: 2px 0 16px; }
+.pairing-list { list-style: none; margin: 0; padding: 0; }
+.pairing-list li { border-top: 1px solid var(--line); }
+.pairing-list li:last-child { border-bottom: 1px solid var(--line); }
+.pairing-hit {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.pairing-hit strong {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.pairing-hit span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.pairing-style {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.pairing-note {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.wine-pairing .pairing-style:last-child,
+.wine-pairing .pairing-note:last-child { margin-bottom: 0; }
+.menu-wine {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 0 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-weight: 650;
+  color: var(--brass);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+p.menu-wine,
+.menu-dishes p.menu-wine {
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
 @media print {
   .dock, .header, .error-toast, .update-toast, .party-menu .btn, .party-menu input { display: none !important; }
   .frame { overflow: visible !important; height: auto !important; }
