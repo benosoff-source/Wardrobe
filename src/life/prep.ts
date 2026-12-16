@@ -45,6 +45,9 @@ export type PrepItem = {
   recipeName: string;
   /** The meal or party this job belongs to, such as "Christmas dinner". */
   occasion: string;
+  /** Short to-do shown on the row. */
+  label: string;
+  /** Full instructions, shown in the sheet. */
   text: string;
   kind: PrepKind;
   minutes: number;
@@ -250,6 +253,7 @@ export function itemsFromRecipe(
       stepId: step.id,
       recipeName: recipe.name,
       occasion: extra?.occasion ?? "",
+      label: shortPrepLabel(step.text),
       text: step.text,
       kind: detail.kind,
       minutes: detail.minutes,
@@ -258,6 +262,24 @@ export function itemsFromRecipe(
       readyAt,
     };
   });
+}
+
+const TRAILING_FILLER = /^(the|a|an|to|for|and|with|of|in|on|then)$/i;
+
+/** A few words for the row. An explicit label is kept. Otherwise the first clause of the instructions, capped at four words. */
+export function shortPrepLabel(text: string, explicit?: string | null): string {
+  const given = (explicit ?? "").replace(/\s+/g, " ").trim();
+  if (given) return given;
+  let body = text.replace(/\s+/g, " ").trim();
+  const named = body.match(/^([^:]{1,48}):\s+([\s\S]+)$/);
+  if (named && !named[1].includes(",")) body = named[2].trim();
+  body = (body.split(/[.;]|,\s/)[0] ?? body).trim();
+  body = body.replace(/\s+for\s+(?:about\s+)?\d.*$/i, "").replace(/\s+overnight$/i, "").trim();
+  body = body.replace(/[.:]+$/g, "").trim();
+  const words = body.split(/\s+/).filter(Boolean);
+  const clipped = words.slice(0, 4);
+  while (clipped.length > 1 && TRAILING_FILLER.test(clipped[clipped.length - 1] ?? "")) clipped.pop();
+  return clipped.join(" ") || words.slice(0, 4).join(" ");
 }
 
 function stepIdFor(text: string, recipe: Recipe | undefined): string {
@@ -286,7 +308,8 @@ function taskItem(party: Party, task: PartyTask, recipes: Recipe[], serveReady: 
     stepId: stepIdFor(task.text, recipe),
     recipeName: recipe?.name ?? "",
     occasion: party.name,
-    text,
+    label: shortPrepLabel(text, task.label),
+    text: task.text,
     kind: detail.kind,
     minutes: detail.minutes,
     index,

@@ -35,7 +35,7 @@ function scrollParent(): HTMLElement | null {
 export function PrepList() {
   const life = useLife();
   const [date, setDate] = useState(() => isoDate(new Date()));
-  const [open, setOpen] = useState<{ recipeId: string; stepId: string } | null>(null);
+  const [open, setOpen] = useState<TimedPrep | null>(null);
   const day = life.prep.days[date] ?? { serveTime: "", order: [], done: [] };
   const serveTime = day.serveTime || defaultServeTime(date, life.plan, life.parties);
   const items = useMemo(
@@ -102,10 +102,18 @@ export function PrepList() {
           else next.add(key);
           saveDay({ done: [...next] });
         }}
-        onOpen={(item) => setOpen({ recipeId: item.recipeId, stepId: item.stepId })}
+        onOpen={setOpen}
         onReorder={(from, to) => saveDay({ order: movePrepItem(shown.map((item) => item.key), from, to) })}
       />
-      {open && openRecipe ? <PrepSheet recipe={openRecipe} stepId={open.stepId} onClose={() => setOpen(null)} /> : null}
+      {open ? (
+        <PrepSheet
+          recipe={openRecipe}
+          stepId={open.stepId}
+          label={open.label}
+          detail={open.text}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </section>
   );
 }
@@ -120,7 +128,7 @@ function PrepCopy({ item, date, ticked }: { item: TimedPrep; date: string; ticke
   return (
     <>
       <span className="prep-kicker">{prepKicker(item, date)}</span>
-      <span className={ticked ? "plan-step-copy prep-text is-done" : "plan-step-copy prep-text"}>{item.text}</span>
+      <span className={ticked ? "plan-step-copy prep-text is-done" : "plan-step-copy prep-text"}>{item.label}</span>
     </>
   );
 }
@@ -253,26 +261,20 @@ function PrepRows({
             className={["prep-step", ticked ? "is-done" : "", lifted ? "is-lifted" : ""].filter(Boolean).join(" ")}
             style={transform ? { transform } : undefined}
           >
-            <button type="button" className="prep-handle" data-prep-handle="" aria-label={`Reorder ${item.text}`}>
+            <button type="button" className="prep-handle" data-prep-handle="" aria-label={`Reorder ${item.label}`}>
               <Grip />
             </button>
             <label className="plan-step-check">
               <input
                 type="checkbox"
                 checked={ticked}
-                aria-label={`Done, ${item.occasion}: ${item.text}`}
+                aria-label={`Done, ${item.occasion}: ${item.label}`}
                 onChange={() => onToggle(item.key)}
               />
             </label>
-            {item.recipeId ? (
-              <button type="button" className="plan-step-open" onClick={() => onOpen(item)}>
-                <PrepCopy item={item} date={date} ticked={ticked} />
-              </button>
-            ) : (
-              <span className="plan-step-static">
-                <PrepCopy item={item} date={date} ticked={ticked} />
-              </span>
-            )}
+            <button type="button" className="plan-step-open" onClick={() => onOpen(item)}>
+              <PrepCopy item={item} date={date} ticked={ticked} />
+            </button>
           </li>
         );
       })}
@@ -288,10 +290,24 @@ function Grip() {
   );
 }
 
-function PrepSheet({ recipe, stepId, onClose }: { recipe: Recipe; stepId: string; onClose: () => void }) {
+function PrepSheet({
+  recipe,
+  stepId,
+  label,
+  detail,
+  onClose,
+}: {
+  recipe: Recipe | null;
+  stepId: string;
+  label: string;
+  detail: string;
+  onClose: () => void;
+}) {
   const body = useRef<HTMLDivElement>(null);
   const step = useRef<HTMLLIElement>(null);
-  const focusIndex = recipe.steps.findIndex((item) => item.id === stepId);
+  const focusIndex = recipe ? recipe.steps.findIndex((item) => item.id === stepId) : -1;
+  const stepText = focusIndex >= 0 ? recipe?.steps[focusIndex]?.text ?? "" : "";
+  const showDetail = detail.trim() !== stepText.trim();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -313,7 +329,7 @@ function PrepSheet({ recipe, stepId, onClose }: { recipe: Recipe; stepId: string
     place();
     const frame = requestAnimationFrame(place);
     return () => cancelAnimationFrame(frame);
-  }, [recipe.id, stepId]);
+  }, [recipe?.id, stepId]);
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -321,21 +337,23 @@ function PrepSheet({ recipe, stepId, onClose }: { recipe: Recipe; stepId: string
         className="picker-sheet prep-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={recipe.name}
+        aria-label={recipe?.name ?? label}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="sheet-grab" aria-hidden="true" />
         <button type="button" className="back-btn" onClick={onClose}>
           Close
         </button>
-        <h2 className="sheet-title">{recipe.name}</h2>
+        <h2 className="sheet-title">{recipe?.name ?? label}</h2>
         <div className="prep-sheet-body" ref={body}>
-          {recipe.servings > 0 ? (
+          {showDetail ? <p className="prep-detail">{detail}</p> : null}
+          {recipe && recipe.servings > 0 ? (
             <p className="prep-servings">
               {recipe.servings} {recipe.servings === 1 ? "serving" : "servings"}
             </p>
           ) : null}
-          <h3>Ingredients</h3>
+          {recipe ? <h3>Ingredients</h3> : null}
+          {recipe ? (
           <ul className="tick-list">
             {recipe.ingredients.map((ingredient) =>
               isIngredientHeading(ingredient) ? (
@@ -351,7 +369,9 @@ function PrepSheet({ recipe, stepId, onClose }: { recipe: Recipe; stepId: string
               ),
             )}
           </ul>
-          <h3>Method</h3>
+          ) : null}
+          {recipe ? <h3>Method</h3> : null}
+          {recipe ? (
           <ol className="method">
             {recipe.steps.map((item, index) => (
               <li
@@ -364,8 +384,9 @@ function PrepSheet({ recipe, stepId, onClose }: { recipe: Recipe; stepId: string
               </li>
             ))}
           </ol>
-          {recipe.notes ? <p>{recipe.notes}</p> : null}
-          {recipe.sourceUrl ? (
+          ) : null}
+          {recipe?.notes ? <p>{recipe.notes}</p> : null}
+          {recipe?.sourceUrl ? (
             <p>
               <a href={recipe.sourceUrl}>Source</a>
             </p>
