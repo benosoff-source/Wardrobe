@@ -1600,6 +1600,100 @@ h3 {
   color: var(--ink);
 }
 .plan-step-edit-gap { width: 44px; }
+.prep-head { align-items: flex-end; justify-content: space-between; }
+.prep-head .step-title { margin: 0; }
+.prep-head .action-bar { padding: 0; }
+.prep-day { margin: 2px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.prep-serve { max-width: 11rem; margin: 14px 0 8px; }
+.prep-list.is-dragging { user-select: none; -webkit-user-select: none; }
+.tick-list li.prep-step {
+  display: grid;
+  grid-template-columns: 44px 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
+  padding: 2px 0;
+  background: var(--bg);
+  touch-action: pan-y;
+}
+.tick-list li.prep-step.is-lifted {
+  position: relative;
+  z-index: 3;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  border-radius: 16px;
+}
+.tick-list button.prep-handle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+.tick-list button.prep-handle svg { -webkit-user-drag: none; pointer-events: none; }
+.tick-list button.prep-handle:active { color: var(--ink); cursor: grabbing; }
+.tick-list li.prep-step .plan-step-check {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 0 0;
+}
+.tick-list li.prep-step .plan-step-check input {
+  width: 28px;
+  height: 28px;
+}
+.tick-list li.prep-step .plan-step-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 4px 10px 0;
+}
+.prep-kicker,
+.prep-step .prep-text {
+  flex: none;
+  width: 100%;
+}
+.prep-kicker {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.prep-step.is-done .prep-text { color: var(--muted); text-decoration: line-through; }
+.picker-sheet.prep-sheet {
+  height: min(80dvh, 760px);
+  max-height: min(80dvh, 760px);
+}
+.prep-sheet .back-btn { margin: 0 12px; }
+.prep-sheet .sheet-title { margin-bottom: 0; }
+.prep-sheet-body {
+  overflow: auto;
+  min-height: 0;
+  padding: 0 12px 8px;
+}
+.prep-servings { margin: 4px 0 12px; color: var(--muted); }
+.prep-sheet .method li.is-current {
+  background: var(--brass-soft);
+  border-radius: 12px;
+  box-shadow: inset 3px 0 0 var(--brass);
+  padding: 8px 10px;
+}
 .tick-list li.plan-step .plan-step-input {
   display: block;
   min-height: 44px;

@@ -1,0 +1,356 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLife } from "../life/Life";
+import { formatMeasure, isIngredientHeading } from "../life/measure";
+import {
+  defaultServeTime,
+  formatPrepWhen,
+  itemsForDay,
+  mergePrepOrder,
+  movePrepItem,
+  normalizeClock,
+  sameOrder,
+  schedulePrep,
+  timeInOrder,
+  type PrepDay,
+  type TimedPrep,
+} from "../life/prep";
+import { addDays, isoDate } from "../life/plan";
+import type { Recipe } from "../life/types";
+
+function dayLabel(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(year, (month ?? 1) - 1, day ?? 1);
+  return date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
+function scrollParent(): HTMLElement | null {
+  const frame = document.querySelector("main.frame");
+  if (frame instanceof HTMLElement) {
+    const overflow = getComputedStyle(frame).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return frame;
+  }
+  return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null;
+}
+
+export function PrepList() {
+  const life = useLife();
+  const [date, setDate] = useState(() => isoDate(new Date()));
+  const [open, setOpen] = useState<{ recipeId: string; stepId: string } | null>(null);
+  const day = life.prep.days[date] ?? { serveTime: "", order: [], done: [] };
+  const serveTime = day.serveTime || defaultServeTime(date, life.plan, life.parties);
+  const items = useMemo(
+    () => itemsForDay(date, life.plan, life.parties, life.recipes, serveTime),
+    [date, life.plan, life.parties, life.recipes, serveTime],
+  );
+  const automatic = useMemo(() => schedulePrep(items), [items]);
+  const autoKeys = useMemo(() => automatic.map((item) => item.key), [automatic]);
+  const order = useMemo(() => mergePrepOrder(day.order, autoKeys), [day.order, autoKeys]);
+  const manual = day.order.length > 0 && !sameOrder(order, autoKeys);
+  const shown = useMemo(() => {
+    if (!manual) return automatic;
+    const byKey = new Map(items.map((item) => [item.key, item]));
+    return timeInOrder(order.flatMap((key) => {
+      const item = byKey.get(key);
+      return item ? [item] : [];
+    }));
+  }, [automatic, items, manual, order]);
+  const done = useMemo(() => new Set(day.done), [day.done]);
+  const openRecipe = open ? life.recipes.find((recipe) => recipe.id === open.recipeId) ?? null : null;
+
+  const saveDay = (patch: Partial<PrepDay>) => {
+    const current = life.prep.days[date] ?? { serveTime: "", order: [], done: [] };
+    void life.savePrep({
+      ...life.prep,
+      days: { ...life.prep.days, [date]: { ...current, ...patch } },
+    });
+  };
+
+  return (
+    <section data-screen="prep">
+        <div className="library-head prep-head">
+        <div>
+          <h2 className="step-title">Prep</h2>
+          <p className="prep-day">{dayLabel(date)}</p>
+        </div>
+        <div className="action-bar">
+          <button type="button" className="btn btn-quiet" onClick={() => setDate(addDays(date, -1))}>
+            Previous day
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setDate(addDays(date, 1))}>
+            Next day
+          </button>
+        </div>
+      </div>
+      <label className="field prep-serve">
+        <span>Serve</span>
+        <input
+          type="time"
+          value={serveTime}
+          onChange={(event) => saveDay({ serveTime: normalizeClock(event.target.value) })}
+        />
+      </label>
+      <PrepRows
+        date={date}
+        items={shown}
+        done={done}
+        onToggle={(key) => {
+          const next = new Set(day.done);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          saveDay({ done: [...next] });
+        }}
+        onOpen={(item) => setOpen({ recipeId: item.recipeId, stepId: item.stepId })}
+        onReorder={(from, to) => saveDay({ order: movePrepItem(shown.map((item) => item.key), from, to) })}
+      />
+      {open && openRecipe ? <PrepSheet recipe={openRecipe} stepId={open.stepId} onClose={() => setOpen(null)} /> : null}
+    </section>
+  );
+}
+
+function PrepRows({
+  date,
+  items,
+  done,
+  onToggle,
+  onOpen,
+  onReorder,
+}: {
+  date: string;
+  items: TimedPrep[];
+  done: Set<string>;
+  onToggle: (key: string) => void;
+  onOpen: (item: TimedPrep) => void;
+  onReorder: (from: number, to: number) => void;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const onReorderRef = useRef(onReorder);
+  onReorderRef.current = onReorder;
+  const [drag, setDrag] = useState<{ from: number; to: number; dy: number; height: number } | null>(null);
+
+  useEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    let active: {
+      pointerId: number;
+      from: number;
+      to: number;
+      originY: number;
+      scrollTop: number;
+      height: number;
+      tops: number[];
+      heights: number[];
+    } | null = null;
+
+    const scrollerTop = () => {
+      const scroller = scrollParent();
+      return scroller ? scroller.scrollTop : window.scrollY;
+    };
+
+    const onDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const handle = target.closest<HTMLElement>("[data-prep-handle]");
+      if (!handle || !root.contains(handle)) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      const row = handle.closest<HTMLElement>("[data-prep-index]");
+      if (!row) return;
+      event.preventDefault();
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch {
+        /* The pointer can already be gone. */
+      }
+      const rows = [...root.querySelectorAll<HTMLElement>("[data-prep-index]")];
+      const from = Number(row.dataset.prepIndex);
+      const height = row.getBoundingClientRect().height;
+      active = {
+        pointerId: event.pointerId,
+        from,
+        to: from,
+        originY: event.clientY,
+        scrollTop: scrollerTop(),
+        height,
+        tops: rows.map((el) => el.getBoundingClientRect().top),
+        heights: rows.map((el) => el.getBoundingClientRect().height),
+      };
+      setDrag({ from, to: from, dy: 0, height });
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (!active || event.pointerId !== active.pointerId) return;
+      event.preventDefault();
+      const delta = scrollerTop() - active.scrollTop;
+      let to = 0;
+      for (let index = 0; index < active.tops.length; index += 1) {
+        const mid = active.tops[index] - delta + active.heights[index] / 2;
+        if (event.clientY > mid) to = index;
+      }
+      active.to = to;
+      setDrag({ from: active.from, to, dy: event.clientY - active.originY + delta, height: active.height });
+      const scroller = scrollParent();
+      if (event.clientY < 96) {
+        if (scroller) scroller.scrollTop -= 16;
+        else window.scrollBy(0, -16);
+      } else if (event.clientY > window.innerHeight - 96) {
+        if (scroller) scroller.scrollTop += 16;
+        else window.scrollBy(0, 16);
+      }
+    };
+
+    const finish = (event: PointerEvent) => {
+      if (!active || event.pointerId !== active.pointerId) return;
+      const { from, to } = active;
+      active = null;
+      setDrag(null);
+      if (from !== to) onReorderRef.current(from, to);
+    };
+
+    root.addEventListener("pointerdown", onDown, { capture: true, passive: false });
+    root.addEventListener("pointermove", onMove, { capture: true, passive: false });
+    root.addEventListener("pointerup", finish, true);
+    root.addEventListener("pointercancel", finish, true);
+    return () => {
+      root.removeEventListener("pointerdown", onDown, true);
+      root.removeEventListener("pointermove", onMove, true);
+      root.removeEventListener("pointerup", finish, true);
+      root.removeEventListener("pointercancel", finish, true);
+    };
+  }, []);
+
+  return (
+    <ul className={drag ? "tick-list prep-list is-dragging" : "tick-list prep-list"} ref={list}>
+      {items.map((item, index) => {
+        const ticked = done.has(item.key);
+        let shift = 0;
+        if (drag && index !== drag.from) {
+          if (drag.to > drag.from && index > drag.from && index <= drag.to) shift = -drag.height;
+          else if (drag.to < drag.from && index < drag.from && index >= drag.to) shift = drag.height;
+        }
+        const lifted = drag?.from === index;
+        const transform = lifted ? `translateY(${drag.dy}px)` : shift ? `translateY(${shift}px)` : undefined;
+        return (
+          <li
+            key={item.key}
+            data-prep-index={index}
+            className={["prep-step", ticked ? "is-done" : "", lifted ? "is-lifted" : ""].filter(Boolean).join(" ")}
+            style={transform ? { transform } : undefined}
+          >
+            <button type="button" className="prep-handle" data-prep-handle="" aria-label={`Reorder ${item.text}`}>
+              <Grip />
+            </button>
+            <label className="plan-step-check">
+              <input
+                type="checkbox"
+                checked={ticked}
+                aria-label={`Done, ${item.recipeName}: ${item.text}`}
+                onChange={() => onToggle(item.key)}
+              />
+            </label>
+            <button type="button" className="plan-step-open" onClick={() => onOpen(item)}>
+              <span className="prep-kicker">
+                {formatPrepWhen(item.start, date)} · {item.recipeName}
+              </span>
+              <span className={ticked ? "plan-step-copy prep-text is-done" : "plan-step-copy prep-text"}>{item.text}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Grip() {
+  return (
+    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+      <path d="M3 4.5 H13 M3 8 H13 M3 11.5 H13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PrepSheet({ recipe, stepId, onClose }: { recipe: Recipe; stepId: string; onClose: () => void }) {
+  const body = useRef<HTMLDivElement>(null);
+  const step = useRef<HTMLLIElement>(null);
+  const focusIndex = recipe.steps.findIndex((item) => item.id === stepId);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useLayoutEffect(() => {
+    const list = body.current;
+    const el = step.current;
+    if (!list || !el) return;
+    const place = () => {
+      const listRect = list.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      list.scrollTop += elRect.top - listRect.top - list.clientHeight / 2 + elRect.height / 2;
+    };
+    place();
+    const frame = requestAnimationFrame(place);
+    return () => cancelAnimationFrame(frame);
+  }, [recipe.id, stepId]);
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div
+        className="picker-sheet prep-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={recipe.name}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="sheet-grab" aria-hidden="true" />
+        <button type="button" className="back-btn" onClick={onClose}>
+          Close
+        </button>
+        <h2 className="sheet-title">{recipe.name}</h2>
+        <div className="prep-sheet-body" ref={body}>
+          {recipe.servings > 0 ? (
+            <p className="prep-servings">
+              {recipe.servings} {recipe.servings === 1 ? "serving" : "servings"}
+            </p>
+          ) : null}
+          <h3>Ingredients</h3>
+          <ul className="tick-list">
+            {recipe.ingredients.map((ingredient) =>
+              isIngredientHeading(ingredient) ? (
+                <li key={ingredient.id} className="ingredient-heading">
+                  <span>{ingredient.item}</span>
+                </li>
+              ) : (
+                <li key={ingredient.id}>
+                  <span>
+                    {formatMeasure(ingredient.quantity, ingredient.unit)} {ingredient.item}
+                  </span>
+                </li>
+              ),
+            )}
+          </ul>
+          <h3>Method</h3>
+          <ol className="method">
+            {recipe.steps.map((item, index) => (
+              <li
+                key={item.id}
+                ref={index === focusIndex ? step : undefined}
+                className={index === focusIndex ? "is-current" : undefined}
+                aria-current={index === focusIndex ? "step" : undefined}
+              >
+                {item.text}
+              </li>
+            ))}
+          </ol>
+          {recipe.notes ? <p>{recipe.notes}</p> : null}
+          {recipe.sourceUrl ? (
+            <p>
+              <a href={recipe.sourceUrl}>Source</a>
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

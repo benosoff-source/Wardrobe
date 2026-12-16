@@ -10,6 +10,7 @@ Grace is a collaborator on the same repository. Recipes, the meal plan, shopping
 README.md
 mealplan.json
 shopping.json
+prep.json
 recipes/<id>.json
 recipes/images/<id>.jpg
 parties/<id>.json
@@ -75,6 +76,22 @@ calendar.json
 ```
 
 `shopping.json` is the ticked list. The app rebuilds it from the current week and keeps ticks when the ingredient and unit still match.
+
+`prep.json` is the prep list. It keeps, for each day, the serve time, any order the cook has dragged into place, and which steps are ticked. It stores step keys (`recipeId:stepId`), not a copy of the recipes. An empty `order` means the app is still choosing the running order.
+
+```json
+{
+  "schema": 1,
+  "updatedAt": "2026-12-16T18:00:00.000Z",
+  "days": {
+    "2026-12-16": {
+      "serveTime": "19:30",
+      "order": ["roast-chicken:step-1", "roast-chicken:step-2"],
+      "done": ["roast-chicken:step-1"]
+    }
+  }
+}
+```
 
 `parties/<id>.json` holds the date, `serveTime` (`HH:MM`), guests, menu (`recipeId` and `servings`), notes, generated tasks and a shopping list. Tasks can be edited after they are generated. Each task stores `recipeId` from the recipe it was generated from. An empty `recipeId` is a loose step, including one whose text says "(no recipe)". A task written before that field existed still opens a recipe only when its text starts with that recipe's exact name and then ": ". `menuFile` is optional. When it is a path such as `parties/attachments/<id>.pdf`, that PDF is the menu. When it is `""`, the app builds the menu from the recipes. A missing `menuFile` does the same, except Christmas lunch 2026, which uses `parties/attachments/christmas-lunch-2026-menus.pdf`.
 

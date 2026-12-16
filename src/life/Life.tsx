@@ -21,6 +21,7 @@ import { londonNow } from "../health/dates";
 import { healthPaths } from "../health/paths";
 import { previewDocuments, previewRequested } from "../health/preview";
 import { mondayOf } from "./plan";
+import { PREP_PATH, emptyPrep, parsePrep, type PrepFile } from "./prep";
 
 const TOKEN_KEY = "life-github-token";
 
@@ -52,6 +53,8 @@ type LifeValue = {
   deleteRecipe: (id: string) => Promise<void>;
   savePlan: (plan: MealPlan) => Promise<void>;
   saveShopping: (list: ShoppingList) => Promise<void>;
+  prep: PrepFile;
+  savePrep: (next: PrepFile) => Promise<void>;
   saveParty: (party: Party) => Promise<void>;
   deleteParty: (id: string) => Promise<void>;
   saveAttachment: (path: string, dataUrl: string) => Promise<boolean>;
@@ -227,7 +230,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         }
         await pushFile(file, `Sync ${file.path}`, file.text.startsWith("data:"));
       }
-      const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json", SHOP_PATH, CELLAR_PATH];
+      const paths = ["mealplan.json", "shopping.json", "looks.json", "calendar.json", "budget/household.json", SHOP_PATH, CELLAR_PATH, PREP_PATH];
       const health = healthPaths(wardrobeOwner());
       paths.push(health.profile, health.weights, health.nutrition);
       const healthWeeks = await ghList(token, health.weeksDir);
@@ -336,6 +339,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     return file ? parseJson<ShoppingList>(file.text, emptyShopping()) : emptyShopping();
   }, [files]);
 
+  const prep = useMemo(() => {
+    const file = files.find((item) => item.path === PREP_PATH);
+    return file ? parsePrep(file.text) : emptyPrep();
+  }, [files]);
+
   const parties = useMemo(
     () =>
       files
@@ -398,6 +406,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       recipes,
       plan,
       shopping,
+      prep,
       parties,
       images,
       looks,
@@ -486,6 +495,10 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           "Update the shopping list",
         );
       },
+      savePrep: async (next) => {
+        const doc: PrepFile = { ...next, schema: 1, updatedAt: new Date().toISOString() };
+        await write(PREP_PATH, `${JSON.stringify(doc, null, 2)}\n`, "Update the prep list");
+      },
       saveParty: async (party) => {
         const next = { ...party, schema: 1 as const, updatedAt: new Date().toISOString() };
         await write(`parties/${next.id}.json`, `${JSON.stringify(next, null, 2)}\n`, `Save ${next.name}`);
@@ -555,7 +568,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await write(path, text.endsWith("\n") ? text : `${text}\n`, message);
       },
     }),
-    [cellar, connected, detail, diary, documents, files, household, images, looks, parties, plan, profile, ready, recipes, remember, shop, shopping, status, sync, upsert, write],
+    [cellar, connected, detail, diary, documents, files, household, images, looks, parties, plan, prep, profile, ready, recipes, remember, shop, shopping, status, sync, upsert, write],
   );
 
   return <LifeContext.Provider value={value}>{children}</LifeContext.Provider>;
