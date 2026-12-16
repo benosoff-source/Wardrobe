@@ -11,6 +11,7 @@ Ben and Grace share everything here except wardrobes. Each person uses their own
 - \`recipes/images/<id>.jpg\` optional photo
 - \`mealplan.json\` the shared week
 - \`shopping.json\` the shared list
+- \`prep.json\` the prep list: for each day, the serve time, a dragged step order, and ticked steps. Keys are \`recipeId:stepId\`. The recipes themselves stay in \`recipes/\`.
 - \`parties/<id>.json\` a dinner party
 - \`parties/attachments/<id>.pdf\` an optional menu PDF. The plan's \`menuFile\` points at it
 - \`looks.json\` saved outfits for Ben and for Grace

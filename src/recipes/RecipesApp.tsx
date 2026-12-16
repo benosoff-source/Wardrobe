@@ -22,6 +22,7 @@ import {
 } from "../life/plan";
 import { RecipeEnergy } from "../health/RecipeEnergy";
 import { PlanStep } from "./PlanStep";
+import { PrepList } from "./PrepList";
 import {
   newId,
   type MealSlot,
@@ -36,6 +37,7 @@ type Screen =
   | { name: "edit"; id: string | null }
   | { name: "cook"; id: string }
   | { name: "plan" }
+  | { name: "prep" }
   | { name: "calendar" }
   | { name: "shop" }
   | { name: "parties" }
@@ -146,6 +148,9 @@ export function RecipesApp() {
         <button type="button" aria-pressed={screen.name === "plan"} onClick={() => setScreen({ name: "plan" })}>
           Plan
         </button>
+        <button type="button" aria-pressed={screen.name === "prep"} onClick={() => setScreen({ name: "prep" })}>
+          Prep
+        </button>
         <button type="button" aria-pressed={screen.name === "calendar"} onClick={() => setScreen({ name: "calendar" })}>
           Calendar
         </button>
@@ -193,6 +198,7 @@ export function RecipesApp() {
       ) : null}
       {screen.name === "cook" && recipe ? <Cook recipe={recipe} onClose={goBack} /> : null}
       {screen.name === "plan" ? <Planner onOpen={openRecipe} /> : null}
+      {screen.name === "prep" ? <PrepList /> : null}
       {screen.name === "calendar" ? <MonthCalendar onOpen={openRecipe} /> : null}
       {screen.name === "shop" ? <ShopList /> : null}
       {screen.name === "parties" ? <PartyList onOpen={(id) => setScreen({ name: "party", id })} /> : null}
