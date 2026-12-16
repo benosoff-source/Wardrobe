@@ -22,7 +22,7 @@ Ben and Grace share everything here except wardrobes. Each person uses their own
 - \`cellar/labels/<id>.jpg\` the matching label close-up for that wine. The app shows it on the cellar list and on the wine. Photos are added here from outside the app.
 - \`health/<person>/\` calorie tracking for that person (\`ben\` or \`grace\`). \`profile.json\` is the body and the usual day. \`weights.json\` is the weight log. \`weeks/<monday>.json\` is that week's food. \`health/nutrition.json\` is shared recipe energy. The field-by-field schema is in the public repo at \`docs/health-data.md\`.
 
-The field-by-field schema, including \`makeAhead.dayOffset\` and the optional \`winePairing\` block (\`wineIds\`, \`style\`, \`note\`, \`updatedAt\`), is in the public repo at \`docs/recipe-schema.md\`. \`wineIds\` are the \`id\` values from \`cellar.json\`. A recipe added by committing a JSON file is picked up on the next sync. If the phone has also edited that file, the app refetches, merges lists by id, and keeps the newer plain fields.
+The field-by-field schema, including \`makeAhead.dayOffset\` and the optional \`winePairing\` block (\`options\` with \`wineId\`, \`tier\` and \`note\`, plus \`style\` and \`updatedAt\`), is in the public repo at \`docs/recipe-schema.md\`. \`wineId\` values are the \`id\` fields from \`cellar.json\`. A recipe added by committing a JSON file is picked up on the next sync. If the phone has also edited that file, the app refetches, merges lists by id, and keeps the newer plain fields.
 
 \`schema\` is \`1\`.
 `;

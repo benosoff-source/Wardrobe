@@ -32,7 +32,7 @@ function style(pairing: Pairing): string {
   return pairing.wines.length === 0 ? pairing.style : "";
 }
 
-const none: Pairing = { wines: [], style: "", note: "" };
+const none: Pairing = { wines: [], style: "" };
 
 const barolo = bottle({
   id: "barolo",
@@ -137,7 +137,7 @@ describe("wine pairing", () => {
     const pairing = pairRecipe(beef, [chablis, barolo, pinot]);
     expect(ids(pairing)[0]).toBe("barolo");
     expect(ids(pairing)).not.toContain("chablis");
-    expect(pairing.wines[0]?.meta).toContain("Nebbiolo");
+    expect(pairing.wines[0]?.name).toContain("Barolo");
   });
 
   it("infers a full body for Cabernet when the bottle does not say", () => {
@@ -164,7 +164,7 @@ describe("wine pairing", () => {
     const sole = dish("Lemon sole", ["lemon sole", "lemon"]);
     const pairing = pairRecipe(sole, [cabernet, muscadet]);
     expect(ids(pairing)).toEqual(["muscadet"]);
-    expect(pairing.wines[0]?.meta).toBe("White · Muscadet");
+    expect(pairing.wines[0]?.name).toBe("Example Muscadet");
     expect(style(pairRecipe(sole, [cabernet]))).toBe("Crisp white, e.g. Chablis or Muscadet");
   });
 
@@ -198,45 +198,53 @@ describe("wine pairing", () => {
     expect(style(pairRecipe(beef, [gone, chablis]))).toBe("Full-bodied red, e.g. Barolo or Syrah");
   });
 
-  it("lists written bottles first, then fills from the rules", () => {
+  it("lists a written option from each price band, cheapest first", () => {
     const recipe = dish("Roast beef", ["beef"]);
+    const house = bottle({ id: "house", name: "House claret 2019", colour: "red", grape: "Merlot", price: 12 });
+    const rioja = bottle({ id: "rioja", name: "Example Rioja 2018", colour: "red", grape: "Tempranillo", price: 24 });
+    const baroloPriced = bottle({ id: "barolo", name: "Example Barolo 2019", colour: "red", grape: "Nebbiolo", region: "Barolo", price: 80 });
     recipe.winePairing = {
-      wineIds: ["chablis", "missing"],
       style: "Full-bodied red, e.g. Barolo or Syrah",
-      note: "The tannin meets the fat.\nDecant it.",
       updatedAt: "2026-12-16T12:00:00.000Z",
+      options: [
+        { wineId: "barolo", tier: "special", note: "Firm tannins for the seared crust." },
+        { wineId: "missing", tier: "mid", note: "Gone." },
+        { wineId: "house", tier: "everyday", note: "A softer claret for a weeknight." },
+        { wineId: "rioja", tier: "mid", note: "Cedar and cherry for the meat." },
+      ],
     };
-    const pairing = pairRecipe(recipe, [pinot, barolo, chablis, chianti]);
-    expect(ids(pairing)).toEqual(["chablis", "barolo", "chianti"]);
+    const pairing = pairRecipe(recipe, [baroloPriced, house, rioja, pinot]);
+    expect(ids(pairing)).toEqual(["house", "rioja", "barolo"]);
+    expect(pairing.wines.map((wine) => wine.tier)).toEqual(["everyday", "mid", "special"]);
+    expect(pairing.wines[0]?.tierLabel).toBe("Everyday · £12");
+    expect(pairing.wines[2]?.note).toBe("Firm tannins for the seared crust.");
     expect(pairing.style).toBe("Full-bodied red, e.g. Barolo or Syrah");
-    expect(pairing.note).toBe("The tannin meets the fat. Decant it.");
   });
 
-  it("skips a written bottle that is missing or empty, then uses the rules", () => {
+  it("still reads the older wineIds list, and skips an empty bottle", () => {
     const recipe = dish("Roast beef", ["beef"]);
     recipe.winePairing = { wineIds: ["missing", "barolo"], style: "A mature claret", note: "Written for the rib." };
     const pairing = pairRecipe(recipe, [{ ...barolo, bottles: 0 }, chianti]);
     expect(ids(pairing)).toEqual(["chianti"]);
+    expect(pairing.wines[0]?.note).toBe("Tannin and weight for the meat.");
     expect(pairing.style).toBe("A mature claret");
-    expect(pairing.note).toBe("Written for the rib.");
   });
 
   it("keeps a written style beside the ranked bottles", () => {
     const recipe = dish("Roast beef", ["beef"]);
-    recipe.winePairing = { style: "Whatever is open", note: "Open the nearest red." };
+    recipe.winePairing = { style: "Whatever is open" };
     const pairing = pairRecipe(recipe, [barolo]);
     expect(ids(pairing)).toEqual(["barolo"]);
     expect(pairing.style).toBe("Whatever is open");
-    expect(pairing.note).toBe("Open the nearest red.");
+    expect(pairing.wines[0]?.note).toBe("Tannin and weight for the meat.");
   });
 
   it("uses the written style when nothing listed or ranked is in stock", () => {
     const recipe = dish("Roast beef", ["beef"]);
-    recipe.winePairing = { style: "A mature claret", note: "Decant it.", wineIds: ["missing", "barolo"] };
+    recipe.winePairing = { style: "A mature claret", wineIds: ["missing", "barolo"] };
     const pairing = pairRecipe(recipe, [{ ...barolo, bottles: 0 }, chablis]);
     expect(pairing.wines).toEqual([]);
     expect(pairing.style).toBe("A mature claret");
-    expect(pairing.note).toBe("Decant it.");
   });
 });
 

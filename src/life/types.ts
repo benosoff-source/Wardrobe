@@ -22,15 +22,27 @@ export type MakeAhead = {
   text: string;
 };
 
+/** Price band for a written pairing. The app shows this label with the bottle. */
+export type WineTier = "everyday" | "mid" | "special";
+
+/** One bottle suggested for a recipe. */
+export type WinePairingOption = {
+  wineId: string;
+  tier?: WineTier;
+  /** One line on why this bottle works with the dish. */
+  note?: string;
+};
+
 /**
- * Optional pairing written on the recipe. In-stock `wineIds` are shown
- * first, in that order. The rule engine fills any gap, and is the whole
- * list when every id is missing or out of stock. `style` and `note` are
- * shown with the bottles. `updatedAt` is kept and not shown.
+ * Optional pairing written on the recipe. `options` is the list to show.
+ * `wineIds` and `note` are the older shape, still read when `options` is absent.
+ * `updatedAt` is kept and not shown.
  */
 export type WinePairing = {
+  options?: WinePairingOption[];
   wineIds?: string[];
   style?: string;
+  /** Older single note. Used only when `options` is absent. */
   note?: string;
   updatedAt?: string;
 };

@@ -20,17 +20,18 @@
  * zero are candidates. Anything weaker is dropped and the section shows
  * the ideal style instead of a poor match.
  *
- * A `winePairing` block on the recipe is not a replacement. In-stock
- * `wineIds` are listed first, in the order written. The rules then fill
- * the remaining places, skipping ids that are missing or have no bottles.
- * `style` and `note` are shown with that list. With no bottles at all,
- * `style` is the line, or the ideal style when the recipe did not write one.
+ * A `winePairing` block lists up to three bottles. `options` is the
+ * current shape: each entry has a cellar id, a price tier and its own
+ * note. The older `wineIds` list is still read when `options` is absent.
+ * Missing ids and empty bottles are skipped. The rules fill any gap, and
+ * decide the whole list when nothing written is in stock. Tiers follow
+ * the bottle price: under £20 everyday, £20 to £40 mid, £40 and over special.
  */
 
 import { isIngredientHeading } from "../life/measure";
 import { partyMenu } from "../life/menu";
-import type { Party, Recipe } from "../life/types";
-import { colourLabel, type Wine, type WineColour } from "../wine/cellar";
+import type { Party, Recipe, WineTier } from "../life/types";
+import { priceLabel, type Wine, type WineColour } from "../wine/cellar";
 
 export type Protein =
   | "red-meat"
@@ -64,16 +65,16 @@ export type DishProfile = {
 export type PairingWine = {
   id: string;
   name: string;
-  /** Colour, grape and region, when we know them. */
-  meta: string;
+  tier: WineTier | "";
+  /** "Everyday · £12", or whichever of those is known. */
+  tierLabel: string;
+  note: string;
 };
 
 export type Pairing = {
   wines: PairingWine[];
-  /** A written style, or the ideal line when no bottle is shown. Empty when bottles are shown and the recipe did not write one. */
+  /** A written style, or the ideal line when no bottle is shown. */
   style: string;
-  /** One line from the recipe. Empty when the recipe did not write one. */
-  note: string;
 };
 
 export type PartyWine = {
@@ -960,43 +961,106 @@ function idealStyle(profile: DishProfile): string {
   return "Crisp white, e.g. Sauvignon Blanc or Pinot Grigio";
 }
 
-function present(wine: Wine, traits: Traits): PairingWine {
-  const grape = wine.grape.trim();
-  const region = wine.region.trim() || traits.regionLabel;
-  const regionLine = region && region.toLowerCase() !== grape.toLowerCase() ? region : "";
-  const meta = [wine.colour ? colourLabel(wine.colour) : "", grape, regionLine].filter(Boolean).join(" · ");
-  return { id: wine.id, name: wine.name, meta };
+const TIER_RANK: Record<WineTier | "", number> = { everyday: 0, mid: 1, special: 2, "": 3 };
+
+/** Under £20, £20 to £40, £40 and over. Same bands as the written tiers. */
+function tierFromPrice(wine: Wine): WineTier | "" {
+  const price = wine.pricePounds;
+  if (price === null || !Number.isFinite(price)) return "";
+  if (price < 20) return "everyday";
+  if (price < 40) return "mid";
+  return "special";
 }
 
-function readOverride(recipe: Recipe): { style: string; note: string; ids: string[] } | null {
+function tierWord(tier: WineTier | ""): string {
+  if (tier === "everyday") return "Everyday";
+  if (tier === "mid") return "Mid";
+  if (tier === "special") return "Special";
+  return "";
+}
+
+function labelFor(tier: WineTier | "", wine: Wine): string {
+  const price = wine.pricePounds !== null && Number.isFinite(wine.pricePounds) ? priceLabel(wine) : "";
+  return [tierWord(tier), price].filter(Boolean).join(" · ");
+}
+
+function oneLine(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+type WrittenOption = { wineId: string; tier: WineTier | ""; note: string };
+
+function readOverride(recipe: Recipe): { style: string; options: WrittenOption[] } | null {
   const raw = recipe.winePairing;
   if (!raw || typeof raw !== "object") return null;
-  const style = typeof raw.style === "string" ? raw.style.trim() : "";
-  const note = typeof raw.note === "string" ? raw.note.replace(/\s+/g, " ").trim() : "";
-  const ids = Array.isArray(raw.wineIds)
-    ? raw.wineIds.filter((id): id is string => typeof id === "string").map((id) => id.trim()).filter(Boolean)
-    : [];
-  if (!style && !note && ids.length === 0) return null;
-  return { style, note, ids };
+  const style = oneLine(raw.style);
+  const legacyNote = oneLine(raw.note);
+  const options: WrittenOption[] = [];
+  if (Array.isArray(raw.options)) {
+    for (const item of raw.options) {
+      if (!item || typeof item !== "object") continue;
+      const wineId = oneLine(item.wineId);
+      if (!wineId || options.some((option) => option.wineId === wineId)) continue;
+      const tier = item.tier === "everyday" || item.tier === "mid" || item.tier === "special" ? item.tier : "";
+      options.push({ wineId, tier, note: oneLine(item.note) });
+    }
+  }
+  if (options.length === 0 && Array.isArray(raw.wineIds)) {
+    for (const id of raw.wineIds) {
+      const wineId = oneLine(id);
+      if (!wineId || options.some((option) => option.wineId === wineId)) continue;
+      options.push({ wineId, tier: "", note: options.length === 0 ? legacyNote : "" });
+    }
+  }
+  if (!style && options.length === 0) return null;
+  return { style, options };
+}
+
+/** A short line for a bottle the rules added, so the row matches a written one. */
+function engineNote(profile: DishProfile, wine: Traits): string {
+  if (profile.protein === "dessert" || profile.sweetness >= 2 || profile.blueCheese) {
+    return wine.sweetness === "sweet"
+      ? "Sweetness to meet the pudding, with acidity to finish clean."
+      : "A lighter bottle beside the pudding.";
+  }
+  if (profile.spice >= 2 && (wine.sparkling || wine.aromatic || wine.sweetness === "off-dry")) {
+    return "Fruit and freshness to cool the chilli.";
+  }
+  if (delicate(profile) && (wine.colour === "white" || wine.colour === "sparkling" || wine.sparkling)) {
+    return "Acidity and freshness for the fish.";
+  }
+  if ((profile.protein === "red-meat" || (profile.protein === "game" && profile.gameWeight === "full")) && wine.colour === "red" && wine.tannin >= 2) {
+    return "Tannin and weight for the meat.";
+  }
+  if (wine.sparkling) return "Acidity and bubbles to cut the richness.";
+  if (wine.colour === "red") return "Red fruit and a savoury finish for the dish.";
+  return "A fresh white that will not cover the food.";
 }
 
 function inStock(wines: Wine[]): Wine[] {
   return wines.filter((wine) => wine.bottles > 0);
 }
 
-function pairingOf(wines: Wine[], style: string, note: string): Pairing {
+type Row = { wine: Wine; tier: WineTier | ""; note: string; traits: Traits };
+
+function asWine(row: Row): PairingWine {
   return {
-    wines: wines.map((wine) => present(wine, traitsOf(wine))),
-    style,
-    note,
+    id: row.wine.id,
+    name: row.wine.name,
+    tier: row.tier,
+    tierLabel: labelFor(row.tier, row.wine),
+    note: row.note,
   };
 }
 
+function prefer(rows: Row[]): Row | undefined {
+  return rows.find((row) => row.tier === "special") ?? rows.find((row) => row.tier === "mid") ?? rows[0];
+}
+
 /**
- * In-stock written bottles first, in the order they were listed, then
- * rule-engine matches up to `limit`. A written id with no stock, or no
- * matching bottle, is skipped. `style` and `note` travel with the list.
- * With no bottle left, `style` is the written line or the ideal style.
+ * Written bottles that are still in stock, then rule-engine matches up to
+ * `limit`, shown everyday, then mid, then special. A party asks for one
+ * bottle and is given the special, then the mid, then the everyday.
  */
 export function pairRecipe(
   recipe: Recipe,
@@ -1008,18 +1072,23 @@ export function pairRecipe(
   const stock = inStock(wines);
   const avoid = options?.avoid ?? new Set<string>();
   const override = readOverride(recipe);
-  const pinned: Wine[] = [];
+  const profile = profileOf(recipe);
+  const pinned: Row[] = [];
   if (override) {
-    for (const id of override.ids) {
-      const wine = stock.find((item) => item.id === id);
-      if (!wine || pinned.some((item) => item.id === wine.id)) continue;
-      pinned.push(wine);
+    for (const option of override.options) {
+      const wine = stock.find((item) => item.id === option.wineId);
+      if (!wine || pinned.some((row) => row.wine.id === wine.id)) continue;
+      const traits = traitsOf(wine);
+      pinned.push({
+        wine,
+        traits,
+        tier: option.tier || tierFromPrice(wine),
+        note: option.note || engineNote(profile, traits),
+      });
     }
   }
-  const lead = pinned.filter((wine) => !avoid.has(wine.id));
-
-  const profile = profileOf(recipe);
-  const leadIds = new Set(lead.map((wine) => wine.id));
+  const lead = pinned.filter((row) => !avoid.has(row.wine.id));
+  const leadIds = new Set(lead.map((row) => row.wine.id));
   const ranked = stock
     .filter((wine) => !leadIds.has(wine.id))
     .map((wine) => {
@@ -1030,15 +1099,34 @@ export function pairRecipe(
     .sort((a, b) => b.score - a.score || a.wine.name.localeCompare(b.wine.name, "en") || a.wine.id.localeCompare(b.wine.id));
   const fresh = ranked.filter((item) => !avoid.has(item.wine.id));
   const pool = fresh.length > 0 ? fresh : reuse ? ranked : [];
-  // The recipe shows every written bottle. A party asks for one.
-  const shownLead = limit <= 1 ? lead.slice(0, 1) : lead;
-  const room = Math.max(0, limit - shownLead.length);
-  let shown = [...shownLead, ...pool.slice(0, room).map((item) => item.wine)];
-  if (shown.length === 0 && reuse && pinned.length > 0) shown = pinned.slice(0, limit);
+  const room = Math.max(0, limit - lead.length);
+  const fills: Row[] = pool.slice(0, room).map((item) => ({
+    wine: item.wine,
+    traits: item.traits,
+    tier: tierFromPrice(item.wine),
+    note: engineNote(profile, item.traits),
+  }));
+  let rows = [...lead, ...fills].sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]);
+  if (limit <= 1) {
+    const pick = prefer(rows) ?? (reuse ? prefer(pinned) : undefined);
+    rows = pick ? [pick] : [];
+  } else if (rows.length > limit) {
+    const spread: Row[] = [];
+    for (const tier of ["everyday", "mid", "special", ""] as const) {
+      const found = rows.find((row) => row.tier === tier);
+      if (found) spread.push(found);
+      if (spread.length >= limit) break;
+    }
+    for (const row of rows) {
+      if (spread.length >= limit) break;
+      if (!spread.includes(row)) spread.push(row);
+    }
+    rows = spread.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]);
+  }
 
-  const note = override?.note ?? "";
-  if (shown.length === 0) return pairingOf([], override?.style || idealStyle(profile), note);
-  return pairingOf(shown, override?.style ?? "", note);
+  const style = override?.style ?? "";
+  if (rows.length === 0) return { wines: [], style: style || idealStyle(profile) };
+  return { wines: rows.map(asWine), style };
 }
 
 function anchorId(dishes: Array<{ id: string }>, recipes: Recipe[], course: string): string {
@@ -1060,7 +1148,7 @@ function anchorId(dishes: Array<{ id: string }>, recipes: Recipe[], course: stri
 
 function take(id: string, recipes: Recipe[], cellar: Wine[], avoid: Set<string>, reuse: boolean): Pairing {
   const recipe = recipes.find((item) => item.id === id);
-  if (!recipe) return { wines: [], style: "Crisp white, e.g. Sauvignon Blanc or Pinot Grigio", note: "" };
+  if (!recipe) return { wines: [], style: "Crisp white, e.g. Sauvignon Blanc or Pinot Grigio" };
   const pairing = pairRecipe(recipe, cellar, { avoid, limit: 1, reuse });
   if (pairing.wines[0]) avoid.add(pairing.wines[0].id);
   return pairing;

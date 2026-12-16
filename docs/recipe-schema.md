@@ -70,18 +70,35 @@ Written on `recipes/<id>.json`. Every field is optional. The app keeps the objec
 
 ```json
 "winePairing": {
-  "wineIds": ["example-barolo", "example-chianti"],
   "style": "Full-bodied red, e.g. Barolo or Syrah",
-  "note": "The tannin meets the fat.",
-  "updatedAt": "2026-12-16T12:00:00.000Z"
+  "updatedAt": "2026-12-16T13:40:00.000Z",
+  "options": [
+    {
+      "wineId": "example-claret",
+      "tier": "everyday",
+      "note": "A softer claret for a weeknight."
+    },
+    {
+      "wineId": "example-rioja",
+      "tier": "mid",
+      "note": "Cedar and cherry for the meat."
+    },
+    {
+      "wineId": "example-barolo",
+      "tier": "special",
+      "note": "Firm tannins for the seared crust."
+    }
+  ]
 }
 ```
 
-- `wineIds` is an array of cellar wine ids, in the order to show them. A listed bottle that is missing, or whose `bottles` is `0`, is skipped. Every one still in stock is shown, in this order. If fewer than three are in stock, the rule engine adds further in-stock bottles, best first, until there are three or it runs out of bottles that fit. It does not repeat a bottle already listed. A party menu shows only the first of that list.
-- `style` is one line, such as `Full-bodied red, e.g. Barolo or Syrah`. It is shown above the bottles. If no listed bottle and no rule-engine bottle is in stock, this line is the whole section. If `style` is omitted in that case, the app writes its own ideal line.
-- `note` is one line on why the pairing works, shown under `style`. A line break in the file is collapsed to a space. It is not shown on a party menu.
+- `options` is the list of bottles, usually two or three. `wineId` is a cellar id. `tier` is `everyday`, `mid` or `special`. `note` is one line on why that bottle works. A line break in a note is collapsed to a space. A listed bottle that is missing, or whose `bottles` is `0`, is skipped. The app shows the ones still in stock from everyday to special. If fewer than three remain, the rules add further in-stock bottles until there are three.
+- For this cellar, everyday is under £20, mid is £20 up to £40, and special is £40 and over. Write the tier that matches the bottle's `price`. The app shows that word with the price.
+- `style` is one line, such as `Full-bodied red, e.g. Barolo or Syrah`. It is shown under the Wine heading. If no listed bottle and no rule-engine bottle is in stock, this line is the whole section. If `style` is omitted in that case, the app writes its own ideal line.
 - `updatedAt` is when the pairing was written, ISO-8601. The app stores it and does not show it.
-- Omit the whole object to leave the choice to the rules. The rules read the dish from the title, categories, tags and ingredients, and the bottle from colour, grape, and any `region`, `style`, `sweetness` or `body` on the wine. `body` is `light`, `medium` or `full`. When `body` is blank it is inferred from the grape and the region. `sweetness` is `dry`, `off-dry`, `medium` or `sweet`.
+- A party menu shows one bottle for the course: the special, or the mid if there is no special, or the everyday.
+- Older files may have `wineIds` (cellar ids in order) and a single `note` instead of `options`. The app still reads that shape. The note is used for the first bottle that is still in stock.
+- Omit the whole object to leave the choice to the rules. The rules read the dish from the title, categories, tags and ingredients, and the bottle from colour, grape, price, and any `region`, `style`, `sweetness` or `body` on the wine. `body` is `light`, `medium` or `full`. When `body` is blank it is inferred from the grape and the region. `sweetness` is `dry`, `off-dry`, `medium` or `sweet`.
 
 ### Cellar wine ids
 
