@@ -21,6 +21,9 @@ import {
   weekDates,
 } from "../life/plan";
 import { RecipeEnergy } from "../health/RecipeEnergy";
+import { CoursePairing, WinePairing } from "./WinePairing";
+import { pairParty } from "./pairing";
+import { useOpenWine } from "../life/openWine";
 import { PlanStep } from "./PlanStep";
 import { PrepList } from "./PrepList";
 import {
@@ -490,6 +493,8 @@ function RecipeView({
   const [added, setAdded] = useState<string[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [mealOpen, setMealOpen] = useState(false);
+  const [mealIds, setMealIds] = useState<string[]>([]);
   const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
   const method = distinctSteps(recipe.steps);
   const photo = image || recipe.imageUrl;
@@ -545,6 +550,21 @@ function RecipeView({
         </button>
       </div>
       <RecipeEnergy recipe={recipe} />
+      <div className="meal-with">
+        <button type="button" className="btn btn-quiet" onClick={() => setMealOpen(true)}>
+          Meal
+        </button>
+        {mealIds.map((id) => {
+          const extra = life.recipes.find((item) => item.id === id);
+          if (!extra) return null;
+          return (
+            <button key={id} type="button" className="meal-chip" onClick={() => setMealIds((current) => current.filter((item) => item !== id))}>
+              {extra.name}
+            </button>
+          );
+        })}
+      </div>
+      <WinePairing recipe={recipe} withRecipes={mealIds.map((id) => life.recipes.find((item) => item.id === id)).filter((item): item is Recipe => !!item)} />
       <div className="action-bar">
         <button type="button" className="btn btn-primary" onClick={onCook}>
           Cook
@@ -563,6 +583,30 @@ function RecipeView({
           Share
         </button>
       </div>
+      {mealOpen ? (
+        <div className="sheet-backdrop" onClick={() => setMealOpen(false)}>
+          <div className="picker-sheet" role="dialog" aria-modal="true" aria-label="Meal" onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-grab" aria-hidden="true" />
+            <p className="sheet-title">Meal</p>
+            <div className="sheet-list">
+              {life.recipes
+                .filter((item) => item.id !== recipe.id)
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={mealIds.includes(item.id)}
+                    onClick={() =>
+                      setMealIds((current) => (current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]))
+                    }
+                  >
+                    {item.name}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
       {shareOpen ? (
         <div className="sheet-backdrop" onClick={() => setShareOpen(false)}>
           <div className="picker-sheet" role="dialog" aria-modal="true" aria-label="Share recipe" onClick={(event) => event.stopPropagation()}>
@@ -709,6 +753,7 @@ function Editor({
       makeAhead: ahead.filter((item) => item.text.trim()),
       imagePath: initial?.imagePath,
       imageUrl: initial?.imageUrl,
+      ...(initial?.winePairing ? { winePairing: initial.winePairing } : {}),
       createdAt: initial?.createdAt ?? now,
       updatedAt: now,
     };
@@ -1335,9 +1380,11 @@ function readDataUrl(file: File): Promise<string> {
 
 function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => void }) {
   const life = useLife();
+  const openWine = useOpenWine();
   const input = useRef<HTMLInputElement>(null);
   const path = menuPath(party);
   const groups = partyMenu(party, life.recipes);
+  const courses = pairParty(party, life.recipes, life.cellar.wines);
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -1412,21 +1459,40 @@ function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => v
           }}
         />
       </div>
-      {path
-        ? null
-        : groups.map((group) => (
-            <div key={group.course || "dishes"}>
-              {group.course ? <h3>{group.course}</h3> : null}
+      {groups.map((group, index) => {
+        const row = courses[index];
+        if (path && group.course && !row?.pairing) return null;
+        return (
+          <div key={group.course || "dishes"}>
+            {group.course ? <h3>{group.course}</h3> : null}
+            {group.course ? (
+              <>
+                {path ? null : (
+                  <ul className="menu-dishes">
+                    {group.dishes.map((dish) => (
+                      <li key={dish.id}>
+                        <p>{dish.name}</p>
+                        {dish.description ? <p>{dish.description}</p> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {row?.pairing ? <CoursePairing meal={row.pairing} onOpen={openWine} /> : null}
+              </>
+            ) : (
               <ul className="menu-dishes">
-                {group.dishes.map((dish) => (
+                {group.dishes.map((dish, dishIndex) => (
                   <li key={dish.id}>
                     <p>{dish.name}</p>
-                    {dish.description ? <p>{dish.description}</p> : null}
+                    {!path && dish.description ? <p>{dish.description}</p> : null}
+                    {row?.byDish?.[dishIndex] ? <CoursePairing meal={row.byDish[dishIndex]} onOpen={openWine} /> : null}
                   </li>
                 ))}
               </ul>
-            </div>
-          ))}
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

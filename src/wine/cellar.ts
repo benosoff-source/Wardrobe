@@ -26,6 +26,16 @@ export type Wine = {
   location: WineLocation | null;
   /** Path in life-data, such as cellar/labels/<id>.jpg. The picture itself is a separate private file. */
   label: string;
+  /**
+   * Optional tasting facts. Older cellar files leave them blank.
+   * Pairing reads them when they are set, and infers body from the grape
+   * and region when `body` is empty. Stock edits write a value back only
+   * when it was already there.
+   */
+  region: string;
+  style: string;
+  sweetness: string;
+  body: string;
 };
 
 export type Cellar = {
@@ -227,6 +237,10 @@ function wineOf(value: unknown, index: number, seen: Set<string>): Wine | null {
     colour: colourOf(record.colour ?? record.color),
     location: locationOf(record.location),
     label: labelPathOf(record.label ?? record.labelPath ?? record.imagePath),
+    region: textOf(record.region) || textOf(record.appellation),
+    style: textOf(record.style),
+    sweetness: textOf(record.sweetness),
+    body: textOf(record.body),
   };
 }
 
@@ -267,6 +281,10 @@ export function serializeCellar(cellar: Cellar): { schema: 1; updatedAt: string;
       colour: wine.colour ?? "",
       location: wine.location ?? "",
       label: wine.label,
+      ...(wine.region ? { region: wine.region } : {}),
+      ...(wine.style ? { style: wine.style } : {}),
+      ...(wine.sweetness ? { sweetness: wine.sweetness } : {}),
+      ...(wine.body ? { body: wine.body } : {}),
     })),
   };
 }

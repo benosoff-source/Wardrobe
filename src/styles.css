@@ -1758,6 +1758,81 @@ h3 {
 .menu-dishes p { margin: 0; }
 .menu-dishes p + p { margin-top: 4px; color: var(--faint); }
 
+.wine-pairing { margin: 2px 0 18px; }
+.wine-pairing h3 { margin-bottom: 2px; }
+.wine-switch { margin: 0 0 8px; max-width: 220px; }
+.course-wine { margin: 4px 0 10px; }
+.course-wine .wine-switch { max-width: 180px; margin-bottom: 4px; }
+.meal-with { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.meal-chip {
+  appearance: none;
+  border: 0;
+  background: var(--soft);
+  color: inherit;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pairing-style {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.pairing-list { list-style: none; margin: 0; padding: 0; }
+.pairing-list li { border-top: 1px solid var(--line); }
+.pairing-list li:last-child { border-bottom: 1px solid var(--line); }
+.pairing-hit {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.pairing-name {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.pairing-tier {
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pairing-note {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.35;
+}
+p.menu-wine {
+  margin: 4px 0 8px;
+  color: var(--ink);
+}
+
 @media print {
   .dock, .header, .error-toast, .update-toast, .party-menu .btn, .party-menu input { display: none !important; }
   .frame { overflow: visible !important; height: auto !important; }

@@ -62,6 +62,63 @@ calendar.json
 - `dayOffset` is days relative to a dinner party. `0` is the day, `-1` the day before, `-3` three days before.
 - `imagePath` points at a file committed beside the recipe. `imageUrl` is optional, for a picture that already lives on the web.
 - Photos committed under `recipes/images/` should be JPEG or PNG. The app displays `imagePath` from the device cache, then `imageUrl`.
+- `winePairing` is optional. Leave it out and the app ranks bottles from `cellar.json` (quantity above zero) with a fixed rule set. There is no model and no network call inside the app. When nothing in the cellar fits, the recipe shows a style line instead, such as `Full-bodied red, e.g. Barolo or Syrah`.
+
+## `winePairing`
+
+Written on `recipes/<id>.json`. Every field is optional. The app keeps the object when the recipe is edited. The example ids are fictional. Do not copy a real bottle id into this public repository.
+
+```json
+"winePairing": {
+  "role": "main",
+  "weight": 3,
+  "prefer": "red",
+  "style": {
+    "red": "Full-bodied red, e.g. Barolo or Syrah",
+    "white": "A white with some body, e.g. oaked Chardonnay"
+  },
+  "updatedAt": "2026-12-16T13:50:00.000Z",
+  "options": {
+    "red": [
+      { "wineId": "example-claret", "tier": "everyday", "note": "A softer claret for a weeknight." },
+      { "wineId": "example-rioja", "tier": "mid", "note": "Cedar and cherry for the meat." },
+      { "wineId": "example-barolo", "tier": "special", "note": "Firm tannins for the seared crust." }
+    ],
+    "white": [
+      { "wineId": "example-chardonnay", "tier": "everyday", "note": "Ripe fruit for someone who would rather drink white." },
+      { "wineId": "example-champagne", "tier": "mid", "note": "Bubbles and acidity with the sear." },
+      { "wineId": "example-viognier", "tier": "special", "note": "Apricot and texture enough for the meat." }
+    ]
+  }
+}
+```
+
+- `role` is `main`, `side`, `sauce`, `starter`, `dessert` or `other`. In a meal the main chooses the bottles. A side or a sauce does not add bottles of its own. If several mains are on the plate, the one with the higher `weight` drives. If there is no main, the richest dish is used.
+- `weight` is `1`, `2` or `3`. `3` is the richest or most strongly flavoured.
+- `clash`, on a side or a sauce, pushes a poor bottle down. `tannic-red` is a red with noticeable tannin. `heavy-red` is full-bodied or very tannic. `sweet` is a sweet wine. The bottles stay on the list, after the ones that still fit.
+- `prefer` is `red` or `white`, the colour shown first. Rosé, sparkling and orange count as white, as do sweet whites.
+- `options.red` and `options.white` are the bottles for each colour. Aim for everyday, mid and special. `wineId` is a cellar id. `note` is one line on why that bottle works. A missing bottle, or one with `bottles` of `0`, is skipped. Leave a tier out rather than force a poor match.
+- `style.red` and `style.white` are one line each. A single string is the older shape and is used for both colours.
+- For this cellar, everyday is under £20, mid is £20 up to £40, and special is £40 and over.
+- `updatedAt` is when the pairing was written, ISO-8601. The app stores it and does not show it.
+- A meal is the open recipe plus any dishes added to it, or one party course. One Wine section, with a Red / White switch. A party course shows one red and one white. The bottle poured is the best tier a side has not pushed down.
+- Older files may have a flat `options` array, or `wineIds` and a single `note`. The app still reads those.
+- A side, sauce or other dish with no bottles of its own shows nothing when opened alone. Otherwise the rules read the dish from the title, categories, tags and ingredients, and the bottle from colour, grape, price, and any `region`, `style`, `sweetness` or `body`.
+
+### Cellar wine ids
+
+`wineIds` must be the `id` of an object in `cellar.json` → `wines`. Copy that field. Do not invent one from the producer or the vintage when `id` is already set.
+
+When a wine object has no `id`, the app assigns one while reading the file, and writes it back the next time stock is saved:
+
+1. Lowercase the `name`.
+2. Strip accents (`Château` becomes `chateau`).
+3. Turn every run of characters that are not `a-z` or `0-9` into a single hyphen, and trim hyphens from the ends.
+4. If nothing is left, the base is `wine`.
+5. Append a hyphen and the wine's position in the `wines` array, counting from 1. The first wine named `Example Barolo` becomes `example-barolo-1`. The second wine of the same name becomes `example-barolo-2`.
+6. If that id is already used by an earlier wine, append the same `-<position>` suffix again.
+
+An id that is already on the object is kept as written, including its capitals and hyphens. Two objects must not share an id. A later duplicate is given the generated suffix instead.
 
 ## Other files
 

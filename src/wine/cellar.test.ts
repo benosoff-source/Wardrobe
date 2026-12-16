@@ -107,6 +107,39 @@ describe("cellar", () => {
     expect(winesIn(cellar.wines, "white")).toHaveLength(0);
   });
 
+  it("uses a stored id, and otherwise slugs the name with its position", () => {
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Barolo", bottles: 1 },
+        { name: "Château Margaux", bottles: 1 },
+        { id: "example-barolo-1", name: "Kept label", bottles: 1 },
+        { name: "!!!", bottles: 1 },
+      ],
+    });
+    expect(cellar.wines.map((wine) => wine.id)).toEqual([
+      "example-barolo-1",
+      "chateau-margaux-2",
+      "example-barolo-1-3",
+      "wine-4",
+    ]);
+  });
+
+  it("keeps region, style, sweetness and body, and does not invent blanks", () => {
+    const cellar = parseCellar({
+      wines: [
+        { name: "Example Barolo", colour: "red", region: "Barolo", style: "traditional", sweetness: "dry", body: "full", bottles: 2 },
+        { name: "Example Blanc", colour: "white", bottles: 1 },
+      ],
+    });
+    expect(cellar.wines[0]).toMatchObject({ region: "Barolo", style: "traditional", sweetness: "dry", body: "full" });
+    expect(cellar.wines[1]).toMatchObject({ region: "", style: "", sweetness: "", body: "" });
+    const saved = serializeCellar(cellar);
+    expect(saved.wines[0]).toMatchObject({ region: "Barolo", style: "traditional", sweetness: "dry", body: "full" });
+    expect(saved.wines[1]).not.toHaveProperty("region");
+    expect(saved.wines[1]).not.toHaveProperty("body");
+    expect(changeStock(cellar.wines[0], -1).region).toBe("Barolo");
+  });
+
   it("writes the same fields back, with sherry already stored as dessert", () => {
     const cellar = parseCellar({
       wines: [{ name: "Example Pedro", colour: "sherry", grapeDetail: "Palomino note.", pricePence: 2800, bottles: 2 }],
