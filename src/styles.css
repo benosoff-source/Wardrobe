@@ -1654,7 +1654,8 @@ h3 {
   width: 28px;
   height: 28px;
 }
-.tick-list li.prep-step .plan-step-open {
+.tick-list li.prep-step .plan-step-open,
+.tick-list li.prep-step .plan-step-static {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

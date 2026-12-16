@@ -77,7 +77,7 @@ calendar.json
 
 `shopping.json` is the ticked list. The app rebuilds it from the current week and keeps ticks when the ingredient and unit still match.
 
-`prep.json` is the prep list. It keeps, for each day, the serve time, any order the cook has dragged into place, and which steps are ticked. It stores step keys (`recipeId:stepId`), not a copy of the recipes. An empty `order` means the app is still choosing the running order.
+`prep.json` is the prep list. It keeps, for each day, the serve time, any order the cook has dragged into place, and which steps are ticked. It stores step keys, not a copy of the recipes. An empty `order` means the app is still choosing the running order. A party task is listed on `party.date` plus `task.dayOffset`, under that party's name, so a job for the day before the meal shows on that earlier day.
 
 ```json
 {

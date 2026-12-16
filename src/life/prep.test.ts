@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { blankRecipe } from "./importRecipe";
 import {
+  AHEAD_START,
   classifyStep,
   defaultServeTime,
+  itemsForDay,
   itemsFromRecipe,
   mergePrepOrder,
   movePrepItem,
   parsePrep,
   readyMinute,
   recipesForDay,
+  scheduleDay,
   schedulePrep,
   timeInOrder,
   type PrepItem,
@@ -21,7 +24,9 @@ function item(partial: Pick<PrepItem, "key" | "recipeId" | "text" | "kind" | "mi
   return {
     stepId: partial.key,
     recipeName: partial.recipeId,
+    occasion: "",
     index: 0,
+    anchor: "serve",
     readyAt: SERVE,
     ...partial,
   };
@@ -165,6 +170,60 @@ describe("saved order", () => {
       order: ["roast:step-1"],
       done: ["roast:step-1"],
     });
+  });
+});
+
+describe("jobs on the day they were scheduled", () => {
+  const goose = recipe("roast-goose", "Roast goose");
+  goose.steps = [
+    { id: "salt", text: "Salt the goose." },
+    { id: "brine", text: "Brine the goose overnight." },
+    { id: "roast", text: "Roast for 90 minutes." },
+  ];
+  const soup = recipe("pea-soup", "Pea soup");
+  soup.steps = [{ id: "simmer", text: "Simmer for 20 minutes." }];
+  const party = dinnerParty("2026-12-25", "13:00", ["roast-goose"]);
+  party.name = "Christmas dinner";
+  party.tasks = [
+    { id: "salt", dayOffset: -2, time: "", text: "Roast goose: Salt the goose.", recipeId: "roast-goose", done: false },
+    { id: "brine", dayOffset: -2, time: "", text: "Roast goose: Brine the goose overnight.", recipeId: "roast-goose", done: false },
+    { id: "roast", dayOffset: 0, time: "11:30", text: "Roast goose: Roast for 90 minutes.", recipeId: "roast-goose", done: false },
+  ];
+  const plan: MealPlan = {
+    schema: 1,
+    weekOf: "2026-12-21",
+    days: { "2026-12-23": { lunch: "pea-soup" } },
+  };
+
+  it("lists advance jobs on their own day, and the roast on Christmas", () => {
+    const eve = itemsForDay("2026-12-23", plan, [party], [goose, soup], "13:00");
+    const day = itemsForDay("2026-12-25", plan, [party], [goose, soup], "13:00");
+    const christmasEve = eve.filter((job) => job.occasion === "Christmas dinner");
+    expect(christmasEve.map((job) => job.text)).toEqual(["Salt the goose.", "Brine the goose overnight."]);
+    expect(christmasEve.every((job) => job.anchor === "ahead")).toBe(true);
+    expect(eve.some((job) => job.occasion === "Lunch")).toBe(true);
+    expect(eve.find((job) => job.text.includes("Salt"))?.stepId).toBe("salt");
+    expect(day.map((job) => job.text)).toEqual(["Roast for 90 minutes."]);
+    expect(day[0]?.anchor).toBe("serve");
+    expect(day[0]?.occasion).toBe("Christmas dinner");
+    expect(itemsForDay("2026-12-24", emptyPlan("2026-12-21"), [party], [goose], "13:00")).toEqual([]);
+  });
+
+  it("runs the day before from the morning and the meal day back from serving", () => {
+    const eve = scheduleDay(itemsForDay("2026-12-23", plan, [party], [goose, soup], "13:00"));
+    const christmas = scheduleDay(itemsForDay("2026-12-25", emptyPlan("2026-12-21"), [party], [goose], "13:00"));
+    const salt = eve.find((job) => job.text.includes("Salt"))!;
+    const brine = eve.find((job) => job.text.includes("Brine"))!;
+    const lunch = eve.find((job) => job.occasion === "Lunch")!;
+    expect(salt.start).toBe(AHEAD_START);
+    expect(brine.start).toBe(salt.end);
+    expect(brine.kind).toBe("hands-off");
+    expect(salt.end).toBeLessThanOrEqual(brine.end);
+    expect(lunch.occasion).toBe("Lunch");
+    expect(lunch.end).toBe(13 * 60);
+    expect(christmas[0]?.end).toBe(13 * 60);
+    expect(christmas[0]?.start).toBe(13 * 60 - christmas[0].minutes);
+    expect(eve.some((job) => job.text.includes("Roast for 90"))).toBe(false);
   });
 });
 

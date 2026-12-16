@@ -9,8 +9,8 @@ import {
   movePrepItem,
   normalizeClock,
   sameOrder,
-  schedulePrep,
-  timeInOrder,
+  scheduleDay,
+  timeList,
   type PrepDay,
   type TimedPrep,
 } from "../life/prep";
@@ -42,14 +42,15 @@ export function PrepList() {
     () => itemsForDay(date, life.plan, life.parties, life.recipes, serveTime),
     [date, life.plan, life.parties, life.recipes, serveTime],
   );
-  const automatic = useMemo(() => schedulePrep(items), [items]);
+  const showServe = items.some((item) => item.anchor === "serve");
+  const automatic = useMemo(() => scheduleDay(items), [items]);
   const autoKeys = useMemo(() => automatic.map((item) => item.key), [automatic]);
   const order = useMemo(() => mergePrepOrder(day.order, autoKeys), [day.order, autoKeys]);
   const manual = day.order.length > 0 && !sameOrder(order, autoKeys);
   const shown = useMemo(() => {
     if (!manual) return automatic;
     const byKey = new Map(items.map((item) => [item.key, item]));
-    return timeInOrder(order.flatMap((key) => {
+    return timeList(order.flatMap((key) => {
       const item = byKey.get(key);
       return item ? [item] : [];
     }));
@@ -81,14 +82,16 @@ export function PrepList() {
           </button>
         </div>
       </div>
-      <label className="field prep-serve">
-        <span>Serve</span>
-        <input
-          type="time"
-          value={serveTime}
-          onChange={(event) => saveDay({ serveTime: normalizeClock(event.target.value) })}
-        />
-      </label>
+      {showServe ? (
+        <label className="field prep-serve">
+          <span>Serve</span>
+          <input
+            type="time"
+            value={serveTime}
+            onChange={(event) => saveDay({ serveTime: normalizeClock(event.target.value) })}
+          />
+        </label>
+      ) : null}
       <PrepRows
         date={date}
         items={shown}
@@ -104,6 +107,21 @@ export function PrepList() {
       />
       {open && openRecipe ? <PrepSheet recipe={openRecipe} stepId={open.stepId} onClose={() => setOpen(null)} /> : null}
     </section>
+  );
+}
+
+function prepKicker(item: TimedPrep, date: string): string {
+  const when = formatPrepWhen(item.start, date);
+  const dish = item.recipeName && !item.text.startsWith(item.recipeName) ? ` · ${item.recipeName}` : "";
+  return item.occasion ? `${when} · ${item.occasion}${dish}` : `${when}${dish}`;
+}
+
+function PrepCopy({ item, date, ticked }: { item: TimedPrep; date: string; ticked: boolean }) {
+  return (
+    <>
+      <span className="prep-kicker">{prepKicker(item, date)}</span>
+      <span className={ticked ? "plan-step-copy prep-text is-done" : "plan-step-copy prep-text"}>{item.text}</span>
+    </>
   );
 }
 
@@ -242,16 +260,19 @@ function PrepRows({
               <input
                 type="checkbox"
                 checked={ticked}
-                aria-label={`Done, ${item.recipeName}: ${item.text}`}
+                aria-label={`Done, ${item.occasion}: ${item.text}`}
                 onChange={() => onToggle(item.key)}
               />
             </label>
-            <button type="button" className="plan-step-open" onClick={() => onOpen(item)}>
-              <span className="prep-kicker">
-                {formatPrepWhen(item.start, date)} · {item.recipeName}
+            {item.recipeId ? (
+              <button type="button" className="plan-step-open" onClick={() => onOpen(item)}>
+                <PrepCopy item={item} date={date} ticked={ticked} />
+              </button>
+            ) : (
+              <span className="plan-step-static">
+                <PrepCopy item={item} date={date} ticked={ticked} />
               </span>
-              <span className={ticked ? "plan-step-copy prep-text is-done" : "plan-step-copy prep-text"}>{item.text}</span>
-            </button>
+            )}
           </li>
         );
       })}
