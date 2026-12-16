@@ -1689,6 +1689,7 @@ h3 {
   padding: 0 12px 8px;
 }
 .prep-servings { margin: 4px 0 12px; color: var(--muted); }
+.prep-detail { margin: 0 0 16px; }
 .prep-sheet .method li.is-current {
   background: var(--brass-soft);
   border-radius: 12px;

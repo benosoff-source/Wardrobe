@@ -3,6 +3,7 @@ import { blankRecipe } from "./importRecipe";
 import {
   AHEAD_START,
   classifyStep,
+  shortPrepLabel,
   defaultServeTime,
   itemsForDay,
   itemsFromRecipe,
@@ -25,6 +26,7 @@ function item(partial: Pick<PrepItem, "key" | "recipeId" | "text" | "kind" | "mi
     stepId: partial.key,
     recipeName: partial.recipeId,
     occasion: "",
+    label: partial.text,
     index: 0,
     anchor: "serve",
     readyAt: SERVE,
@@ -35,6 +37,17 @@ function item(partial: Pick<PrepItem, "key" | "recipeId" | "text" | "kind" | "mi
 function overlaps(start: number, end: number, otherStart: number, otherEnd: number): boolean {
   return start < otherEnd && otherStart < end;
 }
+
+describe("short prep labels", () => {
+  it("keeps an explicit label and shortens a long instruction", () => {
+    expect(shortPrepLabel("Make the brine, then measure the water.", "Brine")).toBe("Brine");
+    expect(shortPrepLabel("Salt the goose.")).toBe("Salt the goose");
+    expect(shortPrepLabel("Brine the goose overnight.")).toBe("Brine the goose");
+    expect(shortPrepLabel("Simmer for 20 minutes.")).toBe("Simmer");
+    expect(shortPrepLabel("Sample roast: Roast for 90 minutes.")).toBe("Roast");
+    expect(shortPrepLabel("Make the stuffing, then chill the balls.").split(/\s+/).length).toBeLessThanOrEqual(4);
+  });
+});
 
 describe("classify steps", () => {
   it("treats a long bake, roast, simmer, or rest as hands-off", () => {
@@ -186,7 +199,7 @@ describe("jobs on the day they were scheduled", () => {
   party.name = "Christmas dinner";
   party.tasks = [
     { id: "salt", dayOffset: -2, time: "", text: "Roast goose: Salt the goose.", recipeId: "roast-goose", done: false },
-    { id: "brine", dayOffset: -2, time: "", text: "Roast goose: Brine the goose overnight.", recipeId: "roast-goose", done: false },
+    { id: "brine", dayOffset: -2, time: "", text: "Roast goose: Brine the goose overnight.", label: "Brine", recipeId: "roast-goose", done: false },
     { id: "roast", dayOffset: 0, time: "11:30", text: "Roast goose: Roast for 90 minutes.", recipeId: "roast-goose", done: false },
   ];
   const plan: MealPlan = {
@@ -199,11 +212,16 @@ describe("jobs on the day they were scheduled", () => {
     const eve = itemsForDay("2026-12-23", plan, [party], [goose, soup], "13:00");
     const day = itemsForDay("2026-12-25", plan, [party], [goose, soup], "13:00");
     const christmasEve = eve.filter((job) => job.occasion === "Christmas dinner");
-    expect(christmasEve.map((job) => job.text)).toEqual(["Salt the goose.", "Brine the goose overnight."]);
+    expect(christmasEve.map((job) => job.label)).toEqual(["Salt the goose", "Brine"]);
+    expect(christmasEve.map((job) => job.text)).toEqual([
+      "Roast goose: Salt the goose.",
+      "Roast goose: Brine the goose overnight.",
+    ]);
     expect(christmasEve.every((job) => job.anchor === "ahead")).toBe(true);
     expect(eve.some((job) => job.occasion === "Lunch")).toBe(true);
     expect(eve.find((job) => job.text.includes("Salt"))?.stepId).toBe("salt");
-    expect(day.map((job) => job.text)).toEqual(["Roast for 90 minutes."]);
+    expect(day.map((job) => job.label)).toEqual(["Roast"]);
+    expect(day.map((job) => job.text)).toEqual(["Roast goose: Roast for 90 minutes."]);
     expect(day[0]?.anchor).toBe("serve");
     expect(day[0]?.occasion).toBe("Christmas dinner");
     expect(itemsForDay("2026-12-24", emptyPlan("2026-12-21"), [party], [goose], "13:00")).toEqual([]);
