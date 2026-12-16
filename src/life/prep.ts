@@ -1,15 +1,25 @@
 import { timersIn } from "./measure";
-import type { MealPlan, MealSlot, Party, Recipe } from "./types";
+import { addDays, linkedRecipeId } from "./plan";
+import type { MealPlan, MealSlot, Party, PartyTask, Recipe } from "./types";
 
 export const PREP_PATH = "prep.json";
 
 const SLOT_ORDER: MealSlot[] = ["breakfast", "lunch", "dinner"];
+
+const SLOT_LABEL: Record<MealSlot, string> = {
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+};
 
 /** Fixed times for meals earlier than the one the serve field controls. */
 const EARLIER_SLOT: Partial<Record<MealSlot, number>> = {
   breakfast: 8 * 60 + 30,
   lunch: 13 * 60,
 };
+
+/** Advance jobs, the ones before the meal day, start in the morning. */
+export const AHEAD_START = 9 * 60;
 
 export type PrepKind = "hands-on" | "hands-off";
 
@@ -26,16 +36,25 @@ export type PrepFile = {
   days: Record<string, PrepDay>;
 };
 
+export type PrepAnchor = "serve" | "ahead";
+
 export type PrepItem = {
   key: string;
   recipeId: string;
   stepId: string;
   recipeName: string;
+  /** The meal or party this job belongs to, such as "Christmas dinner". */
+  occasion: string;
   text: string;
   kind: PrepKind;
   minutes: number;
   index: number;
-  /** Minute of the day this recipe should be ready. */
+  /**
+   * "serve" jobs are on the meal day and finish at readyAt.
+   * "ahead" jobs were scheduled on an earlier day and run from the morning.
+   */
+  anchor: PrepAnchor;
+  /** Minute of the day a serve-anchored job should be ready. */
   readyAt: number;
 };
 
@@ -207,7 +226,11 @@ function methodSteps(recipe: Recipe): Recipe["steps"] {
   return kept;
 }
 
-export function itemsFromRecipe(recipe: Recipe, readyAt: number): PrepItem[] {
+export function itemsFromRecipe(
+  recipe: Recipe,
+  readyAt: number,
+  extra?: { occasion?: string; anchor?: PrepAnchor; keyPrefix?: string },
+): PrepItem[] {
   const steps = methodSteps(recipe);
   const classified = steps.map((step) => classifyStep(step.text));
   if (!classified.some((step) => step.explicit)) {
@@ -215,9 +238,10 @@ export function itemsFromRecipe(recipe: Recipe, readyAt: number): PrepItem[] {
     scaleGroup(classified, "hands-off", recipe.cookMinutes);
   }
   const seen = new Set<string>();
+  const prefix = extra?.keyPrefix ?? recipe.id;
   return steps.map((step, index) => {
     const detail = classified[index] ?? classifyStep(step.text);
-    let key = `${recipe.id}:${step.id}`;
+    let key = `${prefix}:${step.id}`;
     if (seen.has(key)) key = `${key}:${index}`;
     seen.add(key);
     return {
@@ -225,13 +249,50 @@ export function itemsFromRecipe(recipe: Recipe, readyAt: number): PrepItem[] {
       recipeId: recipe.id,
       stepId: step.id,
       recipeName: recipe.name,
+      occasion: extra?.occasion ?? "",
       text: step.text,
       kind: detail.kind,
       minutes: detail.minutes,
       index,
+      anchor: extra?.anchor ?? "serve",
       readyAt,
     };
   });
+}
+
+function stepIdFor(text: string, recipe: Recipe | undefined): string {
+  if (!recipe) return "";
+  const name = recipe.name.trim();
+  const body = name && text.startsWith(`${name}: `) ? text.slice(name.length + 2) : text;
+  const wanted = body.trim();
+  return recipe.steps.find((step) => step.text.trim() === wanted)?.id ?? "";
+}
+
+function taskBody(text: string, recipe: Recipe | undefined): string {
+  const name = recipe?.name.trim() ?? "";
+  if (name && text.startsWith(`${name}: `)) return text.slice(name.length + 2);
+  return text;
+}
+
+function taskItem(party: Party, task: PartyTask, recipes: Recipe[], serveReady: number, index: number): PrepItem {
+  const recipeId = linkedRecipeId(task, recipes) ?? "";
+  const recipe = recipes.find((item) => item.id === recipeId);
+  const text = taskBody(task.text, recipe);
+  const detail = classifyStep(text);
+  const onMealDay = task.dayOffset === 0;
+  return {
+    key: `task:${party.id}:${task.id}`,
+    recipeId,
+    stepId: stepIdFor(task.text, recipe),
+    recipeName: recipe?.name ?? "",
+    occasion: party.name,
+    text,
+    kind: detail.kind,
+    minutes: detail.minutes,
+    index,
+    anchor: onMealDay ? "serve" : "ahead",
+    readyAt: onMealDay ? serveReady : AHEAD_START,
+  };
 }
 
 export function slotsFor(plan: MealPlan, date: string, recipeId: string): MealSlot[] {
@@ -303,6 +364,12 @@ export function recipesForDay(date: string, plan: MealPlan, parties: Party[], re
   return found;
 }
 
+function partyCoversRecipe(date: string, recipeId: string, parties: Party[]): boolean {
+  return parties.some(
+    (party) => party.date === date && party.tasks.length > 0 && party.menu.some((entry) => entry.recipeId === recipeId),
+  );
+}
+
 export function itemsForDay(
   date: string,
   plan: MealPlan,
@@ -310,9 +377,49 @@ export function itemsForDay(
   recipes: Recipe[],
   serveTime: string,
 ): PrepItem[] {
-  return recipesForDay(date, plan, parties, recipes).flatMap((recipe) =>
-    itemsFromRecipe(recipe, readyMinute(recipe.id, date, plan, parties, serveTime)),
-  );
+  const items: PrepItem[] = [];
+  for (const slot of SLOT_ORDER) {
+    const id = plan.days[date]?.[slot];
+    if (!id || partyCoversRecipe(date, id, parties)) continue;
+    const recipe = recipes.find((item) => item.id === id);
+    if (!recipe) continue;
+    items.push(
+      ...itemsFromRecipe(recipe, readyMinute(id, date, plan, parties, serveTime), {
+        occasion: SLOT_LABEL[slot],
+        anchor: "serve",
+        keyPrefix: `meal:${slot}:${recipe.id}`,
+      }),
+    );
+  }
+
+  for (const party of parties) {
+    const serveReady = parseClock(party.date === date ? serveTime : party.serveTime) ?? parseClock(serveTime) ?? 19 * 60 + 30;
+    if (party.tasks.length === 0) {
+      if (party.date !== date) continue;
+      for (const entry of party.menu) {
+        if (plan.days[date] && Object.values(plan.days[date]).includes(entry.recipeId)) continue;
+        const recipe = recipes.find((item) => item.id === entry.recipeId);
+        if (!recipe) continue;
+        items.push(
+          ...itemsFromRecipe(recipe, serveReady, {
+            occasion: party.name,
+            anchor: "serve",
+            keyPrefix: `party:${party.id}:${recipe.id}`,
+          }),
+        );
+      }
+      continue;
+    }
+    const indexByRecipe = new Map<string, number>();
+    for (const task of party.tasks) {
+      if (addDays(party.date, task.dayOffset) !== date) continue;
+      const chain = (task.recipeId ?? "").trim() || `loose:${task.id}`;
+      const index = indexByRecipe.get(chain) ?? 0;
+      indexByRecipe.set(chain, index + 1);
+      items.push(taskItem(party, task, recipes, serveReady, index));
+    }
+  }
+  return items;
 }
 
 type Placed = { start: number; end: number };
@@ -399,6 +506,120 @@ export function schedulePrep(items: PrepItem[]): TimedPrep[] {
     .sort((a, b) => a.start - b.start || a.end - b.end || a.recipeName.localeCompare(b.recipeName) || a.index - b.index);
 }
 
+function downstreamHandsOff(key: string, nextKey: Map<string, string>, byKey: Map<string, PrepItem>): number {
+  let total = 0;
+  let cursor = nextKey.get(key);
+  while (cursor) {
+    const next = byKey.get(cursor);
+    if (!next) break;
+    if (next.kind === "hands-off") total += next.minutes;
+    cursor = nextKey.get(cursor);
+  }
+  return total;
+}
+
+/**
+ * Jobs for a day before the meal. They start in the morning, long waits first,
+ * and are not pulled back from the meal's serve time.
+ */
+export function scheduleAhead(items: PrepItem[], dayStart = AHEAD_START, blocked: Placed[] = []): TimedPrep[] {
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  const nextKey = new Map<string, string>();
+  const grouped = new Map<string, PrepItem[]>();
+  for (const item of items) {
+    const list = grouped.get(item.recipeId || item.key) ?? [];
+    list.push(item);
+    grouped.set(item.recipeId || item.key, list);
+  }
+  for (const list of grouped.values()) {
+    list.sort((a, b) => a.index - b.index);
+    for (let index = 0; index < list.length - 1; index += 1) nextKey.set(list[index].key, list[index + 1].key);
+  }
+
+  const remaining = new Set(items.map((item) => item.key));
+  const placed = new Map<string, Placed>();
+  const busy: Placed[] = blocked.map((block) => ({ ...block }));
+  let cook = dayStart;
+
+  const earliest = (duration: number, ready: number, handsOn: boolean): number => {
+    let start = Math.max(dayStart, ready, handsOn ? cook : dayStart);
+    if (!handsOn) return start;
+    let guard = 0;
+    while (guard < 1000) {
+      guard += 1;
+      const end = start + duration;
+      const hit = busy.find((block) => overlaps(start, end, block));
+      if (!hit) return start;
+      if (hit.end <= start) return start;
+      start = hit.end;
+    }
+    return start;
+  };
+
+  const predEnd = (key: string): number => {
+    for (const [previous, next] of nextKey) {
+      if (next === key) return placed.get(previous)?.end ?? dayStart;
+    }
+    return dayStart;
+  };
+  const predReady = (key: string): boolean => {
+    for (const [previous, next] of nextKey) {
+      if (next === key) return placed.has(previous);
+    }
+    return true;
+  };
+
+  let guard = 0;
+  while (remaining.size > 0 && guard < items.length * 3 + 2) {
+    guard += 1;
+    let progressed = false;
+    for (const key of [...remaining]) {
+      const item = byKey.get(key);
+      if (!item || item.kind !== "hands-off" || !predReady(key)) continue;
+      const start = earliest(item.minutes, predEnd(key), false);
+      placed.set(key, { start, end: start + item.minutes });
+      remaining.delete(key);
+      progressed = true;
+    }
+    const hands = [...remaining]
+      .map((key) => byKey.get(key))
+      .filter((item): item is PrepItem => !!item && item.kind === "hands-on" && predReady(item.key));
+    if (hands.length > 0) {
+      hands.sort((a, b) => {
+        const passive = downstreamHandsOff(b.key, nextKey, byKey) - downstreamHandsOff(a.key, nextKey, byKey);
+        if (passive !== 0) return passive;
+        return a.index - b.index;
+      });
+      const chosen = hands[0];
+      const start = earliest(chosen.minutes, predEnd(chosen.key), true);
+      const end = start + chosen.minutes;
+      placed.set(chosen.key, { start, end });
+      busy.push({ start, end });
+      cook = Math.max(cook, end);
+      remaining.delete(chosen.key);
+      progressed = true;
+    }
+    if (!progressed) break;
+  }
+
+  return items.map((item) => {
+    const slot = placed.get(item.key) ?? { start: dayStart, end: dayStart + item.minutes };
+    return { ...item, start: slot.start, end: slot.end };
+  });
+}
+
+/** Meal-day jobs finish at the serve time. Earlier days run forward from the morning. */
+export function scheduleDay(items: PrepItem[]): TimedPrep[] {
+  const serving = items.filter((item) => item.anchor !== "ahead");
+  const ahead = items.filter((item) => item.anchor === "ahead");
+  const served = schedulePrep(serving);
+  const blocked = served.filter((item) => item.kind === "hands-on").map((item) => ({ start: item.start, end: item.end }));
+  const early = scheduleAhead(ahead, AHEAD_START, blocked);
+  return [...served, ...early].sort(
+    (a, b) => a.start - b.start || a.end - b.end || a.occasion.localeCompare(b.occasion) || a.index - b.index,
+  );
+}
+
 /**
  * Times for a list the cook has reordered.
  * Rows stay in the given order. Starts never run backwards down the list.
@@ -460,6 +681,15 @@ export function timeInOrder(items: PrepItem[]): TimedPrep[] {
     const start = latestStart[index] + shift;
     return { ...item, start, end: start + item.minutes };
   });
+}
+
+/** Manual order. A day of advance jobs stays in the morning instead of sliding to a serve time. */
+export function timeList(items: PrepItem[]): TimedPrep[] {
+  const timed = timeInOrder(items);
+  if (timed.length === 0 || timed.some((item) => item.anchor !== "ahead")) return timed;
+  const earliest = Math.min(...timed.map((item) => item.start));
+  const shift = AHEAD_START - earliest;
+  return timed.map((item) => ({ ...item, start: item.start + shift, end: item.end + shift }));
 }
 
 /** Keep a saved order, and drop steps that are no longer on the day. New steps sit after the step that precedes them in the automatic order. */
