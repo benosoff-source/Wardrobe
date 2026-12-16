@@ -1,30 +1,43 @@
+import { useEffect, useState } from "react";
 import { useLife } from "../life/Life";
 import { useOpenWine } from "../life/openWine";
-import type { Recipe } from "../life/types";
-import { pairRecipe, type Pairing, type PairingWine } from "./pairing";
+import type { Recipe, WineSide } from "../life/types";
+import { pairMeal, type ColourPairings, type PairingWine } from "./pairing";
 
-export function WinePairing({ recipe }: { recipe: Recipe }) {
+export function WinePairing({ recipe, withRecipes = [] }: { recipe: Recipe; withRecipes?: Recipe[] }) {
   const life = useLife();
   const openWine = useOpenWine();
-  return <WinePairingList pairing={pairRecipe(recipe, life.cellar.wines)} onOpen={openWine} />;
+  const meal = pairMeal([recipe, ...withRecipes], life.cellar.wines);
+  return <WinePairingList meal={meal} onOpen={openWine} />;
 }
 
-export function WinePairingList({ pairing, onOpen }: { pairing: Pairing; onOpen: (id: string) => void }) {
-  if (!pairing.style && pairing.wines.length === 0) return null;
+export function WinePairingList({ menu, meal, onOpen }: { menu?: boolean; meal: ColourPairings; onOpen: (id: string) => void }) {
+  const [colour, setColour] = useState<WineSide>(meal.prefer);
+  useEffect(() => setColour(meal.prefer), [meal.prefer]);
+  const pairing = meal[colour];
+  const wines = menu ? pairing.wines.slice(0, 1) : pairing.wines;
+  if (!pairing.style && wines.length === 0 && meal.red.wines.length === 0 && meal.white.wines.length === 0 && !meal.red.style && !meal.white.style) {
+    return null;
+  }
   return (
-    <section className="wine-pairing" aria-label="Wine">
-      <h3>Wine</h3>
+    <section className={menu ? "course-wine" : "wine-pairing"} aria-label="Wine">
+      {menu ? null : <h3>Wine</h3>}
+      <div className="segment wine-switch" role="group" aria-label="Colour">
+        <button type="button" aria-pressed={colour === "red"} onClick={() => setColour("red")}>
+          Red
+        </button>
+        <button type="button" aria-pressed={colour === "white"} onClick={() => setColour("white")}>
+          White
+        </button>
+      </div>
       {pairing.style ? <p className="pairing-style">{pairing.style}</p> : null}
-      {pairing.wines.length > 0 ? <PairingRows wines={pairing.wines} onOpen={onOpen} /> : null}
+      {wines.length > 0 ? <PairingRows wines={wines} onOpen={onOpen} /> : null}
     </section>
   );
 }
 
-export function CoursePairing({ pairing, onOpen }: { pairing: Pairing; onOpen: (id: string) => void }) {
-  const wine = pairing.wines[0];
-  if (!wine && pairing.style) return <p className="pairing-style menu-wine">{pairing.style}</p>;
-  if (!wine) return null;
-  return <PairingRows wines={[wine]} onOpen={onOpen} />;
+export function CoursePairing({ meal, onOpen }: { meal: ColourPairings; onOpen: (id: string) => void }) {
+  return <WinePairingList menu meal={meal} onOpen={onOpen} />;
 }
 
 function PairingRows({ wines, onOpen }: { wines: PairingWine[]; onOpen: (id: string) => void }) {

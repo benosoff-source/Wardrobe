@@ -30,7 +30,7 @@
 
 import { isIngredientHeading } from "../life/measure";
 import { partyMenu } from "../life/menu";
-import type { Party, Recipe, WineTier } from "../life/types";
+import type { PairingRole, Party, Recipe, WineClash, WineSide, WineTier } from "../life/types";
 import { priceLabel, type Wine, type WineColour } from "../wine/cellar";
 
 export type Protein =
@@ -69,6 +69,8 @@ export type PairingWine = {
   /** "Everyday · £12", or whichever of those is known. */
   tierLabel: string;
   note: string;
+  /** A side or sauce made this bottle a poor match. It is shown after the others. */
+  demoted?: boolean;
 };
 
 export type Pairing = {
@@ -77,12 +79,19 @@ export type Pairing = {
   style: string;
 };
 
+/** Red, and white (including rosé, sparkling and orange), for one dish or one meal. */
+export type ColourPairings = {
+  prefer: WineSide;
+  red: Pairing;
+  white: Pairing;
+};
+
 export type PartyWine = {
   course: string;
-  /** One bottle for a named course. Null for a side, sauce or bake that nothing in the cellar suits. */
-  pairing: Pairing | null;
+  /** One red and one white for a named course. Null when the course has nothing to pour. */
+  pairing: ColourPairings | null;
   /** One entry per dish when the menu has no course names, in menu order. */
-  byDish: Pairing[] | null;
+  byDish: ColourPairings[] | null;
 };
 
 type Body = "light" | "medium" | "full";
@@ -108,19 +117,6 @@ const DEFAULT_LIMIT = 3;
 
 /** Courses that only show a bottle when one actually fits. A style line on the greens is noise next to the main. */
 const QUIET_COURSES = new Set(["Side", "Sauce", "Baking"]);
-
-const ANCHOR_RANK: Record<Protein, number> = {
-  "red-meat": 8,
-  game: 7,
-  pork: 6,
-  poultry: 5,
-  "oily-fish": 4,
-  shellfish: 4,
-  "white-fish": 3,
-  cheese: 2,
-  dessert: 1,
-  veg: 0,
-};
 
 function fold(value: string): string {
   return value
@@ -988,32 +984,104 @@ function oneLine(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
-type WrittenOption = { wineId: string; tier: WineTier | ""; note: string };
+type WrittenOption = { wineId: string; tier: WineTier | ""; note: string; colour: WineSide | "" };
 
-function readOverride(recipe: Recipe): { style: string; options: WrittenOption[] } | null {
+function asTier(value: unknown): WineTier | "" {
+  return value === "everyday" || value === "mid" || value === "special" ? value : "";
+}
+
+function readOptionList(value: unknown, colour: WineSide | ""): WrittenOption[] {
+  if (!Array.isArray(value)) return [];
+  const options: WrittenOption[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const wineId = oneLine((item as { wineId?: unknown }).wineId);
+    if (!wineId || options.some((option) => option.wineId === wineId)) continue;
+    const record = item as { tier?: unknown; note?: unknown };
+    options.push({ wineId, tier: asTier(record.tier), note: oneLine(record.note), colour });
+  }
+  return options;
+}
+
+function readOverride(recipe: Recipe): { styles: Partial<Record<WineSide, string>>; options: WrittenOption[]; prefer?: WineSide } | null {
   const raw = recipe.winePairing;
   if (!raw || typeof raw !== "object") return null;
-  const style = oneLine(raw.style);
-  const legacyNote = oneLine(raw.note);
-  const options: WrittenOption[] = [];
-  if (Array.isArray(raw.options)) {
-    for (const item of raw.options) {
-      if (!item || typeof item !== "object") continue;
-      const wineId = oneLine(item.wineId);
-      if (!wineId || options.some((option) => option.wineId === wineId)) continue;
-      const tier = item.tier === "everyday" || item.tier === "mid" || item.tier === "special" ? item.tier : "";
-      options.push({ wineId, tier, note: oneLine(item.note) });
+  const styles: Partial<Record<WineSide, string>> = {};
+  if (typeof raw.style === "string") {
+    const style = oneLine(raw.style);
+    if (style) {
+      styles.red = style;
+      styles.white = style;
     }
+  } else if (raw.style && typeof raw.style === "object") {
+    const red = oneLine(raw.style.red);
+    const white = oneLine(raw.style.white);
+    if (red) styles.red = red;
+    if (white) styles.white = white;
+  }
+  const legacyNote = oneLine(raw.note);
+  let options: WrittenOption[] = [];
+  if (Array.isArray(raw.options)) options = readOptionList(raw.options, "");
+  else if (raw.options && typeof raw.options === "object") {
+    options = [...readOptionList(raw.options.red, "red"), ...readOptionList(raw.options.white, "white")];
   }
   if (options.length === 0 && Array.isArray(raw.wineIds)) {
     for (const id of raw.wineIds) {
       const wineId = oneLine(id);
       if (!wineId || options.some((option) => option.wineId === wineId)) continue;
-      options.push({ wineId, tier: "", note: options.length === 0 ? legacyNote : "" });
+      options.push({ wineId, tier: "", note: options.length === 0 ? legacyNote : "", colour: "" });
     }
   }
-  if (!style && options.length === 0) return null;
-  return { style, options };
+  const prefer = raw.prefer === "red" || raw.prefer === "white" ? raw.prefer : undefined;
+  if (!styles.red && !styles.white && options.length === 0 && !prefer && !raw.role) return null;
+  return { styles, options, prefer };
+}
+
+/** Red stays red. Rosé, sparkling, orange, white and sweet whites count as white. */
+export function wineSide(wine: Wine, traits?: Traits): WineSide {
+  if (wine.colour === "red") return "red";
+  if (wine.colour === "white" || wine.colour === "sparkling" || wine.colour === "rosé" || wine.colour === "orange" || wine.colour === "dessert") {
+    return "white";
+  }
+  return traits?.colour === "red" ? "red" : "white";
+}
+
+const ROLE_RANK: Record<PairingRole, number> = { main: 5, dessert: 4, starter: 3, side: 2, sauce: 1, other: 0 };
+
+/** The dish's role. A stored role wins. Otherwise it is read from the categories and the name. */
+export function pairingRole(recipe: Recipe): PairingRole {
+  const stored = recipe.winePairing?.role;
+  if (stored === "main" || stored === "side" || stored === "sauce" || stored === "starter" || stored === "dessert" || stored === "other") {
+    return stored;
+  }
+  const blob = fold([recipe.name, ...(recipe.categories ?? []), ...(recipe.tags ?? [])].join(" "));
+  if (/\b(dressing|sauce|condiment|gravy|brine|pickle liquor|dill oil|creme anglaise)\b/.test(blob)) return "sauce";
+  if (/\b(side dish|sides?)\b/.test(blob)) return "side";
+  if (/\b(dessert|pudding|cake|cheesecake|meringue)\b/.test(blob) || (/\b(tart|tarte)\b/.test(blob) && !/beetroot|onion|savoury|savory/.test(blob))) {
+    return "dessert";
+  }
+  if (/\b(starter|canape|soup|gazpacho)\b/.test(blob)) return "starter";
+  if (/\b(component|baking|bread)\b/.test(blob)) return "other";
+  return "main";
+}
+
+function dishWeight(recipe: Recipe): number {
+  const weight = recipe.winePairing?.weight;
+  if (weight === 1 || weight === 2 || weight === 3) return weight;
+  const role = pairingRole(recipe);
+  if (role === "main" || role === "dessert") return 2;
+  return 1;
+}
+
+function preferredSide(recipe: Recipe, profile: DishProfile): WineSide {
+  const stored = recipe.winePairing?.prefer;
+  if (stored === "red" || stored === "white") return stored;
+  if (profile.protein === "dessert" || profile.sweetness >= 2 || profile.blueCheese) return "white";
+  if (profile.protein === "white-fish" || profile.protein === "shellfish" || profile.protein === "oily-fish") return "white";
+  if (profile.spice >= 2 && profile.protein !== "red-meat" && profile.protein !== "game") return "white";
+  if (profile.protein === "red-meat" || profile.protein === "game") return "red";
+  if (profile.protein === "poultry" || profile.protein === "pork") return "white";
+  return "red";
 }
 
 /** A short line for a bottle the rules added, so the row matches a written one. */
@@ -1041,7 +1109,7 @@ function inStock(wines: Wine[]): Wine[] {
   return wines.filter((wine) => wine.bottles > 0);
 }
 
-type Row = { wine: Wine; tier: WineTier | ""; note: string; traits: Traits };
+type Row = { wine: Wine; tier: WineTier | ""; note: string; traits: Traits; demoted: boolean };
 
 function asWine(row: Row): PairingWine {
   return {
@@ -1053,44 +1121,30 @@ function asWine(row: Row): PairingWine {
   };
 }
 
-function prefer(rows: Row[]): Row | undefined {
-  return rows.find((row) => row.tier === "special") ?? rows.find((row) => row.tier === "mid") ?? rows[0];
+function clashes(traits: Traits, flags: WineClash[]): boolean {
+  if (flags.includes("sweet") && traits.sweetness === "sweet") return true;
+  if (flags.includes("heavy-red") && traits.colour === "red" && (traits.body === "full" || traits.tannin >= 3)) return true;
+  if (flags.includes("tannic-red") && traits.colour === "red" && traits.tannin >= 2) return true;
+  return false;
 }
 
-/**
- * Written bottles that are still in stock, then rule-engine matches up to
- * `limit`, shown everyday, then mid, then special. A party asks for one
- * bottle and is given the special, then the mid, then the everyday.
- */
-export function pairRecipe(
+function colourRows(
   recipe: Recipe,
-  wines: Wine[],
-  options?: { avoid?: ReadonlySet<string>; limit?: number; reuse?: boolean },
-): Pairing {
-  const limit = options?.limit ?? DEFAULT_LIMIT;
-  const reuse = options?.reuse !== false;
-  const stock = inStock(wines);
-  const avoid = options?.avoid ?? new Set<string>();
-  const override = readOverride(recipe);
-  const profile = profileOf(recipe);
-  const pinned: Row[] = [];
-  if (override) {
-    for (const option of override.options) {
-      const wine = stock.find((item) => item.id === option.wineId);
-      if (!wine || pinned.some((row) => row.wine.id === wine.id)) continue;
-      const traits = traitsOf(wine);
-      pinned.push({
-        wine,
-        traits,
-        tier: option.tier || tierFromPrice(wine),
-        note: option.note || engineNote(profile, traits),
-      });
-    }
-  }
-  const lead = pinned.filter((row) => !avoid.has(row.wine.id));
+  stock: Wine[],
+  colour: WineSide,
+  avoid: ReadonlySet<string>,
+  reuse: boolean,
+  limit: number,
+  profile: DishProfile,
+  written: Row[],
+): Row[] {
+  const role = pairingRole(recipe);
+  const quiet = role === "side" || role === "sauce" || role === "other";
+  if (quiet && written.length === 0) return [];
+  const lead = written.filter((row) => !avoid.has(row.wine.id));
   const leadIds = new Set(lead.map((row) => row.wine.id));
   const ranked = stock
-    .filter((wine) => !leadIds.has(wine.id))
+    .filter((wine) => !leadIds.has(wine.id) && wineSide(wine, traitsOf(wine)) === colour)
     .map((wine) => {
       const traits = traitsOf(wine);
       return { wine, traits, score: scoreWine(profile, traits) };
@@ -1105,78 +1159,170 @@ export function pairRecipe(
     traits: item.traits,
     tier: tierFromPrice(item.wine),
     note: engineNote(profile, item.traits),
+    demoted: false,
   }));
   let rows = [...lead, ...fills].sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]);
-  if (limit <= 1) {
-    const pick = prefer(rows) ?? (reuse ? prefer(pinned) : undefined);
-    rows = pick ? [pick] : [];
-  } else if (rows.length > limit) {
+  if (rows.length > limit) {
     const spread: Row[] = [];
     for (const tier of ["everyday", "mid", "special", ""] as const) {
       const found = rows.find((row) => row.tier === tier);
       if (found) spread.push(found);
-      if (spread.length >= limit) break;
     }
     for (const row of rows) {
       if (spread.length >= limit) break;
       if (!spread.includes(row)) spread.push(row);
     }
-    rows = spread.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]);
+    rows = spread.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]).slice(0, limit);
   }
-
-  const style = override?.style ?? "";
-  if (rows.length === 0) return { wines: [], style: style || idealStyle(profile) };
-  return { wines: rows.map(asWine), style };
+  return rows;
 }
 
-function anchorId(dishes: Array<{ id: string }>, recipes: Recipe[], course: string): string {
-  let bestId = dishes[0]?.id ?? "";
-  let bestRank = -1;
-  for (const dish of dishes) {
-    const recipe = recipes.find((item) => item.id === dish.id);
-    if (!recipe) continue;
-    const profile = profileOf(recipe);
-    let rank = ANCHOR_RANK[profile.protein];
-    if (course === "Dessert" && profile.protein === "dessert") rank += 5;
-    if (rank > bestRank) {
-      bestRank = rank;
-      bestId = dish.id;
-    }
+function finish(rows: Row[], style: string, profile: DishProfile, colour: WineSide, prefer: WineSide, quiet: boolean): Pairing {
+  if (rows.length === 0) {
+    if (quiet && !style) return { wines: [], style: "" };
+    return { wines: [], style: style || (colour === prefer ? idealStyle(profile) : "") };
   }
-  return bestId;
-}
-
-function take(id: string, recipes: Recipe[], cellar: Wine[], avoid: Set<string>, reuse: boolean): Pairing {
-  const recipe = recipes.find((item) => item.id === id);
-  if (!recipe) return { wines: [], style: "Crisp white, e.g. Sauvignon Blanc or Pinot Grigio" };
-  const pairing = pairRecipe(recipe, cellar, { avoid, limit: 1, reuse });
-  if (pairing.wines[0]) avoid.add(pairing.wines[0].id);
-  return pairing;
+  return { wines: rows.map(asWine), style: style || (colour === prefer ? idealStyle(profile) : "") };
 }
 
 /**
- * One cellar bottle per course. Starters, mains and puddings are chosen
- * first, so a side does not take the bottle the main course wanted.
- * A later course skips a bottle already chosen when something else still
- * clears the bar. Sides, sauces and baking stay quiet unless a bottle fits.
+ * Both colours for one recipe. Written bottles stay on their own colour.
+ * The rules fill a colour only up to three, and never with the other colour.
+ * A side, sauce or other dish with no written bottles is left empty.
+ */
+export function pairColours(
+  recipe: Recipe,
+  wines: Wine[],
+  options?: { avoid?: ReadonlySet<string>; reuse?: boolean },
+): ColourPairings {
+  const reuse = options?.reuse !== false;
+  const stock = inStock(wines);
+  const avoid = options?.avoid ?? new Set<string>();
+  const override = readOverride(recipe);
+  const profile = profileOf(recipe);
+  const prefer = override?.prefer ?? preferredSide(recipe, profile);
+  const pinned: Record<WineSide, Row[]> = { red: [], white: [] };
+  if (override) {
+    for (const option of override.options) {
+      const wine = stock.find((item) => item.id === option.wineId);
+      if (!wine) continue;
+      const traits = traitsOf(wine);
+      const colour = wineSide(wine, traits);
+      if (pinned[colour].some((row) => row.wine.id === wine.id)) continue;
+      pinned[colour].push({
+        wine,
+        traits,
+        tier: option.tier || tierFromPrice(wine),
+        note: option.note || engineNote(profile, traits),
+        demoted: false,
+      });
+    }
+  }
+  const quiet = pairingRole(recipe) === "side" || pairingRole(recipe) === "sauce" || pairingRole(recipe) === "other";
+  const red = colourRows(recipe, stock, "red", avoid, reuse, DEFAULT_LIMIT, profile, pinned.red);
+  const white = colourRows(recipe, stock, "white", avoid, reuse, DEFAULT_LIMIT, profile, pinned.white);
+  return {
+    prefer,
+    red: finish(red, override?.styles.red ?? "", profile, "red", prefer, quiet),
+    white: finish(white, override?.styles.white ?? "", profile, "white", prefer, quiet),
+  };
+}
+
+/** The colour that suits the dish, for callers that want a single list. */
+export function pairRecipe(recipe: Recipe, wines: Wine[], options?: { avoid?: ReadonlySet<string>; reuse?: boolean }): Pairing {
+  const both = pairColours(recipe, wines, options);
+  return both[both.prefer];
+}
+
+function dominant(recipes: Recipe[]): Recipe {
+  const ranked = recipes.map((recipe) => ({ recipe, role: pairingRole(recipe), weight: dishWeight(recipe) }));
+  const mains = ranked.filter((item) => item.role === "main");
+  const pool = mains.length > 0 ? mains : ranked.filter((item) => item.role !== "other");
+  const list = pool.length > 0 ? pool : ranked;
+  list.sort((a, b) => b.weight - a.weight || ROLE_RANK[b.role] - ROLE_RANK[a.role] || a.recipe.name.localeCompare(b.recipe.name));
+  return list[0]?.recipe ?? recipes[0];
+}
+
+function demote(pairing: Pairing, flags: WineClash[], cellar: Wine[]): Pairing {
+  if (!flags.length || pairing.wines.length === 0) return pairing;
+  const marked = pairing.wines.map((item) => {
+    const wine = cellar.find((bottle) => bottle.id === item.id);
+    const bad = wine ? clashes(traitsOf(wine), flags) : false;
+    return { ...item, demoted: bad };
+  });
+  const ok = marked.filter((item) => !item.demoted);
+  const bad = marked.filter((item) => item.demoted);
+  return { ...pairing, wines: [...ok, ...bad] };
+}
+
+/** The main's bottles, for each colour. Sides and sauces only push a clashing bottle down. */
+export function pairMeal(recipes: Recipe[], cellar: Wine[], options?: { avoid?: ReadonlySet<string>; reuse?: boolean }): ColourPairings {
+  const present = recipes.filter((recipe) => recipe?.id);
+  if (present.length === 0) return { prefer: "white", red: { wines: [], style: "" }, white: { wines: [], style: "" } };
+  const lead = dominant(present);
+  const both = pairColours(lead, cellar, options);
+  const flags = present
+    .filter((recipe) => recipe.id !== lead.id)
+    .filter((recipe) => {
+      const role = pairingRole(recipe);
+      return role === "side" || role === "sauce";
+    })
+    .flatMap((recipe) => recipe.winePairing?.clash ?? []);
+  return { prefer: both.prefer, red: demote(both.red, flags, cellar), white: demote(both.white, flags, cellar) };
+}
+
+/** The bottle to pour: the best tier that a side has not pushed down. */
+export function leadBottle(pairing: Pairing): PairingWine | undefined {
+  const open = pairing.wines.filter((wine) => !wine.demoted);
+  const pool = open.length > 0 ? open : pairing.wines;
+  return pool.find((wine) => wine.tier === "special") ?? pool.find((wine) => wine.tier === "mid") ?? pool[0];
+}
+
+function oneEach(meal: ColourPairings): ColourPairings {
+  const red = leadBottle(meal.red);
+  const white = leadBottle(meal.white);
+  return {
+    prefer: meal.prefer,
+    red: { wines: red ? [red] : [], style: meal.red.style },
+    white: { wines: white ? [white] : [], style: meal.white.style },
+  };
+}
+
+function dishesOf(ids: Array<{ id: string }>, recipes: Recipe[]): Recipe[] {
+  return ids.map((dish) => recipes.find((recipe) => recipe.id === dish.id)).filter((recipe): recipe is Recipe => !!recipe);
+}
+
+/**
+ * One red and one white for a course. The main drives the choice.
+ * A later course skips a bottle already chosen.
  */
 export function pairParty(party: Party, recipes: Recipe[], cellar: Wine[]): PartyWine[] {
   const groups = partyMenu(party, recipes);
   const avoid = new Set<string>();
-  const named = groups.some((group) => group.course);
   const results: PartyWine[] = groups.map((group) => ({ course: group.course, pairing: null, byDish: null }));
   const order = groups.map((group, index) => ({ group, index }));
   order.sort((a, b) => Number(QUIET_COURSES.has(a.group.course)) - Number(QUIET_COURSES.has(b.group.course)) || a.index - b.index);
 
   for (const { group, index } of order) {
-    const quiet = QUIET_COURSES.has(group.course);
     if (!group.course) {
-      results[index] = { course: "", pairing: null, byDish: group.dishes.map((dish) => take(dish.id, recipes, cellar, avoid, true)) };
+      results[index] = {
+        course: "",
+        pairing: null,
+        byDish: group.dishes.map((dish) => {
+          const meal = oneEach(pairMeal(dishesOf([dish], recipes), cellar, { avoid }));
+          if (meal.red.wines[0]) avoid.add(meal.red.wines[0].id);
+          if (meal.white.wines[0]) avoid.add(meal.white.wines[0].id);
+          return meal;
+        }),
+      };
       continue;
     }
-    const pairing = take(anchorId(group.dishes, recipes, group.course), recipes, cellar, avoid, !quiet);
-    if (named && quiet && pairing.wines.length === 0) continue;
-    results[index] = { course: group.course, pairing, byDish: null };
+    const meal = oneEach(pairMeal(dishesOf(group.dishes, recipes), cellar, { avoid }));
+    if (meal.red.wines[0]) avoid.add(meal.red.wines[0].id);
+    if (meal.white.wines[0]) avoid.add(meal.white.wines[0].id);
+    const empty = meal.red.wines.length === 0 && meal.white.wines.length === 0 && !meal.red.style && !meal.white.style;
+    if (empty) continue;
+    results[index] = { course: group.course, pairing: meal, byDish: null };
   }
   return results;
 }

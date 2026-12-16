@@ -70,35 +70,40 @@ Written on `recipes/<id>.json`. Every field is optional. The app keeps the objec
 
 ```json
 "winePairing": {
-  "style": "Full-bodied red, e.g. Barolo or Syrah",
-  "updatedAt": "2026-12-16T13:40:00.000Z",
-  "options": [
-    {
-      "wineId": "example-claret",
-      "tier": "everyday",
-      "note": "A softer claret for a weeknight."
-    },
-    {
-      "wineId": "example-rioja",
-      "tier": "mid",
-      "note": "Cedar and cherry for the meat."
-    },
-    {
-      "wineId": "example-barolo",
-      "tier": "special",
-      "note": "Firm tannins for the seared crust."
-    }
-  ]
+  "role": "main",
+  "weight": 3,
+  "prefer": "red",
+  "style": {
+    "red": "Full-bodied red, e.g. Barolo or Syrah",
+    "white": "A white with some body, e.g. oaked Chardonnay"
+  },
+  "updatedAt": "2026-12-16T13:50:00.000Z",
+  "options": {
+    "red": [
+      { "wineId": "example-claret", "tier": "everyday", "note": "A softer claret for a weeknight." },
+      { "wineId": "example-rioja", "tier": "mid", "note": "Cedar and cherry for the meat." },
+      { "wineId": "example-barolo", "tier": "special", "note": "Firm tannins for the seared crust." }
+    ],
+    "white": [
+      { "wineId": "example-chardonnay", "tier": "everyday", "note": "Ripe fruit for someone who would rather drink white." },
+      { "wineId": "example-champagne", "tier": "mid", "note": "Bubbles and acidity with the sear." },
+      { "wineId": "example-viognier", "tier": "special", "note": "Apricot and texture enough for the meat." }
+    ]
+  }
 }
 ```
 
-- `options` is the list of bottles, usually two or three. `wineId` is a cellar id. `tier` is `everyday`, `mid` or `special`. `note` is one line on why that bottle works. A line break in a note is collapsed to a space. A listed bottle that is missing, or whose `bottles` is `0`, is skipped. The app shows the ones still in stock from everyday to special. If fewer than three remain, the rules add further in-stock bottles until there are three.
-- For this cellar, everyday is under £20, mid is £20 up to £40, and special is £40 and over. Write the tier that matches the bottle's `price`. The app shows that word with the price.
-- `style` is one line, such as `Full-bodied red, e.g. Barolo or Syrah`. It is shown under the Wine heading. If no listed bottle and no rule-engine bottle is in stock, this line is the whole section. If `style` is omitted in that case, the app writes its own ideal line.
+- `role` is `main`, `side`, `sauce`, `starter`, `dessert` or `other`. In a meal the main chooses the bottles. A side or a sauce does not add bottles of its own. If several mains are on the plate, the one with the higher `weight` drives. If there is no main, the richest dish is used.
+- `weight` is `1`, `2` or `3`. `3` is the richest or most strongly flavoured.
+- `clash`, on a side or a sauce, pushes a poor bottle down. `tannic-red` is a red with noticeable tannin. `heavy-red` is full-bodied or very tannic. `sweet` is a sweet wine. The bottles stay on the list, after the ones that still fit.
+- `prefer` is `red` or `white`, the colour shown first. Rosé, sparkling and orange count as white, as do sweet whites.
+- `options.red` and `options.white` are the bottles for each colour. Aim for everyday, mid and special. `wineId` is a cellar id. `note` is one line on why that bottle works. A missing bottle, or one with `bottles` of `0`, is skipped. Leave a tier out rather than force a poor match.
+- `style.red` and `style.white` are one line each. A single string is the older shape and is used for both colours.
+- For this cellar, everyday is under £20, mid is £20 up to £40, and special is £40 and over.
 - `updatedAt` is when the pairing was written, ISO-8601. The app stores it and does not show it.
-- A party menu shows one bottle for the course: the special, or the mid if there is no special, or the everyday.
-- Older files may have `wineIds` (cellar ids in order) and a single `note` instead of `options`. The app still reads that shape. The note is used for the first bottle that is still in stock.
-- Omit the whole object to leave the choice to the rules. The rules read the dish from the title, categories, tags and ingredients, and the bottle from colour, grape, price, and any `region`, `style`, `sweetness` or `body` on the wine. `body` is `light`, `medium` or `full`. When `body` is blank it is inferred from the grape and the region. `sweetness` is `dry`, `off-dry`, `medium` or `sweet`.
+- A meal is the open recipe plus any dishes added to it, or one party course. One Wine section, with a Red / White switch. A party course shows one red and one white. The bottle poured is the best tier a side has not pushed down.
+- Older files may have a flat `options` array, or `wineIds` and a single `note`. The app still reads those.
+- A side, sauce or other dish with no bottles of its own shows nothing when opened alone. Otherwise the rules read the dish from the title, categories, tags and ingredients, and the bottle from colour, grape, price, and any `region`, `style`, `sweetness` or `body`.
 
 ### Cellar wine ids
 

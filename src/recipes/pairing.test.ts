@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blankRecipe } from "../life/importRecipe";
 import type { Party, Recipe } from "../life/types";
 import { parseCellar, type Wine } from "../wine/cellar";
-import { pairParty, pairRecipe, profileOf, type Pairing } from "./pairing";
+import { leadBottle, pairMeal, pairParty, pairRecipe, profileOf, type ColourPairings, type Pairing } from "./pairing";
 
 function dish(name: string, items: string[] = [], categories: string[] = [], tags: string[] = []): Recipe {
   const recipe = blankRecipe(name);
@@ -28,11 +28,18 @@ function ids(pairing: Pairing): string[] {
   return pairing.wines.map((wine) => wine.id);
 }
 
+function menuIds(pairing: Pairing | undefined): string[] {
+  return pairing ? ids(pairing) : [];
+}
+
+function courseIds(meal: ColourPairings | null | undefined): string[] {
+  if (!meal) return [];
+  return menuIds(meal[meal.prefer]);
+}
+
 function style(pairing: Pairing): string {
   return pairing.wines.length === 0 ? pairing.style : "";
 }
-
-const none: Pairing = { wines: [], style: "" };
 
 const barolo = bottle({
   id: "barolo",
@@ -277,10 +284,10 @@ describe("party pairings", () => {
     tart.id = "tart";
     const rows = pairParty(party(["prawns", "roast", "greens", "tart"]), [prawns, roast, greens, tart], [muscadet, barolo, port, cabernet]);
     expect(rows.map((row) => row.course)).toEqual(["Starter", "Main", "Side", "Dessert"]);
-    expect(ids(rows[0]?.pairing ?? none)).toEqual(["muscadet"]);
-    expect(ids(rows[1]?.pairing ?? none)).toEqual(["barolo"]);
+    expect(courseIds(rows[0]?.pairing)).toEqual(["muscadet"]);
+    expect(courseIds(rows[1]?.pairing)).toEqual(["barolo"]);
     expect(rows[2]?.pairing).toBeNull();
-    expect(ids(rows[3]?.pairing ?? none)).toEqual(["port"]);
+    expect(courseIds(rows[3]?.pairing)).toEqual(["port"]);
   });
 
   it("reuses one bottle for two steaks, and splits them when a second red fits", () => {
@@ -289,16 +296,50 @@ describe("party pairings", () => {
     const second = dish("Sirloin", ["sirloin"]);
     second.id = "sirloin";
     const one = pairParty(party(["ribeye", "sirloin"]), [first, second], [barolo]);
-    expect(one[0]?.byDish?.map((pairing) => ids(pairing)[0])).toEqual(["barolo", "barolo"]);
+    expect(one[0]?.byDish?.map((item) => courseIds(item)[0])).toEqual(["barolo", "barolo"]);
     const two = pairParty(party(["ribeye", "sirloin"]), [first, second], [barolo, chianti]);
-    expect(two[0]?.byDish?.map((pairing) => ids(pairing)[0])).toEqual(["barolo", "chianti"]);
+    expect(two[0]?.byDish?.map((item) => courseIds(item)[0])).toEqual(["barolo", "chianti"]);
   });
 
-  it("pours a written bottle before a stronger rule match", () => {
+  it("keeps a written white on the white side and still pours a red", () => {
     const roast = dish("Roast beef", ["beef"], ["Dinner"]);
     roast.id = "roast";
-    roast.winePairing = { wineIds: ["chablis", "missing"] };
+    roast.winePairing = { wineIds: ["chablis", "missing"], prefer: "red" };
     const rows = pairParty(party(["roast"]), [roast], [barolo, chablis]);
-    expect(ids(rows[0]?.pairing ?? none)).toEqual(["chablis"]);
+    const meal = rows[0]?.pairing;
+    expect(menuIds(meal?.red)).toEqual(["barolo"]);
+    expect(menuIds(meal?.white)).toEqual(["chablis"]);
+  });
+
+  it("lets the main drive a course, and demotes a red that clashes with a sharp side", () => {
+    const chicken = dish("Roast chicken", ["chicken"], ["Dinner"]);
+    chicken.id = "chicken";
+    chicken.winePairing = {
+      role: "main",
+      weight: 2,
+      prefer: "white",
+      options: {
+        red: [{ wineId: "barolo", tier: "special", note: "A big red." }],
+        white: [{ wineId: "chablis", tier: "mid", note: "Lemon for the chicken." }],
+      },
+    };
+    const parsnips = dish("Roast parsnips", ["parsnips", "butter"], ["Side"]);
+    parsnips.id = "parsnips";
+    parsnips.winePairing = {
+      role: "side",
+      weight: 2,
+      clash: ["sweet"],
+      options: { white: [{ wineId: "pudding", tier: "special", note: "Too sweet to drive." }] },
+    };
+    const sauce = dish("Delicate fish sauce", ["fish"], ["Sauce"]);
+    sauce.id = "sauce";
+    sauce.winePairing = { role: "sauce", weight: 1, clash: ["tannic-red", "heavy-red"] };
+    const meal = pairMeal([chicken, parsnips], [barolo, chablis, bottle({ id: "pudding", name: "Example Sauternes", colour: "dessert", grape: "Semillon", price: 60 })]);
+    expect(meal.prefer).toBe("white");
+    expect(ids(meal.white)).toEqual(["chablis"]);
+    expect(ids(meal.red)).toEqual(["barolo"]);
+    const sharp = pairMeal([chicken, sauce], [barolo, chablis]);
+    expect(sharp.red.wines[0]?.demoted).toBe(true);
+    expect(leadBottle(sharp.white)?.id).toBe("chablis");
   });
 });

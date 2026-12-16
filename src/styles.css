@@ -1760,6 +1760,22 @@ h3 {
 
 .wine-pairing { margin: 2px 0 18px; }
 .wine-pairing h3 { margin-bottom: 2px; }
+.wine-switch { margin: 0 0 8px; max-width: 220px; }
+.course-wine { margin: 4px 0 10px; }
+.course-wine .wine-switch { max-width: 180px; margin-bottom: 4px; }
+.meal-with { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.meal-chip {
+  appearance: none;
+  border: 0;
+  background: var(--soft);
+  color: inherit;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 .pairing-style {
   margin: 0 0 6px;
   font-family: var(--serif);

@@ -25,6 +25,15 @@ export type MakeAhead = {
 /** Price band for a written pairing. The app shows this label with the bottle. */
 export type WineTier = "everyday" | "mid" | "special";
 
+/** Where the dish sits when several recipes are eaten together. */
+export type PairingRole = "main" | "side" | "sauce" | "starter" | "dessert" | "other";
+
+/** Rosé, sparkling and orange count as white. */
+export type WineSide = "red" | "white";
+
+/** A side or sauce with one of these makes that kind of bottle a poor match. */
+export type WineClash = "tannic-red" | "heavy-red" | "sweet";
+
 /** One bottle suggested for a recipe. */
 export type WinePairingOption = {
   wineId: string;
@@ -34,14 +43,22 @@ export type WinePairingOption = {
 };
 
 /**
- * Optional pairing written on the recipe. `options` is the list to show.
- * `wineIds` and `note` are the older shape, still read when `options` is absent.
+ * Optional pairing written on the recipe.
+ * `options` is either the current `{ red, white }` lists, or the older flat list.
+ * `wineIds` and `note` are older still, and are read when `options` is absent.
  * `updatedAt` is kept and not shown.
  */
 export type WinePairing = {
-  options?: WinePairingOption[];
+  role?: PairingRole;
+  /** 1 is light, 3 is rich. Used to choose the dominant dish in a meal. */
+  weight?: 1 | 2 | 3;
+  /** Bottles a side or sauce pushes down when it is eaten with a main. */
+  clash?: WineClash[];
+  /** The colour shown first. Rosé, sparkling and orange are white. */
+  prefer?: WineSide;
+  options?: WinePairingOption[] | { red?: WinePairingOption[]; white?: WinePairingOption[] };
   wineIds?: string[];
-  style?: string;
+  style?: string | { red?: string; white?: string };
   /** Older single note. Used only when `options` is absent. */
   note?: string;
   updatedAt?: string;

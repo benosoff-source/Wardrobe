@@ -493,6 +493,8 @@ function RecipeView({
   const [added, setAdded] = useState<string[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [mealOpen, setMealOpen] = useState(false);
+  const [mealIds, setMealIds] = useState<string[]>([]);
   const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
   const method = distinctSteps(recipe.steps);
   const photo = image || recipe.imageUrl;
@@ -548,7 +550,21 @@ function RecipeView({
         </button>
       </div>
       <RecipeEnergy recipe={recipe} />
-      <WinePairing recipe={recipe} />
+      <div className="meal-with">
+        <button type="button" className="btn btn-quiet" onClick={() => setMealOpen(true)}>
+          Meal
+        </button>
+        {mealIds.map((id) => {
+          const extra = life.recipes.find((item) => item.id === id);
+          if (!extra) return null;
+          return (
+            <button key={id} type="button" className="meal-chip" onClick={() => setMealIds((current) => current.filter((item) => item !== id))}>
+              {extra.name}
+            </button>
+          );
+        })}
+      </div>
+      <WinePairing recipe={recipe} withRecipes={mealIds.map((id) => life.recipes.find((item) => item.id === id)).filter((item): item is Recipe => !!item)} />
       <div className="action-bar">
         <button type="button" className="btn btn-primary" onClick={onCook}>
           Cook
@@ -567,6 +583,30 @@ function RecipeView({
           Share
         </button>
       </div>
+      {mealOpen ? (
+        <div className="sheet-backdrop" onClick={() => setMealOpen(false)}>
+          <div className="picker-sheet" role="dialog" aria-modal="true" aria-label="Meal" onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-grab" aria-hidden="true" />
+            <p className="sheet-title">Meal</p>
+            <div className="sheet-list">
+              {life.recipes
+                .filter((item) => item.id !== recipe.id)
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={mealIds.includes(item.id)}
+                    onClick={() =>
+                      setMealIds((current) => (current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]))
+                    }
+                  >
+                    {item.name}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
       {shareOpen ? (
         <div className="sheet-backdrop" onClick={() => setShareOpen(false)}>
           <div className="picker-sheet" role="dialog" aria-modal="true" aria-label="Share recipe" onClick={(event) => event.stopPropagation()}>
@@ -1437,7 +1477,7 @@ function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => v
                     ))}
                   </ul>
                 )}
-                {row?.pairing ? <CoursePairing pairing={row.pairing} onOpen={openWine} /> : null}
+                {row?.pairing ? <CoursePairing meal={row.pairing} onOpen={openWine} /> : null}
               </>
             ) : (
               <ul className="menu-dishes">
@@ -1445,7 +1485,7 @@ function PartyMenu({ party, onSave }: { party: Party; onSave: (next: Party) => v
                   <li key={dish.id}>
                     <p>{dish.name}</p>
                     {!path && dish.description ? <p>{dish.description}</p> : null}
-                    {row?.byDish?.[dishIndex] ? <CoursePairing pairing={row.byDish[dishIndex]} onOpen={openWine} /> : null}
+                    {row?.byDish?.[dishIndex] ? <CoursePairing meal={row.byDish[dishIndex]} onOpen={openWine} /> : null}
                   </li>
                 ))}
               </ul>
