@@ -113,14 +113,6 @@ function inkOf(item: Item): Ink {
   return { color: item.color, edge: edge(item.color), thread: thread(item.color, item.motif), shade: shade(item.color) };
 }
 
-function Ground() {
-  return (
-    <>
-      <rect width="300" height="300" fill={STUDIO} />
-      <ellipse cx="150" cy="262" rx="74" ry="8" fill={GROUND} />
-    </>
-  );
-}
 
 function Body({ d, ink }: { d: string; ink: Ink }) {
   return <path d={d} fill={ink.color} stroke={ink.edge} strokeWidth="3" strokeLinejoin="round" />;
@@ -279,8 +271,7 @@ function Tee({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d="M122 104 C122 84 134 70 150 70 C166 70 178 84 178 104 L204 116 C224 128 236 142 228 160 L214 172 L188 150 L188 230 L112 230 L112 150 L86 172 L72 160 C64 142 76 128 96 116 Z" ink={ink} />
+<Body d="M122 104 C122 84 134 70 150 70 C166 70 178 84 178 104 L204 116 C224 128 236 142 228 160 L214 172 L188 150 L188 230 L112 230 L112 150 L86 172 L72 160 C64 142 76 128 96 116 Z" ink={ink} />
       <TopDetails item={item} ink={ink} />
       <Seam d="M128 104 Q150 118 172 104" ink={ink} />
     </>
@@ -303,8 +294,7 @@ function Shirt({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d="M120 108 C120 92 136 80 150 86 C164 80 180 92 180 108 L208 120 L236 196 L214 208 L186 156 L186 234 L114 234 L114 156 L86 208 L64 196 L92 120 Z" ink={ink} />
+<Body d="M120 108 C120 92 136 80 150 86 C164 80 180 92 180 108 L208 120 L236 196 L214 208 L186 156 L186 234 L114 234 L114 156 L86 208 L64 196 L92 120 Z" ink={ink} />
       <Collar ink={ink} accent={item.accent} />
       <Texture item={item} place="torso" />
       <Seam d="M150 108 V228" ink={ink} />
@@ -322,8 +312,7 @@ function Jumper({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d={JUMPER} ink={ink} />
+<Body d={JUMPER} ink={ink} />
       <TopDetails item={item} ink={ink} long />
       <Seam d="M128 100 Q150 116 172 100" ink={ink} />
       <Seam d="M110 214 H190" ink={ink} />
@@ -370,8 +359,7 @@ function Hoodie({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <path d="M112 112 Q150 36 188 112 Q150 78 112 112 Z" fill={ink.color} stroke={ink.edge} strokeWidth="3" strokeLinejoin="round" />
+<path d="M112 112 Q150 36 188 112 Q150 78 112 112 Z" fill={ink.color} stroke={ink.edge} strokeWidth="3" strokeLinejoin="round" />
       <Body d={JUMPER} ink={ink} />
       <TopDetails item={item} ink={ink} long />
       <Seam d="M150 108 V150" ink={ink} />
@@ -398,8 +386,7 @@ function Jacket({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d="M116 108 L104 84 L150 102 L196 84 L184 108 L214 124 L240 188 L216 202 L186 150 L186 228 L114 228 L114 150 L84 202 L60 188 L86 124 Z" ink={ink} />
+<Body d="M116 108 L104 84 L150 102 L196 84 L184 108 L214 124 L240 188 L216 202 L186 150 L186 228 L114 228 L114 150 L84 202 L60 188 L86 124 Z" ink={ink} />
       <Texture item={item} place="torso" />
       <Seam d="M150 108 V222" ink={ink} />
       <Buttons ink={ink} ys={[132, 156, 180, 204]} />
@@ -413,8 +400,7 @@ function Blazer({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d="M112 100 L150 84 L188 100 L214 124 L232 196 L208 208 L184 156 L184 240 L116 240 L116 156 L92 208 L68 196 L86 124 Z" ink={ink} />
+<Body d="M112 100 L150 84 L188 100 L214 124 L232 196 L208 208 L184 156 L184 240 L116 240 L116 156 L92 208 L68 196 L86 124 Z" ink={ink} />
       <path d="M150 96 L116 154 L130 160 L150 122 L170 160 L184 154 Z" fill={ink.shade} stroke={ink.edge} strokeWidth="2.5" strokeLinejoin="round" />
       <Texture item={item} place="torso" />
       <Buttons ink={ink} ys={[168, 192, 216]} />
@@ -438,8 +424,7 @@ function Coat({ item, hem }: { item: Item; hem: number }) {
   const d = `M108 96 L150 78 L192 96 L220 122 L236 200 L210 214 L184 156 L184 ${hem} L116 ${hem} L116 156 L90 214 L64 200 L80 122 Z`;
   return (
     <>
-      <Ground />
-      <Body d={d} ink={ink} />
+<Body d={d} ink={ink} />
       <path d="M150 92 L112 156 L128 164 L150 116 L172 164 L188 156 Z" fill={ink.shade} stroke={ink.edge} strokeWidth="2.5" strokeLinejoin="round" />
       <Texture item={item} place="torso" />
       <Buttons ink={ink} ys={[150, 176, 202]} />
@@ -451,8 +436,7 @@ function Bomber({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d="M116 112 C116 92 132 80 150 80 C168 80 184 92 184 112 L214 128 L238 186 L214 200 L186 156 L186 214 L114 214 L114 156 L86 200 L62 186 L86 128 Z" ink={ink} />
+<Body d="M116 112 C116 92 132 80 150 80 C168 80 184 92 184 112 L214 128 L238 186 L214 200 L186 156 L186 214 L114 214 L114 156 L86 200 L62 186 L86 128 Z" ink={ink} />
       <ellipse cx="150" cy="96" rx="28" ry="14" fill={item.accent ?? ink.shade} stroke={ink.edge} strokeWidth="2.5" />
       <Texture item={item} place="torso" />
       <Seam d="M150 110 V208" ink={ink} />
@@ -466,8 +450,7 @@ function Legs({ item, d, narrow = false }: { item: Item; d: string; narrow?: boo
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d={d} ink={ink} />
+<Body d={d} ink={ink} />
       <Texture item={item} place={narrow ? "legs-narrow" : "legs"} />
     </>
   );
@@ -499,8 +482,7 @@ function Beanie({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d="M96 168 Q96 78 150 70 Q204 78 204 168 V196 H96 Z" ink={ink} />
+<Body d="M96 168 Q96 78 150 70 Q204 78 204 168 V196 H96 Z" ink={ink} />
       <Texture item={item} place="hat" />
       {item.accent ? <circle cx="150" cy="124" r="10" fill={item.accent} /> : null}
     </>
@@ -511,8 +493,7 @@ function Cap({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <path d="M78 176 Q150 214 222 176 Q150 196 78 176 Z" fill={ink.color} stroke={ink.edge} strokeWidth="3" strokeLinejoin="round" />
+<path d="M78 176 Q150 214 222 176 Q150 196 78 176 Z" fill={ink.color} stroke={ink.edge} strokeWidth="3" strokeLinejoin="round" />
       <Body d="M96 176 Q96 96 150 86 Q204 96 204 176 Q150 160 96 176 Z" ink={ink} />
       <Texture item={item} place="hat" />
       <Seam d="M150 96 V168 M108 150 Q150 132 192 150" ink={ink} />
@@ -525,8 +506,7 @@ function Shoe({ item, d, sole }: { item: Item; d: string; sole: string }) {
   const ink = inkOf(item);
   return (
     <>
-      <Ground />
-      <Body d={d} ink={ink} />
+<Body d={d} ink={ink} />
       <path d={sole} fill={ink.shade} />
     </>
   );
@@ -579,8 +559,7 @@ function Sock({ item }: { item: Item }) {
   const toe = item.accent && item.accentAt === "foot";
   return (
     <>
-      <Ground />
-      <Body d="M118 64 H182 V214 Q182 250 150 250 Q118 250 118 214 Z" ink={ink} />
+<Body d="M118 64 H182 V214 Q182 250 150 250 Q118 250 118 214 Z" ink={ink} />
       <Texture item={item} place="sock" />
       <Seam d="M118 92 H182 M118 108 H182" ink={ink} />
       {toe ? <path d="M118 206 Q150 248 182 206 V214 Q182 250 150 250 Q118 250 118 214 Z" fill={item.accent} /> : null}
@@ -622,10 +601,63 @@ function draw(kind: GarmentKind, item: Item): ReactNode {
   return <Sock item={item} />;
 }
 
+/** Every drawing is scaled into this share of the frame, then centred. */
+const FILL = 0.88;
+const FRAME = 300;
+
+/**
+ * Tight bounds of each template's paths, in the unscaled drawing.
+ * Measured from the artwork (not the studio ground) so a cap, a sock,
+ * and a coat all land in the same inset.
+ */
+const ART_BOUNDS: Record<GarmentKind, { x: number; y: number; w: number; h: number }> = {
+  tee: { x: 69, y: 70, w: 161, h: 160 },
+  polo: { x: 69, y: 70, w: 161, h: 160 },
+  shirt: { x: 64, y: 84, w: 172, h: 150 },
+  jumper: { x: 52, y: 66, w: 196, h: 166 },
+  "roll-neck": { x: 52, y: 52, w: 196, h: 180 },
+  cardigan: { x: 52, y: 66, w: 196, h: 166 },
+  zip: { x: 52, y: 66, w: 196, h: 166 },
+  hoodie: { x: 52, y: 36, w: 196, h: 196 },
+  fleece: { x: 52, y: 66, w: 196, h: 166 },
+  jacket: { x: 60, y: 84, w: 180, h: 144 },
+  blazer: { x: 68, y: 84, w: 164, h: 156 },
+  "denim-jacket": { x: 64, y: 84, w: 172, h: 150 },
+  coat: { x: 64, y: 78, w: 172, h: 158 },
+  overcoat: { x: 64, y: 78, w: 172, h: 170 },
+  bomber: { x: 62, y: 80, w: 176, h: 140 },
+  jeans: { x: 112, y: 60, w: 76, h: 178 },
+  "jeans-wide": { x: 86, y: 60, w: 128, h: 178 },
+  trousers: { x: 114, y: 60, w: 72, h: 178 },
+  "trousers-wide": { x: 90, y: 60, w: 120, h: 178 },
+  barrel: { x: 101, y: 60, w: 99, h: 178 },
+  sweats: { x: 92, y: 68, w: 116, h: 152 },
+  joggers: { x: 116, y: 68, w: 68, h: 152 },
+  shorts: { x: 112, y: 86, w: 76, h: 102 },
+  beanie: { x: 96, y: 70, w: 108, h: 126 },
+  cap: { x: 78, y: 86, w: 144, h: 109 },
+  trainers: { x: 38, y: 109, w: 228, h: 97 },
+  boots: { x: 58, y: 78, w: 208, h: 134 },
+  loafers: { x: 44, y: 123, w: 220, h: 83 },
+  sock: { x: 118, y: 64, w: 64, h: 186 },
+};
+
+function frameOf(kind: GarmentKind): string {
+  const box = ART_BOUNDS[kind];
+  const scale = (FRAME * FILL) / Math.max(box.w, box.h);
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  return `translate(${FRAME / 2} ${FRAME / 2}) scale(${scale}) translate(${-cx} ${-cy})`;
+}
+
 export function GarmentSvg({ item, kind }: { item: Item; kind: GarmentKind }) {
   return (
     <svg className="swatch-svg" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style={STUDIO_STYLE}>
-      {draw(kind, item)}
+      <rect width="300" height="300" fill={STUDIO} />
+      <ellipse cx="150" cy="284" rx="86" ry="7" fill={GROUND} />
+      <g data-art transform={frameOf(kind)}>
+        {draw(kind, item)}
+      </g>
     </svg>
   );
 }
