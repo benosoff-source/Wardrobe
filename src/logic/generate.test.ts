@@ -24,7 +24,7 @@ const CATEGORIES: OutfitCategory[] = ["smart", "smart-casual", "casual"];
 const LOUNGE = ["vuori-joggers", "uniqlo-wide-navy", "uniqlo-wide-grey"];
 const CAPS = ["hat-noproblemo", "hat-orange", "hat-green", "hat-yankees"];
 const WORK_ONLY = ["black-herringbone", "grey-service-works"];
-const JEAN_OR_SWEAT = ["edwin-jeans", "edwin-wide-jeans", "uniqlo-wide-navy", "uniqlo-wide-grey", "vuori-joggers"];
+const JEAN_OR_SWEAT = ["edwin-jeans", "edwin-wide-jeans", "edwin-wide-light", "uniqlo-wide-navy", "uniqlo-wide-grey", "vuori-joggers"];
 
 function present(items: Array<Item | null>): Item[] {
   return items.filter((item): item is Item => item != null);

@@ -44,14 +44,15 @@ function isCharcoal(trousers: Trouser | null | undefined): boolean {
   return trousers.id === "banana-republic-aiden" || /charcoal/i.test(trousers.colorName);
 }
 
-/** Uniqlo navy sweats, Vuori joggers, and both pairs of Edwin jeans. */
+/** Uniqlo navy sweats, Vuori joggers, and the Edwin jeans. */
 function isNavyBottom(trousers: Trouser | null | undefined): boolean {
   if (!trousers) return false;
   return (
     trousers.id === "uniqlo-wide-navy" ||
     trousers.id === "vuori-joggers" ||
     trousers.id === "edwin-jeans" ||
-    trousers.id === "edwin-wide-jeans"
+    trousers.id === "edwin-wide-jeans" ||
+    trousers.id === "edwin-wide-light"
   );
 }
 

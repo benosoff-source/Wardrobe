@@ -161,6 +161,16 @@ export const TROUSERS: Trouser[] = [
     caption: "Dark rinsed indigo. Wide leg. Off duty, sometimes work.",
   },
   {
+    id: "edwin-wide-light",
+    name: "Edwin wide light jeans",
+    color: "#8FB4D4",
+    colorName: "Light blue",
+    texture: "denim",
+    group: "off-duty",
+    caption: "Blue Light Used. Wide leg. Arriving soon.",
+    arriving: true,
+  },
+  {
     id: "uniqlo-wide-navy",
     name: "Uniqlo wide sweats",
     color: "#1F2A44",
@@ -296,6 +306,17 @@ export const FLEECES: Item[] = [
     texture: "fleece",
     pop: "red",
     fleece: true,
+  },
+  {
+    id: "fleece-gold-fatigue",
+    name: "Gold fatigue overshirt",
+    color: "#C4A15A",
+    colorName: "Gold",
+    texture: "fleece",
+    pop: "mustard",
+    fleece: true,
+    arriving: true,
+    note: "Brushed Boban",
   },
 ];
 
