@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { Item, Texture } from "../data/wardrobe";
 import { inkFor, threadColors } from "../logic/colors";
+import { GarmentSvg, garmentKind } from "./garment";
 
 /**
  * The cloth colour is an SVG rect fill, never a CSS background.
@@ -177,6 +178,35 @@ export function Swatch({
   item: Item;
   labeled?: boolean;
   shape?: "wide" | "square";
+}) {
+  const kind = garmentKind(item);
+  if (kind) {
+    const ink = inkFor(item.color);
+    return (
+      <div
+        className={shape === "square" ? "swatch is-square is-garment" : "swatch is-garment"}
+        data-color={item.color}
+        data-garment={kind}
+        style={SWATCH_STYLE}
+      >
+        <GarmentSvg item={item} kind={kind} />
+        {labeled ? (
+          <span className={ink === "#ffffff" ? "swatch-label on-dark" : "swatch-label on-light"}>{item.colorName}</span>
+        ) : null}
+      </div>
+    );
+  }
+  return <ColourSwatch item={item} labeled={labeled} shape={shape} />;
+}
+
+function ColourSwatch({
+  item,
+  labeled,
+  shape,
+}: {
+  item: Item;
+  labeled: boolean;
+  shape: "wide" | "square";
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const width = shape === "square" ? 80 : 100;

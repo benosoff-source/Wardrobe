@@ -25,13 +25,13 @@ import { RecipesApp } from "./recipes/RecipesApp";
 import { WineApp } from "./wine/WineApp";
 import { useTheme } from "./useTheme";
 
-function SwatchProof() {
+function SwatchProof({ frames = false }: { frames?: boolean }) {
   const items = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...JACKETS, ...COATS, ...HATS, ...SHOES, ...SOCKS];
   return (
-    <div className="proof">
+    <div className={frames ? "proof proof-renders" : "proof"}>
       {items.map((item) => (
         <div key={item.id} data-proof={item.id}>
-          <Swatch item={item} labeled />
+          <Swatch item={item} labeled={!frames} />
         </div>
       ))}
     </div>
@@ -48,8 +48,9 @@ function initialSection(locked: boolean): Section {
 }
 
 export function App() {
-  const proof = new URLSearchParams(window.location.search).has("swatches");
-  if (proof) return <SwatchProof />;
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("renders")) return <SwatchProof frames />;
+  if (params.has("swatches")) return <SwatchProof />;
   return (
     <LifeProvider>
       <Home locked={import.meta.env.VITE_SURFACE === "health"} />

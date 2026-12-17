@@ -75,6 +75,7 @@ const CAP_IDS = new Set(["hat-noproblemo", "hat-orange", "hat-green", "hat-yanke
 const JEAN_OR_SWEAT = new Set([
   "edwin-jeans",
   "edwin-wide-jeans",
+  "edwin-wide-light",
   "uniqlo-wide-navy",
   "uniqlo-wide-grey",
   "vuori-joggers",
@@ -143,6 +144,7 @@ export function wardrobeFor(category: OutfitCategory): CategoryWardrobe {
     trousers: byIds(TROUSERS, [
       "edwin-jeans",
       "edwin-wide-jeans",
+      "edwin-wide-light",
       "uniqlo-wide-navy",
       "uniqlo-wide-grey",
       "vuori-joggers",
