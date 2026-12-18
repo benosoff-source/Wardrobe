@@ -16,12 +16,7 @@ describe("shopping insights", () => {
   const insights = shoppingInsights();
 
   it("names the gaps in the loaded wardrobe", () => {
-    expect(insights.map((item) => item.id)).toEqual([
-      "colour-teal",
-      "trousers-camel",
-      "pattern-check",
-      "pattern-stripe",
-    ]);
+    expect(insights.map((item) => item.id)).toEqual(["colour-teal"]);
   });
 
   it("keeps every sample inside the area rule, and names real clothes", () => {
@@ -50,7 +45,10 @@ describe("shopping insights", () => {
     expect(teal.look.knit?.id).toBe(teal.piece.id);
     expect(teal.piece.name).toMatch(/chunky roll neck/);
 
-    const camel = insights.find((item) => item.id === "trousers-camel")!;
+    const camel = shoppingInsights({
+      ...liveWardrobe(),
+      trousers: TROUSERS.filter((item) => item.id !== "uniqlo-barrel-natural"),
+    }).find((item) => item.id === "trousers-camel")!;
     expect(familyOf(find(HATS, "hat-yankees"))).toBe("cream");
     expect(trouserShape(camel.piece as Trouser)).toBe("slim");
     expect(camel.why).toMatch(/shoulder/);
@@ -87,7 +85,10 @@ describe("shopping insights", () => {
   });
 
   it("lets a green check keep the orange cap on the green cords", () => {
-    const check = insights.find((item) => item.id === "pattern-check")!;
+    const check = shoppingInsights({
+      ...liveWardrobe(),
+      tees: TEES.filter((item) => item.id !== "tee-uniqlo-flannel-check"),
+    }).find((item) => item.id === "pattern-check")!;
     expect(check.piece.patterned).toBe(true);
     expect(check.why).toContain("Dark green cords");
     expect(check.why).toContain("Orange cap");
@@ -135,8 +136,8 @@ describe("shopping insights", () => {
   it("splits a wide reach from a strong match, and keeps the list line short", () => {
     const versatile = insights.filter((item) => item.group === "versatile").map((item) => item.id);
     const matches = insights.filter((item) => item.group === "match").map((item) => item.id);
-    expect(versatile).toEqual(["colour-teal", "pattern-check", "pattern-stripe"]);
-    expect(matches).toEqual(["trousers-camel"]);
+    expect(versatile).toEqual(["colour-teal"]);
+    expect(matches).toEqual([]);
     for (const item of insights) {
       expect(item.line.length, item.id).toBeLessThan(120);
       expect(item.line.startsWith("With "), item.id).toBe(true);
@@ -209,7 +210,14 @@ describe("shopping insights", () => {
     expect(early.some((item) => item.id === "colour-teal")).toBe(true);
     const later = reconcileShop(early, liveWardrobe(), "2026-12-09T00:00:00.000Z");
     expect(later.find((item) => item.id === "colour-teal")?.addedAt).toBe("2026-12-01T00:00:00.000Z");
-    expect(later.some((item) => item.addedAt === "2026-12-09T00:00:00.000Z" && item.status === "open")).toBe(true);
+    const opened = reconcileShop(
+      later,
+      { ...liveWardrobe(), trousers: TROUSERS.filter((item) => item.id !== "uniqlo-barrel-natural") },
+      "2026-12-10T00:00:00.000Z",
+    );
+    expect(opened.find((item) => item.id === "colour-teal")?.addedAt).toBe("2026-12-01T00:00:00.000Z");
+    expect(opened.find((item) => item.id === "trousers-camel")?.addedAt).toBe("2026-12-10T00:00:00.000Z");
+    expect(opened.find((item) => item.id === "trousers-camel")?.status).toBe("open");
   });
 
   it("includes the owned cream cable roll neck, not an arriving order", () => {
@@ -218,7 +226,7 @@ describe("shopping insights", () => {
     expect(cable?.color).toBe(find(TEES, "tee-cream").color);
     expect(cable?.texture).toBe("cable");
     expect(cable?.arriving).toBeUndefined();
-    expect(KNITS.some((item) => item.arriving)).toBe(false);
+    expect(KNITS.find((item) => item.id === "knit-uniqlo-skipper-navy")?.arriving).toBe(true);
     expect(shoppingInsights().some((item) => item.id === "pattern-cable")).toBe(false);
     expect(SOCKS.some((item) => /sports/i.test(item.name))).toBe(false);
   });

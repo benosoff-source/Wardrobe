@@ -2,13 +2,13 @@ import { ColourWheel } from "./ColourWheel";
 
 const NEUTRALS: Array<[string, string]> = [
   ["Black", "Herringbone trousers, Barbour, cardigan, tees, Vivos, beanie, No Problemo cap."],
-  ["Navy", "Reiss coat, long, below the hip. Also the Vuori joggers and navy wide sweats. The teal beanie is not navy."],
-  ["Blue", "Edwin fitted jeans, Edwin wide jeans, Edwin wide light jeans, tees, Columbia fleece, Passenger jumper."],
+  ["Navy", "Reiss coat, long, below the hip. Also the Vuori joggers, navy wide sweats, and the skipper polo. The teal beanie is not navy."],
+  ["Blue", "Edwin fitted jeans, Edwin wide jeans, Edwin wide light jeans, the oxford shirts, tees, Columbia fleece, Passenger jumper."],
   ["Grey sweats", "Grey Uniqlo wide sweats. Not the work trousers."],
   ["Olive", "Uniqlo jersey barrel-leg trousers, shirt-collar cardigan, blouson."],
-  ["Brown", "Uniqlo pleated barrel-leg trousers, sheepskin, boots, chocolate loafers."],
+  ["Brown", "Uniqlo pleated barrel-leg trousers, the checked flannel shirt, sheepskin, boots, chocolate loafers."],
   ["Grey", "Grey Service Works, sometimes, at work. Grey wool jumper, often. Dark grey Uniqlo pleated wide trousers, off duty. Banana Republic Aiden trousers, flecked charcoal, work and smart casual."],
-  ["White, cream, oatmeal", "Tees, Passenger fleece, off-white beanie, Next knitted jacket, Galaxy trainers. At work, only occasionally."],
+  ["White, cream, oatmeal", "Tees, the natural barrel-legs, Passenger fleece, off-white beanie, Next knitted jacket, Galaxy trainers. At work, only occasionally."],
 ];
 
 const POPS: Array<[string, string]> = [
