@@ -86,6 +86,7 @@ const RELAXED_SMART = new Set([
   "dark-green-cords",
   "uniqlo-jersey-barrel-olive",
   "uniqlo-pleated-barrel-brown",
+  "uniqlo-barrel-natural",
   "uniqlo-pleated-wide-grey",
 ]);
 
@@ -122,6 +123,7 @@ export function wardrobeFor(category: OutfitCategory): CategoryWardrobe {
         "dark-green-cords",
         "uniqlo-jersey-barrel-olive",
         "uniqlo-pleated-barrel-brown",
+        "uniqlo-barrel-natural",
         "uniqlo-pleated-wide-grey",
         "edwin-jeans",
         "edwin-wide-jeans",
@@ -151,6 +153,7 @@ export function wardrobeFor(category: OutfitCategory): CategoryWardrobe {
       "dark-green-cords",
       "uniqlo-jersey-barrel-olive",
       "uniqlo-pleated-barrel-brown",
+      "uniqlo-barrel-natural",
       "uniqlo-pleated-wide-grey",
     ]),
     tees: [...TEES],

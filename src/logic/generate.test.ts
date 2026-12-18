@@ -115,6 +115,7 @@ describe("category wardrobes", () => {
       "dark-green-cords",
       "uniqlo-jersey-barrel-olive",
       "uniqlo-pleated-barrel-brown",
+      "uniqlo-barrel-natural",
       "uniqlo-pleated-wide-grey",
       "edwin-jeans",
       "edwin-wide-jeans",

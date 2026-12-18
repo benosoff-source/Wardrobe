@@ -199,6 +199,16 @@ export const TROUSERS: Trouser[] = [
     caption: "Owned. Off duty, smart casual.",
   },
   {
+    id: "uniqlo-barrel-natural",
+    name: "Uniqlo natural barrel-legs",
+    color: "#E6D5B8",
+    colorName: "Stone",
+    texture: "weave",
+    group: "off-duty",
+    caption: "Natural. Barrel leg. Arriving soon.",
+    arriving: true,
+  },
+  {
     id: "uniqlo-wide-grey",
     name: "Uniqlo wide sweats",
     color: "#8A8A8A",
@@ -234,10 +244,43 @@ export const TEES: Item[] = [
   { id: "tee-green", name: "Green tee", color: "#2F4F2F", colorName: "Green", texture: "jersey", pop: "green" },
   { id: "tee-white", name: "White tee", color: "#FFFFFF", colorName: "White", texture: "jersey", occasionalWork: true },
   { id: "tee-cream", name: "Cream Percival tee", color: "#EFE6D2", colorName: "Cream", texture: "jersey", occasionalWork: true },
+  {
+    id: "tee-uniqlo-oxford-blue",
+    name: "Uniqlo oxford shirt",
+    color: "#3A5A8A",
+    colorName: "Blue",
+    texture: "weave",
+    arriving: true,
+  },
+  {
+    id: "tee-uniqlo-oxford-stripe",
+    name: "Uniqlo striped oxford shirt",
+    color: "#3A5A8A",
+    colorName: "Blue",
+    texture: "stripe",
+    arriving: true,
+  },
+  {
+    id: "tee-uniqlo-flannel-check",
+    name: "Uniqlo checked flannel shirt",
+    color: "#4A3428",
+    colorName: "Dark brown",
+    texture: "check",
+    patterned: true,
+    arriving: true,
+  },
 ];
 
 export const KNITS: Item[] = [
   { id: "knit-grey", name: "Grey wool jumper", color: "#8A8A8A", colorName: "Grey", texture: "knit", favourite: true },
+  {
+    id: "knit-uniqlo-skipper-navy",
+    name: "Uniqlo navy skipper polo",
+    color: "#1F2A44",
+    colorName: "Navy",
+    texture: "knit",
+    arriving: true,
+  },
   { id: "knit-black-cardigan", name: "Black cardigan", color: "#111111", colorName: "Black", texture: "knit" },
   { id: "knit-olive-cardigan", name: "Olive shirt-collar cardigan", color: "#6B6B3A", colorName: "Olive", texture: "knit" },
   {

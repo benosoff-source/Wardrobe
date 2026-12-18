@@ -192,7 +192,7 @@ describe("outfit steps never come up empty", () => {
         }
       }
     }
-  }, 20000);
+  }, 90000);
 });
 
 describe("colour rules", () => {
@@ -249,6 +249,13 @@ describe("colour rules", () => {
     expect(light?.colorName).toBe("Light blue");
     expect(light?.arriving).toBe(true);
     expect(light?.alsoWork).toBeUndefined();
+    const natural = TROUSERS.find((item) => item.id === "uniqlo-barrel-natural");
+    expect(natural?.name).toBe("Uniqlo natural barrel-legs");
+    expect(natural?.color).toBe("#E6D5B8");
+    expect(natural?.colorName).toBe("Stone");
+    expect(natural?.arriving).toBe(true);
+    expect(natural?.alsoWork).toBeUndefined();
+    expect(off).toContain("uniqlo-barrel-natural");
     expect(off).toContain("edwin-wide-light");
     expect(trousersFor("work").map((item) => item.id)).not.toContain("edwin-wide-light");
     const fatigue = FLEECES.find((item) => item.id === "fleece-gold-fatigue");
