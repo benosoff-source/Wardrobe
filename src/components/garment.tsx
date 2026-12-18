@@ -20,6 +20,7 @@ export const GARMENT_KINDS = [
   "tee",
   "polo",
   "shirt",
+  "overshirt",
   "jumper",
   "roll-neck",
   "cardigan",
@@ -79,16 +80,16 @@ export function garmentKind(item: Item): GarmentKind | null {
   if (/\bpolo\b/.test(name)) return "polo";
   if (/hoodie/.test(name)) return "hoodie";
   if (/roll neck/.test(name)) return "roll-neck";
-  if (item.fleece && /shirt|overshirt/.test(name)) return "shirt";
+  if (item.fleece && /shirt|overshirt/.test(name)) return "overshirt";
   if (item.fleece) return "fleece";
   if (item.jacket && /blazer/.test(name)) return "blazer";
   if (item.jacket && (item.texture === "denim" || /denim/.test(name))) return "denim-jacket";
   if (item.jacket && /blouson|bomber/.test(name)) return "bomber";
-  if (item.jacket && /shirt|chore|overshirt/.test(name)) return "shirt";
-  if (item.jacket) return "jacket";
+  if (item.jacket) return "overshirt";
   if (/zip/.test(name)) return "zip";
   if (/cardigan/.test(name)) return "cardigan";
-  if (/jacket|overshirt|\bshirt\b/.test(name)) return "shirt";
+  if (/\b(jacket|overshirt)\b/.test(name)) return "overshirt";
+  if (/\bshirt\b/.test(name)) return "shirt";
   if (item.id.startsWith("tee-") || /\btee\b/.test(name)) return "tee";
   if (item.id.startsWith("knit-") || item.texture === "knit" || item.texture === "cable") return "jumper";
   return null;
@@ -246,11 +247,11 @@ function Collar({ ink, accent }: { ink: Ink; accent?: string }) {
   );
 }
 
-function Buttons({ ink, ys }: { ink: Ink; ys: number[] }) {
+function Buttons({ ink, ys, r = 3.2 }: { ink: Ink; ys: number[]; r?: number }) {
   return (
     <g fill={ink.edge}>
       {ys.map((cy) => (
-        <circle key={cy} cx="150" cy={cy} r="3.2" />
+        <circle key={cy} cx="150" cy={cy} r={r} />
       ))}
     </g>
   );
@@ -290,11 +291,11 @@ function Polo({ item }: { item: Item }) {
   );
 }
 
-function Shirt({ item }: { item: Item }) {
+function Overshirt({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-<Body d="M120 108 C120 92 136 80 150 86 C164 80 180 92 180 108 L208 120 L236 196 L214 208 L186 156 L186 234 L114 234 L114 156 L86 208 L64 196 L92 120 Z" ink={ink} />
+      <Body d="M120 108 C120 92 136 80 150 86 C164 80 180 92 180 108 L208 120 L236 196 L214 208 L186 156 L186 234 L114 234 L114 156 L86 208 L64 196 L92 120 Z" ink={ink} />
       <Collar ink={ink} accent={item.accent} />
       <Texture item={item} place="torso" />
       <Seam d="M150 108 V228" ink={ink} />
@@ -302,6 +303,56 @@ function Shirt({ item }: { item: Item }) {
       <Seam d="M118 148 H148 V176 H118 Z" ink={ink} />
       <Seam d="M96 176 L116 156" ink={ink} />
       <Seam d="M204 176 L184 156" ink={ink} />
+    </>
+  );
+}
+
+/** Crisp button-down: point collar folded down, slim cuffs, shirttail hem. */
+const SHIRT = "M122 112 L74 162 L90 176 L128 136 L128 214 C140 202 160 202 172 214 L172 136 L210 176 L226 162 L178 112 L162 120 L150 132 L138 120 Z";
+
+function ShirtStripes({ ink }: { ink: Ink }) {
+  const body = [136, 144, 156, 164].map((x) => `M${x} 140 V206`);
+  const left = ["M116 126 L94 162", "M124 130 L104 164"];
+  const right = ["M184 126 L206 162", "M176 130 L196 164"];
+  return (
+    <g>
+      {[...body, ...left, ...right].map((d) => (
+        <Mark key={d} d={d} ink={ink} width={1.45} />
+      ))}
+    </g>
+  );
+}
+
+function ShirtCheck({ ink }: { ink: Ink }) {
+  const vertical = [134, 142, 150, 158, 166].map((x) => `M${x} 138 V208`);
+  const horizontal = [150, 164, 178, 192, 206].map((y) => `M130 ${y} H170`);
+  const sleeves = ["M116 128 L96 160", "M108 138 L98 162", "M184 128 L204 160", "M192 138 L202 162"];
+  return (
+    <g>
+      {[...vertical, ...horizontal, ...sleeves].map((d) => (
+        <Mark key={d} d={d} ink={ink} width={1.35} />
+      ))}
+    </g>
+  );
+}
+
+function Shirt({ item }: { item: Item }) {
+  const ink = inkOf(item);
+  return (
+    <>
+      <Body d={SHIRT} ink={ink} />
+      <path d="M138 110 L150 118 L144 146 L124 124 Z" fill={item.accent ?? ink.color} stroke={ink.edge} strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M162 110 L150 118 L156 146 L176 124 Z" fill={item.accent ?? ink.color} stroke={ink.edge} strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M144 114 L150 130 L156 114 Z" fill="#f4f1ec" />
+      <path d="M148.2 134 H151.8 V208 H148.2 Z" fill={ink.shade} />
+      {item.texture === "stripe" ? <ShirtStripes ink={ink} /> : null}
+      {item.texture === "check" ? <ShirtCheck ink={ink} /> : null}
+      <Seam d="M132 146 H146 V160 H132 Z" ink={ink} width={1.6} />
+      <Seam d="M78 158 L92 172" ink={ink} width={1.6} />
+      <Seam d="M222 158 L208 172" ink={ink} width={1.6} />
+      <Buttons ink={ink} ys={[148, 166, 184, 202]} r={1.8} />
+      <circle cx="84" cy="166" r="1.6" fill={ink.edge} />
+      <circle cx="216" cy="166" r="1.6" fill={ink.edge} />
     </>
   );
 }
@@ -413,7 +464,7 @@ function DenimJacket({ item }: { item: Item }) {
   const ink = inkOf(item);
   return (
     <>
-      <Shirt item={item} />
+      <Overshirt item={item} />
       <Seam d="M156 140 H184 V164 H156 Z" ink={ink} />
     </>
   );
@@ -573,6 +624,7 @@ function draw(kind: GarmentKind, item: Item): ReactNode {
   if (kind === "tee") return <Tee item={item} />;
   if (kind === "polo") return <Polo item={item} />;
   if (kind === "shirt") return <Shirt item={item} />;
+  if (kind === "overshirt") return <Overshirt item={item} />;
   if (kind === "jumper") return <Jumper item={item} />;
   if (kind === "roll-neck") return <RollNeck item={item} />;
   if (kind === "cardigan") return <Cardigan item={item} />;
@@ -613,7 +665,8 @@ const FRAME = 300;
 const ART_BOUNDS: Record<GarmentKind, { x: number; y: number; w: number; h: number }> = {
   tee: { x: 69, y: 70, w: 161, h: 160 },
   polo: { x: 69, y: 70, w: 161, h: 160 },
-  shirt: { x: 64, y: 84, w: 172, h: 150 },
+  shirt: { x: 74, y: 108, w: 152, h: 106 },
+  overshirt: { x: 64, y: 84, w: 172, h: 150 },
   jumper: { x: 52, y: 66, w: 196, h: 166 },
   "roll-neck": { x: 52, y: 52, w: 196, h: 180 },
   cardigan: { x: 52, y: 66, w: 196, h: 166 },
