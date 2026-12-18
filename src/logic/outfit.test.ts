@@ -247,7 +247,8 @@ describe("colour rules", () => {
     expect(light?.name).toBe("Edwin wide light jeans");
     expect(light?.color).toBe("#8FB4D4");
     expect(light?.colorName).toBe("Light blue");
-    expect(light?.arriving).toBe(true);
+    expect(light?.caption).toBe("Blue Light Used. Wide leg. Off duty.");
+    expect(light?.arriving).toBeUndefined();
     expect(light?.alsoWork).toBeUndefined();
     const natural = TROUSERS.find((item) => item.id === "uniqlo-barrel-natural");
     expect(natural?.name).toBe("Uniqlo natural barrel-legs");
