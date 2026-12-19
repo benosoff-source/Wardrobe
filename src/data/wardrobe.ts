@@ -204,8 +204,7 @@ export const TROUSERS: Trouser[] = [
     colorName: "Stone",
     texture: "weave",
     group: "off-duty",
-    caption: "Natural. Barrel leg. Arriving soon.",
-    arriving: true,
+    caption: "Natural. Barrel leg. Off duty, smart casual.",
   },
   {
     id: "uniqlo-wide-grey",
@@ -249,7 +248,6 @@ export const TEES: Item[] = [
     color: "#3A5A8A",
     colorName: "Blue",
     texture: "weave",
-    arriving: true,
   },
   {
     id: "tee-uniqlo-oxford-stripe",
@@ -257,7 +255,6 @@ export const TEES: Item[] = [
     color: "#3A5A8A",
     colorName: "Blue",
     texture: "stripe",
-    arriving: true,
   },
   {
     id: "tee-uniqlo-flannel-check",
@@ -266,7 +263,6 @@ export const TEES: Item[] = [
     colorName: "Dark brown",
     texture: "check",
     patterned: true,
-    arriving: true,
   },
 ];
 
@@ -278,7 +274,6 @@ export const KNITS: Item[] = [
     color: "#1F2A44",
     colorName: "Navy",
     texture: "knit",
-    arriving: true,
   },
   { id: "knit-black-cardigan", name: "Black cardigan", color: "#111111", colorName: "Black", texture: "knit" },
   { id: "knit-olive-cardigan", name: "Olive shirt-collar cardigan", color: "#6B6B3A", colorName: "Olive", texture: "knit" },
