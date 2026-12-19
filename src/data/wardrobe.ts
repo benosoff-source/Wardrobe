@@ -357,7 +357,6 @@ export const FLEECES: Item[] = [
     texture: "fleece",
     pop: "mustard",
     fleece: true,
-    arriving: true,
     note: "Brushed Boban",
   },
 ];
