@@ -264,8 +264,12 @@ describe("colour rules", () => {
     expect(fatigue?.color).toBe("#C4A15A");
     expect(fatigue?.colorName).toBe("Gold");
     expect(fatigue?.pop).toBe("mustard");
-    expect(fatigue?.arriving).toBe(true);
+    expect(fatigue?.arriving).toBeUndefined();
     expect(fatigue?.note).toBe("Brushed Boban");
+    expect(TEES.find((item) => item.id === "tee-uniqlo-oxford-blue")?.arriving).toBe(true);
+    expect(TEES.find((item) => item.id === "tee-uniqlo-oxford-stripe")?.arriving).toBe(true);
+    expect(TEES.find((item) => item.id === "tee-uniqlo-flannel-check")?.arriving).toBe(true);
+    expect(KNITS.find((item) => item.id === "knit-uniqlo-skipper-navy")?.arriving).toBe(true);
     expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-barrel-brown")?.alsoWork).toBeUndefined();
     expect(off).toContain("uniqlo-pleated-wide-grey");
     expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
