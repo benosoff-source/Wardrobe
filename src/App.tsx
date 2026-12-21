@@ -24,6 +24,7 @@ import { HealthApp } from "./health/HealthApp";
 import { RecipesApp } from "./recipes/RecipesApp";
 import { WineApp } from "./wine/WineApp";
 import { useTheme } from "./useTheme";
+import { OpenWineProvider } from "./life/openWine";
 
 function SwatchProof({ frames = false }: { frames?: boolean }) {
   const items = [...TROUSERS, ...TEES, ...KNITS, ...FLEECES, ...JACKETS, ...COATS, ...HATS, ...SHOES, ...SOCKS];
@@ -62,13 +63,19 @@ function Home({ locked }: { locked: boolean }) {
   const { theme, toggle } = useTheme();
   const life = useLife();
   const [section, setSection] = useState<Section>(() => initialSection(locked));
+  const [wineId, setWineId] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.section = section === "settings" ? "outfits" : section;
   }, [section]);
 
   return (
-    <>
+    <OpenWineProvider
+      open={(id) => {
+        setWineId(id);
+        setSection("wine");
+      }}
+    >
       <header className="header">
         <p className="brand">{locked ? "Health" : "Home"}</p>
         <button
@@ -106,7 +113,7 @@ function Home({ locked }: { locked: boolean }) {
         ) : section === "recipes" ? (
           <RecipesApp />
         ) : section === "wine" ? (
-          <WineApp />
+          <WineApp initialId={wineId} />
         ) : section === "budget" ? (
           <Budget />
         ) : section === "health" ? (
@@ -126,7 +133,15 @@ function Home({ locked }: { locked: boolean }) {
             ["health", "Health"],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
+          <button
+            key={id}
+            type="button"
+            aria-current={section === id ? "page" : undefined}
+            onClick={() => {
+              setWineId(null);
+              setSection(id);
+            }}
+          >
             {label}
           </button>
         ))}
@@ -141,7 +156,7 @@ function Home({ locked }: { locked: boolean }) {
           </button>
         </div>
       ) : null}
-    </>
+    </OpenWineProvider>
   );
 }
 
