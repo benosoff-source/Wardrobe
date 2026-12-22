@@ -3,6 +3,7 @@ import { dayLabel } from "../life/plan";
 import { formatMeasure, isIngredientHeading, tidyMeasure } from "../life/measure";
 import type { Recipe } from "../life/types";
 import { menuBlurb } from "../life/menu";
+import { clampScale, scaledYieldLabel } from "./scale";
 import { distinctSteps, type ShareResult } from "./shareCard";
 
 /** Paprika 3 recipe JSON, the document inside a gzipped `.paprikarecipe` entry. */
@@ -184,16 +185,6 @@ function httpUrl(value: string | undefined): string {
   return /^https?:\/\//i.test(text) ? text : "";
 }
 
-function scaledCount(recipe: Recipe, servings: number): number {
-  if (Number.isFinite(servings) && servings > 0) return servings;
-  return recipe.servings > 0 ? recipe.servings : 1;
-}
-
-function servingsLabel(count: number): string {
-  const shown = Number.isInteger(count) ? String(count) : String(Math.round(count * 100) / 100);
-  return count === 1 ? "1 serving" : `${shown} servings`;
-}
-
 function sourceOf(recipe: Recipe): string {
   const author = recipe.author?.trim();
   if (author) return author;
@@ -230,8 +221,8 @@ function notesOf(recipe: Recipe): string {
   return notes ? `${notes}\n\n${tips}` : tips;
 }
 
-function ingredientsOf(recipe: Recipe, servings: number): string {
-  const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
+function ingredientsOf(recipe: Recipe, scale: number): string {
+  const factor = clampScale(scale);
   const lines: string[] = [];
   for (const ingredient of recipe.ingredients) {
     if (isIngredientHeading(ingredient)) {
@@ -262,8 +253,8 @@ function createdOf(iso: string): string {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
 }
 
-export function paprikaRecipeDocument(recipe: Recipe, servings: number, hash = "", imageUrl?: string): PaprikaRecipe {
-  const count = scaledCount(recipe, servings);
+export function paprikaRecipeDocument(recipe: Recipe, scale: number, hash = "", imageUrl?: string): PaprikaRecipe {
+  const factor = clampScale(scale);
   const prep = recipe.prepMinutes;
   const cook = recipe.cookMinutes;
   const prepMinutes = prep != null && prep > 0 ? prep : 0;
@@ -272,12 +263,12 @@ export function paprikaRecipeDocument(recipe: Recipe, servings: number, hash = "
   return {
     uid: paprikaUid(recipe.id),
     name: recipe.name.trim() || "Recipe",
-    ingredients: ingredientsOf(recipe, count),
+    ingredients: ingredientsOf(recipe, factor),
     directions: directionsOf(recipe),
     description: menuBlurb(recipe),
     notes: notesOf(recipe),
     nutritional_info: "",
-    servings: servingsLabel(count),
+    servings: scaledYieldLabel(recipe, factor),
     difficulty: "",
     prep_time: formatMinutes(prep),
     cook_time: formatMinutes(cook),
@@ -303,11 +294,11 @@ async function sha256Hex(text: string): Promise<string> {
 
 export async function buildPaprikaArchive(
   recipe: Recipe,
-  servings: number,
+  scale: number,
   imageUrl?: string,
 ): Promise<{ bytes: Uint8Array; filename: string; entryName: string }> {
   const slug = slugify(recipe.name);
-  const document = paprikaRecipeDocument(recipe, servings, "", imageUrl);
+  const document = paprikaRecipeDocument(recipe, scale, "", imageUrl);
   document.hash = await sha256Hex(document.uid);
   const gzipped = await gzipUtf8(JSON.stringify(document));
   const entryName = `${slug}.paprikarecipe`;
@@ -323,8 +314,8 @@ function downloadFile(file: File) {
   URL.revokeObjectURL(url);
 }
 
-export async function sharePaprikaRecipe(args: { recipe: Recipe; servings: number; imageUrl?: string }): Promise<ShareResult> {
-  const { bytes, filename } = await buildPaprikaArchive(args.recipe, args.servings, args.imageUrl);
+export async function sharePaprikaRecipe(args: { recipe: Recipe; scale: number; imageUrl?: string }): Promise<ShareResult> {
+  const { bytes, filename } = await buildPaprikaArchive(args.recipe, args.scale, args.imageUrl);
   const buffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buffer).set(bytes);
   const file = new File([buffer], filename, { type: "application/octet-stream" });

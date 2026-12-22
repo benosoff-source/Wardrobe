@@ -4,7 +4,7 @@ import { parseDiary } from "./looks";
 import { blankRecipe } from "./importRecipe";
 import { formatMeasure, parseIngredientLine, tidyMeasure, timersIn } from "./measure";
 import { mergeDoc } from "./merge";
-import { buildSchedule, mergeIngredients, shopFromPlan } from "./plan";
+import { buildSchedule, mergeIngredients, partyScaleFactor, shopFromPlan } from "./plan";
 import { type MealPlan } from "./types";
 
 describe("measures", () => {
@@ -81,6 +81,12 @@ describe("plans", () => {
     const plan: MealPlan = { schema: 1, weekOf: "2026-11-30", days: { "2026-11-30": { dinner: recipe.id } } };
     const items = shopFromPlan(plan, [recipe]);
     expect(items.map((item) => item.item)).toContain("slices bread");
+  });
+
+  it("shops a party dish as written when the recipe has no serving count", () => {
+    expect(partyScaleFactor(4, 8)).toBe(2);
+    expect(partyScaleFactor(null, 1)).toBe(1);
+    expect(partyScaleFactor(4, null)).toBe(1);
   });
 });
 

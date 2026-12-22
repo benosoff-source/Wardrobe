@@ -66,11 +66,11 @@ function sample() {
 
 describe("paprika export", () => {
   it("maps scaled recipe fields onto the Paprika 3 document", () => {
-    const document = paprikaRecipeDocument(sample(), 4);
+    const document = paprikaRecipeDocument(sample(), 2);
     expect(document.uid).toBe(paprikaUid("lemon-tart"));
     expect(document.uid).toMatch(/^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/);
     expect(document.name).toBe("Lemon tart");
-    expect(document.servings).toBe("4 servings");
+    expect(document.servings).toBe("2 servings · 2×");
     expect(document.prep_time).toBe("20 min");
     expect(document.cook_time).toBe("1 hr 30 min");
     expect(document.total_time).toBe("1 hr 50 min");
@@ -117,6 +117,16 @@ describe("paprika export", () => {
     ]);
   });
 
+  it("keeps a Makes line when the recipe has no serving count", () => {
+    const recipe = blankRecipe("Gougères");
+    recipe.servings = null as unknown as number;
+    recipe.notes = "Makes: makes 60";
+    recipe.ingredients = [{ id: "a", quantity: 140, unit: "ml", item: "milk", aisle: "Dairy & eggs" }];
+    const document = paprikaRecipeDocument(recipe, 1.5);
+    expect(document.servings).toBe("Makes: makes 60 · 1 ½×");
+    expect(document.ingredients).toBe("210 ml milk");
+  });
+
   it("reads a book source from notes and keeps one serving singular", () => {
     const recipe = blankRecipe("Pickle liquor");
     recipe.notes = "Source: The Silver Spoon\n\nLeave it to cool.";
@@ -130,7 +140,7 @@ describe("paprika export", () => {
 
   it("writes a zip whose paprikarecipe entry gunzips to that JSON", async () => {
     const recipe = sample();
-    const archive = await buildPaprikaArchive(recipe, 4);
+    const archive = await buildPaprikaArchive(recipe, 2);
     expect(archive.filename).toBe("lemon-tart.paprikarecipes");
     expect(archive.entryName).toBe("lemon-tart.paprikarecipe");
     expect(archive.bytes[0]).toBe(0x50);
@@ -143,7 +153,7 @@ describe("paprika export", () => {
     expect(parsed.name).toBe("Lemon tart");
     expect(parsed.ingredients).toBe("For the pastry:\n200 g flour\n1 tsp salt\nlemon zest");
     expect(parsed.directions).toBe("Beat the eggs.\nBake until set.");
-    expect(parsed.servings).toBe("4 servings");
+    expect(parsed.servings).toBe("2 servings · 2×");
     expect(parsed.source).toBe("Jane Cook");
     expect(parsed.categories).toEqual(["Dessert", "tart"]);
     expect(parsed.uid).toBe(paprikaUid("lemon-tart"));

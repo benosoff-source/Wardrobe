@@ -14,10 +14,11 @@ describe("recipe share card", () => {
       { id: "a", quantity: 100, unit: "g", item: "flour", aisle: "Other" },
     ];
     recipe.steps = [{ id: "s", text: "Bake until set." }];
-    const text = recipeShareText(recipe, 4);
+    const text = recipeShareText(recipe, 2);
     expect(text).toContain("Lemon tart");
     expect(text).toContain("Adam Byatt");
-    expect(text).toContain("4 servings");
+    expect(text).toContain("2 servings");
+    expect(text).toContain("2×");
     expect(text).toContain("Prep 20 min");
     expect(text).toContain("Cook 1 hr 30 min");
     expect(text).toContain("For the pastry:");
@@ -41,8 +42,8 @@ describe("recipe share card", () => {
     expect(caption.length).toBeLessThan(300);
     expect(caption).toContain("Pickle liquor");
     expect(caption).toContain("Adam Byatt");
-    expect(caption).toContain("1 serving");
     expect(caption).toContain("Makes: as needed");
+    expect(caption).not.toContain("1 serving");
     expect(caption).not.toContain("fruits that might be served fruits");
     recipe.name = `${"Pickle liquor ".repeat(30)}batch`;
     const longCaption = recipeShareCaption(recipe, 1);

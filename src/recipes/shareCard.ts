@@ -2,6 +2,7 @@ import { menuBlurb } from "../life/menu";
 import { formatMeasure, isIngredientHeading, tidyMeasure } from "../life/measure";
 import type { Recipe } from "../life/types";
 import { recipeChef } from "./filters";
+import { DEFAULT_SCALE, clampScale, formatScale, recipeMakesLine, recipeYieldLabel, scaledYieldLabel } from "./scale";
 
 export type ShareFormat = "png" | "a4" | "a5";
 export type ShareResult = "shared" | "cancelled" | "downloaded" | "copied";
@@ -55,27 +56,29 @@ export function cardFootnotes(notes: string): { makes: string[]; source: string[
 const CAPTION_MAX = 280;
 
 /** Short enough for a WhatsApp image caption. The card and the clipboard keep the rest. */
-export function recipeShareCaption(recipe: Recipe, servings: number): string {
+export function recipeShareCaption(recipe: Recipe, scale: number): string {
   const name = recipe.name.trim() || "Recipe";
   const chef = recipeChef(recipe);
-  const count = servings === 1 ? "1 serving" : `${servings} servings`;
+  const yieldLabel = scaledYieldLabel(recipe, scale);
   const lines = [name];
   if (chef) lines.push(chef);
-  lines.push(count);
-  const footnotes = cardFootnotes(recipe.notes ?? "");
-  const extra = footnotes.makes[0] || menuBlurb(recipe);
-  if (extra) lines.push(extra);
+  if (yieldLabel) lines.push(yieldLabel);
+  if (!recipeMakesLine(recipe.notes)) {
+    const extra = menuBlurb(recipe);
+    if (extra && extra !== yieldLabel) lines.push(extra);
+  }
   let caption = lines.join("\n");
   if (caption.length > CAPTION_MAX) caption = `${caption.slice(0, CAPTION_MAX - 1).trimEnd()}…`;
   return caption;
 }
 
-export function recipeShareText(recipe: Recipe, servings: number): string {
-  const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
+export function recipeShareText(recipe: Recipe, scale: number): string {
+  const factor = clampScale(scale);
   const lines = [recipe.name.trim() || "Recipe"];
   const chef = recipeChef(recipe);
   if (chef) lines.push(chef);
-  lines.push("", servings === 1 ? "1 serving" : `${servings} servings`);
+  const yieldLabel = scaledYieldLabel(recipe, factor);
+  if (yieldLabel) lines.push("", yieldLabel);
   const prep = formatMinutes(recipe.prepMinutes);
   const cook = formatMinutes(recipe.cookMinutes);
   if (prep) lines.push(`Prep ${prep}`);
@@ -182,8 +185,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 
 type Block = { height: number; draw: (ctx: CanvasRenderingContext2D, y: number) => void };
 
-function cardBlocks(recipe: Recipe, servings: number, photo: CanvasImageSource | null, width: number): Block[] {
+function cardBlocks(recipe: Recipe, amount: number, photo: CanvasImageSource | null, width: number): Block[] {
   const scale = width / 1080;
+  const factor = clampScale(amount);
   const margin = Math.round(72 * scale);
   const content = width - margin * 2;
   const pen = document.createElement("canvas").getContext("2d");
@@ -252,21 +256,26 @@ function cardBlocks(recipe: Recipe, servings: number, photo: CanvasImageSource |
     });
   }
 
-  const metaBits = [servings === 1 ? "1 serving" : `${servings} servings`];
+  const metaBits: string[] = [];
+  const yieldLabel = recipeYieldLabel(recipe);
+  if (yieldLabel) metaBits.push(yieldLabel);
+  if (factor !== DEFAULT_SCALE) metaBits.push(formatScale(factor));
   const prep = formatMinutes(recipe.prepMinutes);
   const cook = formatMinutes(recipe.cookMinutes);
   if (prep) metaBits.push(`Prep ${prep}`);
   if (cook) metaBits.push(`Cook ${cook}`);
   const metaSize = Math.round(24 * scale);
-  gap(Math.round(14 * scale));
-  blocks.push({
-    height: metaSize * 1.3,
-    draw: (ctx, y) => {
-      ctx.fillStyle = MUTED;
-      ctx.font = sans(metaSize);
-      ctx.fillText(metaBits.join("   ·   "), margin, y + metaSize);
-    },
-  });
+  if (metaBits.length) {
+    gap(Math.round(14 * scale));
+    blocks.push({
+      height: metaSize * 1.3,
+      draw: (ctx, y) => {
+        ctx.fillStyle = MUTED;
+        ctx.font = sans(metaSize);
+        ctx.fillText(metaBits.join("   ·   "), margin, y + metaSize);
+      },
+    });
+  }
 
   const rule = () => {
     gap(Math.round(18 * scale));
@@ -295,7 +304,8 @@ function cardBlocks(recipe: Recipe, servings: number, photo: CanvasImageSource |
   };
 
   const footnotes = cardFootnotes(recipe.notes ?? "");
-  if (footnotes.makes.length) {
+  const makesAlreadyShown = Boolean(recipeMakesLine(recipe.notes) && recipeYieldLabel(recipe) === recipeMakesLine(recipe.notes));
+  if (footnotes.makes.length && !makesAlreadyShown) {
     gap(Math.round(10 * scale));
     for (const line of footnotes.makes) {
       pen.font = sans(metaSize, 560);
@@ -315,7 +325,6 @@ function cardBlocks(recipe: Recipe, servings: number, photo: CanvasImageSource |
   rule();
   heading("Ingredients");
   const body = Math.round(28 * scale);
-  const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
   for (const ingredient of recipe.ingredients) {
     const headingLine = isIngredientHeading(ingredient);
     const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
@@ -452,21 +461,21 @@ async function readyFonts() {
   ]);
 }
 
-export async function shareRecipeCard(args: { recipe: Recipe; servings: number; photo?: string; format: ShareFormat }): Promise<ShareResult> {
+export async function shareRecipeCard(args: { recipe: Recipe; scale: number; photo?: string; format: ShareFormat }): Promise<ShareResult> {
   await readyFonts();
-  const caption = recipeShareCaption(args.recipe, args.servings);
-  const fullText = recipeShareText(args.recipe, args.servings);
+  const caption = recipeShareCaption(args.recipe, args.scale);
+  const fullText = recipeShareText(args.recipe, args.scale);
   const photo = await loadPhoto(args.photo);
   const slug = fileSlug(args.recipe.name);
   let file: File;
   if (args.format === "png") {
-    const blocks = cardBlocks(args.recipe, args.servings, photo, 1080);
+    const blocks = cardBlocks(args.recipe, args.scale, photo, 1080);
     const height = Math.max(1080, blocks.reduce((sum, block) => sum + block.height, 0));
     const canvas = paint(blocks, 1080, height, false);
     file = new File([await canvasBlob(canvas, "image/png")], `${slug}.png`, { type: "image/png" });
   } else {
     const page = PAGE_PT[args.format];
-    const blocks = cardBlocks(args.recipe, args.servings, photo, page.pxWidth);
+    const blocks = cardBlocks(args.recipe, args.scale, photo, page.pxWidth);
     const canvases = paginate(blocks, page.pxWidth, page.pxHeight);
     const jpegs = await Promise.all(canvases.map(async (canvas) => new Uint8Array(await (await canvasBlob(canvas, "image/jpeg", 0.9)).arrayBuffer())));
     const pdf = buildPdf(jpegs, page.width, page.height, page.pxWidth, page.pxHeight);

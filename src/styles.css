@@ -1475,8 +1475,10 @@ h3 {
 }
 .recipe-hero { border-radius: 22px; margin: 12px 0; max-height: 320px; }
 
-.servings { display: flex; align-items: center; gap: 12px; margin: 8px 0 4px; }
-.servings button {
+.recipe-yield { margin: 8px 0 0; color: var(--muted); }
+.recipe-scale { display: flex; align-items: center; gap: 12px; margin: 8px 0 4px; }
+.recipe-scale span { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.recipe-scale button {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -1484,6 +1486,7 @@ h3 {
   background: var(--surface);
   cursor: pointer;
 }
+.recipe-scale button:disabled { opacity: 0.4; cursor: default; }
 
 .tick-list { list-style: none; margin: 0 0 18px; padding: 0; }
 .ingredient-heading { margin-top: 12px; font-weight: 620; }
