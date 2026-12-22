@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
-import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
+import { formatMeasure, guessAisle, isIngredientHeading, scaleIngredient, timersIn } from "../life/measure";
 import { bookChapter, chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
 import { sharePaprikaRecipe } from "./paprika";
 import { DEFAULT_SCALE, MIN_SCALE, formatScale, recipeYieldLabel, stepScale } from "./scale";
@@ -642,8 +642,8 @@ function RecipeView({
         lines={recipe.ingredients
           .filter((ingredient) => !isIngredientHeading(ingredient))
           .map((ingredient) => {
-            const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
-            return reminderLine(scaled.quantity, scaled.unit, ingredient.item);
+            const scaled = scaleIngredient(ingredient, factor);
+            return reminderLine(scaled.quantity, scaled.unit, scaled.item);
           })}
         onSent={() =>
           setAdded(recipe.ingredients.filter((ingredient) => !isIngredientHeading(ingredient)).map((ingredient) => ingredient.id))
@@ -658,10 +658,10 @@ function RecipeView({
               </li>
             );
           }
-          const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
+          const scaled = scaleIngredient(ingredient, factor);
           const done = ticked.includes(ingredient.id);
           const onList = added.includes(ingredient.id);
-          const line = reminderLine(scaled.quantity, scaled.unit, ingredient.item);
+          const line = reminderLine(scaled.quantity, scaled.unit, scaled.item);
           return (
             <li key={ingredient.id} className="ingredient-row">
               <label>
@@ -671,7 +671,7 @@ function RecipeView({
                   onChange={() => setTicked((current) => (done ? current.filter((id) => id !== ingredient.id) : [...current, ingredient.id]))}
                 />
                 <span>
-                  {formatMeasure(scaled.quantity, scaled.unit)} {ingredient.item}
+                  {formatMeasure(scaled.quantity, scaled.unit)} {scaled.item}
                 </span>
               </label>
               <button

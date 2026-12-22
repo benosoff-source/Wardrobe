@@ -156,6 +156,86 @@ export function formatMeasure(quantity: number | null, unit: string): string {
   return unit ? `${amount} ${unit}` : amount;
 }
 
+const UNICODE_FRACTIONS: Record<string, number> = {
+  "¼": 0.25,
+  "½": 0.5,
+  "¾": 0.75,
+  "⅓": 1 / 3,
+  "⅔": 2 / 3,
+};
+
+/** Mixed numbers, slash fractions, unicode fractions, then plain numbers. */
+const AMOUNT_TOKEN = String.raw`(?:\d+\s+\d+\s*\/\s*\d+|\d+\s*[¼½¾⅓⅔]|[¼½¾⅓⅔]|\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)`;
+
+const NOT_A_COUNT =
+  /^(?:(?:kg|g|grams?|ml|l|litres?|liters?|tsp|tbsp|teaspoons?|tablespoons?|cups?|oz|ounces?|lbs?|pints?|cm|mm|m|inches|inch|mins?|minutes?|hrs?|hours?|secs?|seconds?)\b|%|°|")/i;
+
+function parseAmountToken(raw: string): number | null {
+  const text = raw.trim();
+  const mixedUnicode = text.match(/^(\d+)\s*([¼½¾⅓⅔])$/);
+  if (mixedUnicode) return Number(mixedUnicode[1]) + (UNICODE_FRACTIONS[mixedUnicode[2] ?? ""] ?? 0);
+  if (UNICODE_FRACTIONS[text] != null) return UNICODE_FRACTIONS[text] ?? null;
+  return parseQuantity(text);
+}
+
+function followedByMeasureOrSize(rest: string): boolean {
+  return NOT_A_COUNT.test(rest) || /^[cf]\b/i.test(rest) || /^degrees?\b/i.test(rest);
+}
+
+function isIngredientCount(text: string, start: number, token: string): boolean {
+  const before = text.slice(0, start);
+  const after = text.slice(start + token.length);
+  if (/[A-Za-z0-9]$/.test(before)) return false;
+  if (/^\d/.test(after)) return false;
+  if (/\b(?:gas(?:\s+mark)?|no\.?|type)\s*$/i.test(before)) return false;
+  if (/°\s*$/.test(before)) return false;
+
+  const rest = after.replace(/^\s+/, "");
+  if (!rest) return true;
+  if (followedByMeasureOrSize(rest)) return false;
+
+  const range = rest.match(new RegExp(String.raw`^[-–]\s*(${AMOUNT_TOKEN})`));
+  if (range) {
+    const afterRange = rest.slice(range[0].length).replace(/^\s+/, "");
+    if (afterRange && followedByMeasureOrSize(afterRange)) return false;
+  }
+
+  // Pan sizes such as 8 x 21cm stay put. A count of tins, 2 x 400g, still scales.
+  if (/^[x×]\s*\d/i.test(rest)) {
+    const next = rest.replace(/^[x×]\s*/i, "");
+    if (/^\d+(?:\s+\d+\s*\/\s*\d+|[.,]\d+)?\s*(?:cm|mm|m\b|inches|inch|")/i.test(next)) return false;
+  }
+  return true;
+}
+
+/**
+ * Scale a count written in the ingredient name, such as "juice of 1 lemon".
+ * Amounts already stored on the ingredient, group headings, and numbers that
+ * are sizes, times, temperatures, or tin weights stay as written.
+ */
+export function scaleItemText(ingredient: Pick<Ingredient, "quantity" | "unit" | "item">, factor: number): string {
+  const item = ingredient.item;
+  if (ingredient.quantity != null) return item;
+  if (!Number.isFinite(factor) || factor === 1) return item;
+  if (isIngredientHeading(ingredient) || item.trim().endsWith(":")) return item;
+
+  return item.replace(new RegExp(AMOUNT_TOKEN, "g"), (token, offset: number) => {
+    if (!isIngredientCount(item, offset, token)) return token;
+    const value = parseAmountToken(token);
+    if (value == null || value <= 0) return token;
+    return formatAmount(value * factor);
+  });
+}
+
+/** Scale the stored measure and any count written in the item text. */
+export function scaleIngredient(
+  ingredient: Pick<Ingredient, "quantity" | "unit" | "item">,
+  factor: number,
+): { quantity: number | null; unit: string; item: string } {
+  const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
+  return { quantity: scaled.quantity, unit: scaled.unit, item: scaleItemText(ingredient, factor) };
+}
+
 export type FoundTimer = { label: string; seconds: number };
 
 export function timersIn(text: string): FoundTimer[] {
