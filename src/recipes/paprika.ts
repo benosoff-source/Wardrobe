@@ -1,6 +1,6 @@
 import { slugify } from "../life/importRecipe";
 import { dayLabel } from "../life/plan";
-import { formatMeasure, isIngredientHeading, tidyMeasure } from "../life/measure";
+import { formatMeasure, isIngredientHeading, scaleIngredient } from "../life/measure";
 import type { Recipe } from "../life/types";
 import { menuBlurb } from "../life/menu";
 import { clampScale, scaledYieldLabel } from "./scale";
@@ -230,9 +230,9 @@ function ingredientsOf(recipe: Recipe, scale: number): string {
       if (heading) lines.push(heading);
       continue;
     }
-    const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
+    const scaled = scaleIngredient(ingredient, factor);
     const measure = formatMeasure(scaled.quantity, scaled.unit);
-    const item = ingredient.item.trim();
+    const item = scaled.item.trim();
     if (!measure && !item) continue;
     lines.push(measure ? `${measure} ${item}`.trim() : item);
   }

@@ -1,5 +1,5 @@
 import { menuBlurb } from "../life/menu";
-import { formatMeasure, isIngredientHeading, tidyMeasure } from "../life/measure";
+import { formatMeasure, isIngredientHeading, scaleIngredient } from "../life/measure";
 import type { Recipe } from "../life/types";
 import { recipeChef } from "./filters";
 import { DEFAULT_SCALE, clampScale, formatScale, recipeMakesLine, recipeYieldLabel, scaledYieldLabel } from "./scale";
@@ -89,9 +89,9 @@ export function recipeShareText(recipe: Recipe, scale: number): string {
       lines.push(ingredient.item.trim());
       continue;
     }
-    const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
+    const scaled = scaleIngredient(ingredient, factor);
     const measure = formatMeasure(scaled.quantity, scaled.unit);
-    lines.push(measure ? `${measure} ${ingredient.item}` : ingredient.item);
+    lines.push(measure ? `${measure} ${scaled.item}` : scaled.item);
   }
   lines.push("", "Method");
   distinctSteps(recipe.steps).forEach((step, index) => {
@@ -327,9 +327,9 @@ function cardBlocks(recipe: Recipe, amount: number, photo: CanvasImageSource | n
   const body = Math.round(28 * scale);
   for (const ingredient of recipe.ingredients) {
     const headingLine = isIngredientHeading(ingredient);
-    const scaled = tidyMeasure(ingredient.quantity, ingredient.unit, factor);
+    const scaled = scaleIngredient(ingredient, factor);
     const measure = formatMeasure(scaled.quantity, scaled.unit);
-    const text = headingLine ? ingredient.item.trim() : measure ? `${measure}  ${ingredient.item}` : ingredient.item;
+    const text = headingLine ? ingredient.item.trim() : measure ? `${measure}  ${scaled.item}` : scaled.item;
     pen.font = headingLine ? serif(body - 2, true) : sans(body);
     const lines = wrap(pen, text, content);
     const lineHeight = body * 1.35;
