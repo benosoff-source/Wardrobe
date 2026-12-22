@@ -208,6 +208,175 @@ function isIngredientCount(text: string, start: number, token: string): boolean 
   return true;
 }
 
+const COUNT_ADJECTIVES = new Set([
+  "baby",
+  "big",
+  "black",
+  "boneless",
+  "brown",
+  "chopped",
+  "cooked",
+  "crushed",
+  "dried",
+  "fresh",
+  "frozen",
+  "green",
+  "ground",
+  "large",
+  "little",
+  "med",
+  "medium",
+  "organic",
+  "peeled",
+  "raw",
+  "red",
+  "ripe",
+  "skinless",
+  "sliced",
+  "small",
+  "thick",
+  "thin",
+  "white",
+  "whole",
+  "young",
+]);
+
+const COUNT_MODIFIERS = new Set(["bay", "celery", "cherry", "plum", "spring", "vine"]);
+
+const UNCOUNTABLE_NOUNS = new Set([
+  "asparagus",
+  "basil",
+  "bread",
+  "broccoli",
+  "butter",
+  "cabbage",
+  "cheese",
+  "chives",
+  "chocolate",
+  "citrus",
+  "coriander",
+  "couscous",
+  "cream",
+  "cress",
+  "dill",
+  "fish",
+  "flour",
+  "fruit",
+  "garlic",
+  "ginger",
+  "honey",
+  "hummus",
+  "juice",
+  "kale",
+  "lettuce",
+  "meat",
+  "milk",
+  "mint",
+  "molasses",
+  "mustard",
+  "oats",
+  "oil",
+  "parsley",
+  "pasta",
+  "pepper",
+  "quinoa",
+  "rice",
+  "salmon",
+  "salt",
+  "sauce",
+  "spinach",
+  "stock",
+  "sugar",
+  "trout",
+  "vinegar",
+  "water",
+  "wine",
+  "yeast",
+  "yoghurt",
+  "yogurt",
+  "zest",
+]);
+
+const IRREGULAR_PLURALS: Record<string, string> = {
+  anchovy: "anchovies",
+  berry: "berries",
+  cherry: "cherries",
+  chilli: "chillies",
+  chili: "chilies",
+  half: "halves",
+  knife: "knives",
+  leaf: "leaves",
+  loaf: "loaves",
+  potato: "potatoes",
+  tomato: "tomatoes",
+};
+
+const IRREGULAR_SINGULARS: Record<string, string> = Object.fromEntries(
+  Object.entries(IRREGULAR_PLURALS).map(([singular, plural]) => [plural, singular]),
+);
+
+function matchCase(original: string, next: string): string {
+  if (original === original.toUpperCase()) return next.toUpperCase();
+  if (original[0] === original[0]?.toUpperCase()) return `${next[0]?.toUpperCase() ?? ""}${next.slice(1)}`;
+  return next;
+}
+
+function looksPlural(word: string): boolean {
+  const lower = word.toLowerCase();
+  if (UNCOUNTABLE_NOUNS.has(lower) || IRREGULAR_PLURALS[lower]) return false;
+  if (IRREGULAR_SINGULARS[lower]) return true;
+  if (lower.endsWith("ss") || lower.endsWith("us") || lower.endsWith("is")) return false;
+  return lower.endsWith("s");
+}
+
+function pluralizeNoun(word: string): string {
+  const lower = word.toLowerCase();
+  if (UNCOUNTABLE_NOUNS.has(lower) || looksPlural(word)) return word;
+  const irregular = IRREGULAR_PLURALS[lower];
+  if (irregular) return matchCase(word, irregular);
+  if (/[^aeiou]y$/i.test(word)) return `${word.slice(0, -1)}ies`;
+  if (/(?:s|x|z|ch|sh)$/i.test(word)) return `${word}es`;
+  return `${word}s`;
+}
+
+function singularizeNoun(word: string): string {
+  const lower = word.toLowerCase();
+  if (UNCOUNTABLE_NOUNS.has(lower) || !looksPlural(word)) return word;
+  const irregular = IRREGULAR_SINGULARS[lower];
+  if (irregular) return matchCase(word, irregular);
+  if (/ies$/i.test(word) && word.length > 3) return `${word.slice(0, -3)}y`;
+  if (/(?:ches|shes|xes|zes|oes|sses)$/i.test(word)) return word.slice(0, -2);
+  if (/s$/i.test(word)) return word.slice(0, -1);
+  return word;
+}
+
+function agreeNoun(word: string, count: number): string {
+  return count > 1 ? pluralizeNoun(word) : singularizeNoun(word);
+}
+
+/** Make the counted noun agree with the scaled amount, leaving the rest of the phrase alone. */
+function agreeCountedNoun(after: string, count: number): { text: string; consumed: number } {
+  if (/^\s*[x×]\b/i.test(after)) return { text: "", consumed: 0 };
+
+  const phrase = after.match(/^(\s+)((?:[A-Za-z]+(?:-[A-Za-z]+)?\s+)*)([A-Za-z]+(?:-[A-Za-z]+)?)/);
+  if (!phrase) return { text: "", consumed: 0 };
+
+  const leading = phrase[1] ?? "";
+  const middle = phrase[2] ?? "";
+  const first = phrase[3] ?? "";
+  const words = `${middle}${first}`.trim().split(/\s+/);
+  let nounIndex = 0;
+  while (nounIndex < words.length - 1 && COUNT_ADJECTIVES.has(words[nounIndex]?.toLowerCase() ?? "")) nounIndex += 1;
+  const head = words[nounIndex]?.toLowerCase() ?? "";
+  if (nounIndex < words.length - 1 && (COUNT_MODIFIERS.has(head) || UNCOUNTABLE_NOUNS.has(head))) nounIndex += 1;
+
+  const noun = words[nounIndex];
+  if (!noun) return { text: "", consumed: 0 };
+  words[nounIndex] = agreeNoun(noun, count);
+  const rebuilt = `${leading}${words.join(" ")}`;
+  return { text: rebuilt, consumed: phrase[0].length };
+}
+
 /**
  * Scale a count written in the ingredient name, such as "juice of 1 lemon".
  * Amounts already stored on the ingredient, group headings, and numbers that
@@ -219,12 +388,33 @@ export function scaleItemText(ingredient: Pick<Ingredient, "quantity" | "unit" |
   if (!Number.isFinite(factor) || factor === 1) return item;
   if (isIngredientHeading(ingredient) || item.trim().endsWith(":")) return item;
 
-  return item.replace(new RegExp(AMOUNT_TOKEN, "g"), (token, offset: number) => {
-    if (!isIngredientCount(item, offset, token)) return token;
+  const pattern = new RegExp(AMOUNT_TOKEN, "g");
+  let result = "";
+  let last = 0;
+  for (const match of item.matchAll(pattern)) {
+    const token = match[0];
+    const offset = match.index ?? 0;
+    if (offset < last) continue;
+    result += item.slice(last, offset);
+    if (!isIngredientCount(item, offset, token)) {
+      result += token;
+      last = offset + token.length;
+      continue;
+    }
     const value = parseAmountToken(token);
-    if (value == null || value <= 0) return token;
-    return formatAmount(value * factor);
-  });
+    if (value == null || value <= 0) {
+      result += token;
+      last = offset + token.length;
+      continue;
+    }
+    const scaled = Math.round(value * factor * 100) / 100;
+    result += formatAmount(scaled);
+    last = offset + token.length;
+    const agreed = agreeCountedNoun(item.slice(last), scaled);
+    result += agreed.text;
+    last += agreed.consumed;
+  }
+  return result + item.slice(last);
 }
 
 /** Scale the stored measure and any count written in the item text. */

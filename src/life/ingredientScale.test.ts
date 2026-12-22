@@ -12,11 +12,26 @@ function line(item: string, quantity: number | null = null, unit = "") {
 describe("counts written in ingredient text", () => {
   it("scales clementines and lemon at 1 ½×", () => {
     expect(scaleItemText(line("zest and juice of 3 clementines"), 1.5)).toBe("zest and juice of 4 ½ clementines");
-    expect(scaleItemText(line("juice of 1 lemon"), 1.5)).toBe("juice of 1 ½ lemon");
+    expect(scaleItemText(line("juice of 1 lemon"), 1.5)).toBe("juice of 1 ½ lemons");
+  });
+
+  it("makes the ingredient noun agree with the scaled count", () => {
+    expect(scaleItemText(line("zest of 1 orange"), 2)).toBe("zest of 2 oranges");
+    expect(scaleItemText(line("juice of 2 lemons"), 0.5)).toBe("juice of 1 lemon");
+    expect(scaleItemText(line("juice of 1 lemon"), 0.5)).toBe("juice of ½ lemon");
+    expect(scaleItemText(line("2 bay leaves"), 0.5)).toBe("1 bay leaf");
+    expect(scaleItemText(line("1 bay leaf"), 2)).toBe("2 bay leaves");
+    expect(scaleItemText(line("2 large eggs"), 0.5)).toBe("1 large egg");
+    expect(scaleItemText(line("1 ripe tomato"), 2)).toBe("2 ripe tomatoes");
+    expect(scaleItemText(line("2 celery stalks"), 0.5)).toBe("1 celery stalk");
+    expect(scaleItemText(line("1 chilli"), 2)).toBe("2 chillies");
+    expect(scaleItemText(line("zest and juice of 3 clementines"), 1.5)).toBe("zest and juice of 4 ½ clementines");
+    expect(scaleItemText(line("about 2 salmon fillets"), 1.5)).toBe("about 3 salmon fillets");
+    expect(scaleItemText(line("about 2 salmon fillets"), 0.5)).toBe("about 1 salmon fillet");
   });
 
   it("scales the same pattern on other recipes, including mixed numbers", () => {
-    expect(scaleItemText(line("zest of 1 orange"), 2)).toBe("zest of 2 orange");
+    expect(scaleItemText(line("zest of 1 orange"), 2)).toBe("zest of 2 oranges");
     expect(scaleItemText(line("Finely grated zest of 1 1/2 lemons"), 1.5)).toBe("Finely grated zest of 2 ¼ lemons");
     expect(scaleItemText(line("juice 1 1/2 lemons"), 2)).toBe("juice 3 lemons");
     expect(scaleItemText(line("Leaves and top 5 cm of 2 celery stalks"), 1.5)).toBe("Leaves and top 5 cm of 3 celery stalks");
@@ -48,6 +63,8 @@ describe("counts written in ingredient text", () => {
   it("keeps the written count at 1×", () => {
     expect(scaleItemText(line("zest and juice of 3 clementines"), 1)).toBe("zest and juice of 3 clementines");
     expect(scaleItemText(line("juice of 1 lemon"), 1)).toBe("juice of 1 lemon");
+    expect(scaleItemText(line("juice of 2 lemons"), 1)).toBe("juice of 2 lemons");
+    expect(scaleItemText(line("zest of 1 orange"), 1)).toBe("zest of 1 orange");
   });
 
   it("scales stored quantities and item-text counts together", () => {
@@ -79,7 +96,7 @@ describe("scaled ingredient text on lists and exports", () => {
     const text = recipeShareText(recipe, 1.5);
     expect(text).toContain("187 ½ g smoked sea salt flakes");
     expect(text).toContain("zest and juice of 4 ½ clementines");
-    expect(text).toContain("juice of 1 ½ lemon");
+    expect(text).toContain("juice of 1 ½ lemons");
     expect(text).toContain("ground black pepper");
     expect(text).toContain("Cure:");
     expect(text).not.toContain("zest and juice of 3 clementines");
@@ -88,7 +105,7 @@ describe("scaled ingredient text on lists and exports", () => {
   it("writes scaled counts into the Paprika export", () => {
     const document = paprikaRecipeDocument(recipe, 1.5);
     expect(document.ingredients).toContain("zest and juice of 4 ½ clementines");
-    expect(document.ingredients).toContain("juice of 1 ½ lemon");
+    expect(document.ingredients).toContain("juice of 1 ½ lemons");
     expect(document.ingredients).toContain("187 ½ g smoked sea salt flakes");
     expect(document.ingredients).toContain("ground black pepper");
   });
@@ -96,7 +113,7 @@ describe("scaled ingredient text on lists and exports", () => {
   it("scales item-text counts on a shopping list when the factor is not 1", () => {
     const items = mergeIngredients([{ title: "Citrus cure", ingredients: recipe.ingredients, factor: 1.5 }]);
     expect(items.map((item) => item.item)).toEqual(
-      expect.arrayContaining(["zest and juice of 4 ½ clementines", "juice of 1 ½ lemon", "ground black pepper"]),
+      expect.arrayContaining(["zest and juice of 4 ½ clementines", "juice of 1 ½ lemons", "ground black pepper"]),
     );
     expect(items.find((item) => item.item === "smoked sea salt flakes")?.quantity).toBe(187.5);
   });
