@@ -4,6 +4,7 @@ import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, timersIn, tidyMeasure } from "../life/measure";
 import { bookChapter, chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
 import { sharePaprikaRecipe } from "./paprika";
+import { DEFAULT_SCALE, MIN_SCALE, formatScale, recipeYieldLabel, stepScale } from "./scale";
 import { distinctSteps, shareRecipeCard, type ShareFormat } from "./shareCard";
 import { reminderLine, reminderText, shoppingShortcutUrl, shortcutsLikely } from "../life/reminders";
 import { agendaFor, downloadIcs, eventsForParty, monthMatrix } from "../life/calendar";
@@ -170,6 +171,7 @@ export function RecipesApp() {
           <div className="recipes-detail">
             {screen.name === "recipe" && recipe ? (
               <RecipeView
+                key={recipe.id}
                 recipe={recipe}
                 image={(recipe.imagePath && life.images[recipe.imagePath]) || recipe.imageUrl}
                 onCook={() => {
@@ -488,21 +490,22 @@ function RecipeView({
   onBack: () => void;
 }) {
   const life = useLife();
-  const [servings, setServings] = useState(recipe.servings || 1);
+  const [scale, setScale] = useState(DEFAULT_SCALE);
   const [ticked, setTicked] = useState<string[]>([]);
   const [added, setAdded] = useState<string[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [mealOpen, setMealOpen] = useState(false);
   const [mealIds, setMealIds] = useState<string[]>([]);
-  const factor = recipe.servings > 0 ? servings / recipe.servings : 1;
+  const factor = scale;
+  const yieldLabel = recipeYieldLabel(recipe);
   const method = distinctSteps(recipe.steps);
   const photo = image || recipe.imageUrl;
 
   const share = async (format: ShareFormat) => {
     setSharing(true);
     try {
-      await shareRecipeCard({ recipe, servings, photo, format });
+      await shareRecipeCard({ recipe, scale, photo, format });
       setShareOpen(false);
     } catch {
       life.reportError("Could not make the card on this phone.");
@@ -514,7 +517,7 @@ function RecipeView({
   const sharePaprika = async () => {
     setSharing(true);
     try {
-      await sharePaprikaRecipe({ recipe, servings, imageUrl: photo });
+      await sharePaprikaRecipe({ recipe, scale, imageUrl: photo });
       setShareOpen(false);
     } catch {
       life.reportError("Could not make the Paprika file on this phone.");
@@ -538,14 +541,18 @@ function RecipeView({
           {recipeChef(recipe) ? <span>{recipeChef(recipe)}</span> : null}
         </p>
       ) : null}
-      <div className="servings">
-        <button type="button" onClick={() => setServings((value) => Math.max(1, value - 1))} aria-label="Fewer servings">
+      {yieldLabel ? <p className="recipe-yield">{yieldLabel}</p> : null}
+      <div className="recipe-scale">
+        <button
+          type="button"
+          onClick={() => setScale((value) => stepScale(value, -1))}
+          disabled={scale <= MIN_SCALE}
+          aria-label="Smaller amount"
+        >
           −
         </button>
-        <span>
-          {servings} {servings === 1 ? "serving" : "servings"}
-        </span>
-        <button type="button" onClick={() => setServings((value) => value + 1)} aria-label="More servings">
+        <span>{formatScale(scale)}</span>
+        <button type="button" onClick={() => setScale((value) => stepScale(value, 1))} aria-label="Larger amount">
           +
         </button>
       </div>

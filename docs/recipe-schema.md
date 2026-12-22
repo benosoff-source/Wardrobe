@@ -55,6 +55,7 @@ calendar.json
 ```
 
 - `schema` is `1`.
+- `servings` is the yield written on the recipe. The phone scales a recipe by amount (`1×`, `1 ½×`, `2×`) rather than by asking for a new serving count. A missing serving count still opens, and the original yield stays visible when the recipe already has one.
 - `author` is optional. It is the chef or writer. Older recipes omit it. The library still groups those under Chef by reading a `Source: Name` line in `notes`, and if that is missing, the domain of `sourceUrl`. That reading happens on the phone and does not rewrite the file.
 - `quantity` is a number, or `null` when the ingredient is "to taste".
 - A group heading from a Paprika import, such as "For the pastry:", is an ingredient with no quantity, an empty unit, and a name ending in a colon. It is not a shopping item.

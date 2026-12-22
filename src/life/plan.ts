@@ -211,12 +211,21 @@ export function shopFromPlan(plan: MealPlan, recipes: Recipe[], previous: ShopIt
   return mergeIngredients(groups, previous);
 }
 
+/** Party menus store a serving count. Missing yield means the recipe as written, which is 1×. */
+export function partyScaleFactor(recipeServings: number | null | undefined, menuServings: number | null | undefined): number {
+  const written = Number(recipeServings);
+  const wanted = Number(menuServings);
+  if (!Number.isFinite(written) || written <= 0) return 1;
+  if (!Number.isFinite(wanted) || wanted <= 0) return 1;
+  return wanted / written;
+}
+
 export function shopFromParty(party: Party, recipes: Recipe[]): ShopItem[] {
   const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
   const groups = party.menu.flatMap((entry) => {
     const recipe = byId.get(entry.recipeId);
     if (!recipe) return [];
-    const factor = recipe.servings > 0 ? entry.servings / recipe.servings : 1;
+    const factor = partyScaleFactor(recipe.servings, entry.servings);
     return [{ title: recipe.name, ingredients: recipe.ingredients, factor }];
   });
   return mergeIngredients(groups, party.shopping);

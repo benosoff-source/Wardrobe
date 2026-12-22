@@ -16,6 +16,7 @@ import {
 } from "../life/prep";
 import { addDays, isoDate } from "../life/plan";
 import type { Recipe } from "../life/types";
+import { recipeYieldLabel } from "./scale";
 
 function dayLabel(iso: string): string {
   const [year, month, day] = iso.split("-").map(Number);
@@ -347,11 +348,7 @@ function PrepSheet({
         <h2 className="sheet-title">{recipe?.name ?? label}</h2>
         <div className="prep-sheet-body" ref={body}>
           {showDetail ? <p className="prep-detail">{detail}</p> : null}
-          {recipe && recipe.servings > 0 ? (
-            <p className="prep-servings">
-              {recipe.servings} {recipe.servings === 1 ? "serving" : "servings"}
-            </p>
-          ) : null}
+          {recipe && recipeYieldLabel(recipe) ? <p className="prep-servings">{recipeYieldLabel(recipe)}</p> : null}
           {recipe ? <h3>Ingredients</h3> : null}
           {recipe ? (
           <ul className="tick-list">

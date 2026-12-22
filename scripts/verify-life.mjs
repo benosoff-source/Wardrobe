@@ -117,8 +117,10 @@ async function run(width, height) {
   await page.getByLabel("Step 1").fill("Toast it for 2 minutes.");
   await page.getByRole("button", { name: "Save recipe" }).click();
   await page.waitForSelector("text=Toast it for 2 minutes.");
-  await page.getByRole("button", { name: "More servings" }).click();
-  if (!(await page.getByText("3 servings").count())) await fail("servings did not scale");
+  if (!(await page.getByText("1×").count())) await fail("recipe did not start at 1×");
+  await page.getByRole("button", { name: "Larger amount" }).click();
+  if (!(await page.getByText("1 ½×").count())) await fail("amount did not scale by a half");
+  if (!(await page.getByText("1 ½ bread").count())) await fail("ingredients did not follow the amount");
   await page.getByRole("button", { name: "Cook" }).click();
   await page.waitForSelector("text=Step 1 of 1");
   await page.getByRole("button", { name: "2 minutes" }).click();
