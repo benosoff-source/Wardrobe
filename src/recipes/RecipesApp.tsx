@@ -3,6 +3,7 @@ import { useLife } from "../life/Life";
 import { uniqueId } from "../life/importRecipe";
 import { formatMeasure, guessAisle, isIngredientHeading, scaleIngredient, timersIn } from "../life/measure";
 import { bookChapter, chefOptions, courseOptions, mainOptions, recipeChef, recipeCourses, recipeMains, sameChef } from "./filters";
+import { recipeMatchesSearch } from "./search";
 import { sharePaprikaRecipe } from "./paprika";
 import { DEFAULT_SCALE, MIN_SCALE, formatScale, recipeYieldLabel, stepScale } from "./scale";
 import { distinctSteps, shareRecipeCard, type ShareFormat } from "./shareCard";
@@ -330,8 +331,7 @@ function Library({ selectedId, onOpen, onCreate }: { selectedId: string; onOpen:
     if (course && !recipeCourses(recipe).includes(course)) return false;
     if (main && !recipeMains(recipe).includes(main)) return false;
     if (chef && !sameChef(recipeChef(recipe), chef)) return false;
-    const haystack = `${recipe.name} ${recipe.tags.join(" ")} ${recipe.categories.join(" ")} ${recipeChef(recipe)} ${recipe.ingredients.map((item) => item.item).join(" ")}`.toLowerCase();
-    return haystack.includes(query.trim().toLowerCase());
+    return recipeMatchesSearch(recipe, query);
   });
   const active = [
     course ? { id: "course", label: course, clear: () => setCourse("") } : null,
