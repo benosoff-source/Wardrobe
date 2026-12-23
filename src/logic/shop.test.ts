@@ -226,7 +226,7 @@ describe("shopping insights", () => {
     expect(cable?.color).toBe(find(TEES, "tee-cream").color);
     expect(cable?.texture).toBe("cable");
     expect(cable?.arriving).toBeUndefined();
-    expect(KNITS.find((item) => item.id === "knit-uniqlo-skipper-navy")?.arriving).toBe(true);
+    expect(KNITS.find((item) => item.id === "knit-uniqlo-skipper-navy")?.arriving).toBeUndefined();
     expect(shoppingInsights().some((item) => item.id === "pattern-cable")).toBe(false);
     expect(SOCKS.some((item) => /sports/i.test(item.name))).toBe(false);
   });

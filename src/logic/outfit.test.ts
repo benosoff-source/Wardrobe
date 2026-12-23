@@ -254,7 +254,8 @@ describe("colour rules", () => {
     expect(natural?.name).toBe("Uniqlo natural barrel-legs");
     expect(natural?.color).toBe("#E6D5B8");
     expect(natural?.colorName).toBe("Stone");
-    expect(natural?.arriving).toBe(true);
+    expect(natural?.caption).toBe("Natural. Barrel leg. Off duty, smart casual.");
+    expect(natural?.arriving).toBeUndefined();
     expect(natural?.alsoWork).toBeUndefined();
     expect(off).toContain("uniqlo-barrel-natural");
     expect(off).toContain("edwin-wide-light");
@@ -266,10 +267,10 @@ describe("colour rules", () => {
     expect(fatigue?.pop).toBe("mustard");
     expect(fatigue?.arriving).toBeUndefined();
     expect(fatigue?.note).toBe("Brushed Boban");
-    expect(TEES.find((item) => item.id === "tee-uniqlo-oxford-blue")?.arriving).toBe(true);
-    expect(TEES.find((item) => item.id === "tee-uniqlo-oxford-stripe")?.arriving).toBe(true);
-    expect(TEES.find((item) => item.id === "tee-uniqlo-flannel-check")?.arriving).toBe(true);
-    expect(KNITS.find((item) => item.id === "knit-uniqlo-skipper-navy")?.arriving).toBe(true);
+    expect(TEES.find((item) => item.id === "tee-uniqlo-oxford-blue")?.arriving).toBeUndefined();
+    expect(TEES.find((item) => item.id === "tee-uniqlo-oxford-stripe")?.arriving).toBeUndefined();
+    expect(TEES.find((item) => item.id === "tee-uniqlo-flannel-check")?.arriving).toBeUndefined();
+    expect(KNITS.find((item) => item.id === "knit-uniqlo-skipper-navy")?.arriving).toBeUndefined();
     expect(TROUSERS.find((item) => item.id === "uniqlo-pleated-barrel-brown")?.alsoWork).toBeUndefined();
     expect(off).toContain("uniqlo-pleated-wide-grey");
     expect(off.filter((id) => id.startsWith("uniqlo-wide"))).toEqual(["uniqlo-wide-navy", "uniqlo-wide-grey"]);
