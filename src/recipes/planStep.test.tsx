@@ -29,6 +29,21 @@ describe("plan step row", () => {
     expect(html.indexOf("plan-step-open")).toBeLessThan(html.indexOf("plan-step-edit"));
   });
 
+  it("marks an arrival step without changing a serving step", () => {
+    const arrival = renderToStaticMarkup(
+      <PlanStep
+        task={{ id: "task-1", time: "12:00", text: "Pastry bites", done: false, anchor: "arrival" }}
+        recipeId={null}
+        onToggle={() => undefined}
+        onText={() => undefined}
+        onOpen={() => undefined}
+      />,
+    );
+    expect(arrival).toContain("12:00");
+    expect(arrival).toContain("Arrival");
+    expect(step(long, "lemon-tart")).not.toContain("Arrival");
+  });
+
   it("renders a step with no recipe as text, not a button that opens", () => {
     const text = "Lay the table (no recipe)";
     const html = step(text, null);

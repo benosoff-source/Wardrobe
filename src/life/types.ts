@@ -126,6 +126,11 @@ export type PartyTask = {
   /** Set from the recipe when the schedule is built. Empty when the step has no recipe. */
   recipeId: string;
   done: boolean;
+  /**
+   * Which party clock this step follows.
+   * Omit, or `"serve"`, to follow `serveTime`. `"arrival"` follows `arrivalTime`.
+   */
+  anchor?: "serve" | "arrival";
 };
 
 export type Party = {
@@ -134,6 +139,8 @@ export type Party = {
   name: string;
   date: string;
   serveTime: string;
+  /** 24h "HH:MM" when guests arrive. Omit it and arrival jobs use `serveTime`. */
+  arrivalTime?: string;
   guests: string[];
   menu: Array<{ recipeId: string; servings: number }>;
   /** A PDF in life-data, under parties/attachments/. Empty string keeps the generated menu. */

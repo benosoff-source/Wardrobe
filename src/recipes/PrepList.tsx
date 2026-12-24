@@ -15,6 +15,7 @@ import {
   type TimedPrep,
 } from "../life/prep";
 import { addDays, isoDate } from "../life/plan";
+import { applyArrivalTime } from "../life/partyTime";
 import type { Recipe } from "../life/types";
 import { recipeYieldLabel } from "./scale";
 
@@ -44,6 +45,8 @@ export function PrepList() {
     [date, life.plan, life.parties, life.recipes, serveTime],
   );
   const showServe = items.some((item) => item.anchor === "serve");
+  const partiesToday = life.parties.filter((party) => party.date === date);
+  const arrivalTime = partiesToday.map((party) => party.arrivalTime ?? "").find(Boolean) ?? "";
   const automatic = useMemo(() => scheduleDay(items), [items]);
   const autoKeys = useMemo(() => automatic.map((item) => item.key), [automatic]);
   const order = useMemo(() => mergePrepOrder(day.order, autoKeys), [day.order, autoKeys]);
@@ -83,15 +86,32 @@ export function PrepList() {
           </button>
         </div>
       </div>
-      {showServe ? (
-        <label className="field prep-serve">
-          <span>Serve</span>
-          <input
-            type="time"
-            value={serveTime}
-            onChange={(event) => saveDay({ serveTime: normalizeClock(event.target.value) })}
-          />
-        </label>
+      {partiesToday.length > 0 || showServe ? (
+        <div className="editor-row party-times">
+          {partiesToday.length > 0 ? (
+            <label className="field prep-serve">
+              <span>Arrival</span>
+              <input
+                type="time"
+                value={arrivalTime}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  for (const party of partiesToday) void life.saveParty(applyArrivalTime(party, next));
+                }}
+              />
+            </label>
+          ) : null}
+          {showServe ? (
+            <label className="field prep-serve">
+              <span>Serving</span>
+              <input
+                type="time"
+                value={serveTime}
+                onChange={(event) => saveDay({ serveTime: normalizeClock(event.target.value) })}
+              />
+            </label>
+          ) : null}
+        </div>
       ) : null}
       <PrepRows
         date={date}
@@ -121,8 +141,9 @@ export function PrepList() {
 
 function prepKicker(item: TimedPrep, date: string): string {
   const when = formatPrepWhen(item.start, date);
+  const arrival = item.arrival ? " · Arrival" : "";
   const dish = item.recipeName && !item.text.startsWith(item.recipeName) ? ` · ${item.recipeName}` : "";
-  return item.occasion ? `${when} · ${item.occasion}${dish}` : `${when}${dish}`;
+  return item.occasion ? `${when}${arrival} · ${item.occasion}${dish}` : `${when}${arrival}${dish}`;
 }
 
 function PrepCopy({ item, date, ticked }: { item: TimedPrep; date: string; ticked: boolean }) {
