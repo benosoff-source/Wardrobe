@@ -227,6 +227,43 @@ describe("jobs on the day they were scheduled", () => {
     expect(itemsForDay("2026-12-24", emptyPlan("2026-12-21"), [party], [goose], "13:00")).toEqual([]);
   });
 
+  it("keeps arrival jobs on the arrival clock when serving moves", () => {
+    const pastryRecipe = recipe("pastry-bites", "Pastry bites");
+    pastryRecipe.steps = [{ id: "bake", text: "Bake the pastry." }];
+    const lunch = dinnerParty("2026-12-25", "13:30", ["pastry-bites", "roast-goose"]);
+    lunch.arrivalTime = "12:00";
+    lunch.tasks = [
+      { id: "gougeres", dayOffset: 0, time: "11:40", text: "Pastry bites: Bake the pastry.", recipeId: "pastry-bites", done: false, anchor: "arrival" },
+      { id: "roast", dayOffset: 0, time: "11:30", text: "Roast goose: Roast for 90 minutes.", recipeId: "roast-goose", done: false },
+    ];
+    const atLunch = itemsForDay("2026-12-25", emptyPlan("2026-12-21"), [lunch], [goose, pastryRecipe], "13:30");
+    const later = itemsForDay("2026-12-25", emptyPlan("2026-12-21"), [lunch], [goose, pastryRecipe], "15:00");
+    expect(atLunch.find((job) => job.key.endsWith(":gougeres"))).toMatchObject({ arrival: true, readyAt: 12 * 60 });
+    expect(atLunch.find((job) => job.key.endsWith(":roast"))).toMatchObject({ readyAt: 13 * 60 + 30 });
+    expect(later.find((job) => job.key.endsWith(":gougeres"))?.readyAt).toBe(12 * 60);
+    expect(later.find((job) => job.key.endsWith(":roast"))?.readyAt).toBe(15 * 60);
+    const timed = scheduleDay(later);
+    const pastry = timed.find((job) => job.key.endsWith(":gougeres"))!;
+    const roastJob = timed.find((job) => job.key.endsWith(":roast"))!;
+    expect(pastry.end).toBe(12 * 60);
+    expect(roastJob.end).toBe(15 * 60);
+  });
+
+  it("does not chain two loose steps that have no recipe", () => {
+    const lunch = dinnerParty("2026-12-25", "15:00", []);
+    lunch.arrivalTime = "12:15";
+    lunch.tasks = [
+      { id: "pastry", dayOffset: 0, time: "12:15", text: "Pastry bites", recipeId: "", done: false, anchor: "arrival" },
+      { id: "roast", dayOffset: 0, time: "13:30", text: "Roast bird", recipeId: "", done: false },
+    ];
+    const timed = scheduleDay(itemsForDay("2026-12-25", emptyPlan("2026-12-21"), [lunch], [], "15:00"));
+    const pastry = timed.find((job) => job.key.endsWith(":pastry"))!;
+    const roast = timed.find((job) => job.key.endsWith(":roast"))!;
+    expect(pastry.readyAt).toBe(12 * 60 + 15);
+    expect(pastry.end).toBe(12 * 60 + 15);
+    expect(roast.end).toBe(15 * 60);
+  });
+
   it("runs the day before from the morning and the meal day back from serving", () => {
     const eve = scheduleDay(itemsForDay("2026-12-23", plan, [party], [goose, soup], "13:00"));
     const christmas = scheduleDay(itemsForDay("2026-12-25", emptyPlan("2026-12-21"), [party], [goose], "13:00"));

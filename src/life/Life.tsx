@@ -22,6 +22,7 @@ import { healthPaths } from "../health/paths";
 import { previewDocuments, previewRequested } from "../health/preview";
 import { mondayOf } from "./plan";
 import { PREP_PATH, emptyPrep, parsePrep, type PrepFile } from "./prep";
+import { parseParty } from "./partyTime";
 
 const TOKEN_KEY = "life-github-token";
 
@@ -348,7 +349,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     () =>
       files
         .filter((file) => file.path.startsWith("parties/") && file.path.endsWith(".json"))
-        .map((file) => parseJson<Party | null>(file.text, null))
+        .map((file) => parseParty(parseJson<unknown>(file.text, null)))
         .filter((party): party is Party => !!party && Boolean(party.id))
         .map((party) => withMenuFile(party))
         .sort((a, b) => a.date.localeCompare(b.date)),

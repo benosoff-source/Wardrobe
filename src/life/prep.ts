@@ -1,5 +1,6 @@
 import { timersIn } from "./measure";
 import { addDays, linkedRecipeId } from "./plan";
+import { partyArrivalTime, taskAnchor } from "./partyTime";
 import type { MealPlan, MealSlot, Party, PartyTask, Recipe } from "./types";
 
 export const PREP_PATH = "prep.json";
@@ -59,6 +60,8 @@ export type PrepItem = {
   anchor: PrepAnchor;
   /** Minute of the day a serve-anchored job should be ready. */
   readyAt: number;
+  /** Meal-day party jobs tied to guest arrival, rather than serving. */
+  arrival?: boolean;
 };
 
 export type TimedPrep = PrepItem & {
@@ -296,12 +299,20 @@ function taskBody(text: string, recipe: Recipe | undefined): string {
   return text;
 }
 
-function taskItem(party: Party, task: PartyTask, recipes: Recipe[], serveReady: number, index: number): PrepItem {
+function taskItem(
+  party: Party,
+  task: PartyTask,
+  recipes: Recipe[],
+  serveReady: number,
+  arrivalReady: number,
+  index: number,
+): PrepItem {
   const recipeId = linkedRecipeId(task, recipes) ?? "";
   const recipe = recipes.find((item) => item.id === recipeId);
   const text = taskBody(task.text, recipe);
   const detail = classifyStep(text);
   const onMealDay = task.dayOffset === 0;
+  const arrival = onMealDay && taskAnchor(task) === "arrival";
   return {
     key: `task:${party.id}:${task.id}`,
     recipeId,
@@ -314,7 +325,8 @@ function taskItem(party: Party, task: PartyTask, recipes: Recipe[], serveReady: 
     minutes: detail.minutes,
     index,
     anchor: onMealDay ? "serve" : "ahead",
-    readyAt: onMealDay ? serveReady : AHEAD_START,
+    readyAt: onMealDay ? (arrival ? arrivalReady : serveReady) : AHEAD_START,
+    arrival,
   };
 }
 
@@ -417,6 +429,7 @@ export function itemsForDay(
 
   for (const party of parties) {
     const serveReady = parseClock(party.date === date ? serveTime : party.serveTime) ?? parseClock(serveTime) ?? 19 * 60 + 30;
+    const arrivalReady = parseClock(partyArrivalTime(party)) ?? serveReady;
     if (party.tasks.length === 0) {
       if (party.date !== date) continue;
       for (const entry of party.menu) {
@@ -439,13 +452,18 @@ export function itemsForDay(
       const chain = (task.recipeId ?? "").trim() || `loose:${task.id}`;
       const index = indexByRecipe.get(chain) ?? 0;
       indexByRecipe.set(chain, index + 1);
-      items.push(taskItem(party, task, recipes, serveReady, index));
+      items.push(taskItem(party, task, recipes, serveReady, arrivalReady, index));
     }
   }
   return items;
 }
 
 type Placed = { start: number; end: number };
+
+/** Loose steps have no recipe, so each one is its own chain. */
+function chainId(item: Pick<PrepItem, "recipeId" | "key">): string {
+  return item.recipeId || item.key;
+}
 
 function overlaps(start: number, end: number, block: Placed): boolean {
   return start < block.end && block.start < end;
@@ -461,9 +479,10 @@ export function schedulePrep(items: PrepItem[]): TimedPrep[] {
   const nextKey = new Map<string, string>();
   const grouped = new Map<string, PrepItem[]>();
   for (const item of items) {
-    const list = grouped.get(item.recipeId) ?? [];
+    const chain = chainId(item);
+    const list = grouped.get(chain) ?? [];
     list.push(item);
-    grouped.set(item.recipeId, list);
+    grouped.set(chain, list);
   }
   for (const list of grouped.values()) {
     list.sort((a, b) => a.index - b.index);
@@ -659,7 +678,7 @@ export function timeInOrder(items: PrepItem[]): TimedPrep[] {
     if (index > 0) start = Math.max(start, starts[index - 1]);
     for (let earlier = 0; earlier < index; earlier += 1) {
       const previous = items[earlier];
-      if (previous.recipeId === item.recipeId && previous.index < item.index) start = Math.max(start, ends[earlier]);
+      if (chainId(previous) === chainId(item) && previous.index < item.index) start = Math.max(start, ends[earlier]);
     }
     starts[index] = start;
     ends[index] = start + item.minutes;
@@ -673,7 +692,7 @@ export function timeInOrder(items: PrepItem[]): TimedPrep[] {
     let latestEnd = horizon;
     for (let later = index + 1; later < items.length; later += 1) {
       const next = items[later];
-      if (next.recipeId === item.recipeId && next.index > item.index) latestEnd = Math.min(latestEnd, latestStart[later]);
+      if (chainId(next) === chainId(item) && next.index > item.index) latestEnd = Math.min(latestEnd, latestStart[later]);
     }
     if (item.kind === "hands-on") {
       for (let later = index + 1; later < items.length; later += 1) {
@@ -690,8 +709,8 @@ export function timeInOrder(items: PrepItem[]): TimedPrep[] {
 
   const lastOf = new Map<string, number>();
   items.forEach((item, index) => {
-    const previous = lastOf.get(item.recipeId);
-    if (previous == null || item.index >= items[previous].index) lastOf.set(item.recipeId, index);
+    const previous = lastOf.get(chainId(item));
+    if (previous == null || item.index >= items[previous].index) lastOf.set(chainId(item), index);
   });
   let shift = Infinity;
   for (const index of lastOf.values()) {

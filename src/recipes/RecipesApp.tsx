@@ -22,6 +22,7 @@ import {
   shopFromPlan,
   weekDates,
 } from "../life/plan";
+import { applyArrivalTime, applyServeTime, normaliseClock, withTaskAnchor } from "../life/partyTime";
 import { RecipeEnergy } from "../health/RecipeEnergy";
 import { CoursePairing, WinePairing } from "./WinePairing";
 import { pairParty } from "./pairing";
@@ -1099,6 +1100,7 @@ function MonthCalendar({ onOpen }: { onOpen: (id: string) => void }) {
               {item.tasks.map((task) => (
                 <li key={task.id}>
                   {task.time ? `${task.time} · ` : ""}
+                  {task.anchor === "arrival" ? "Arrival · " : ""}
                   {task.text}
                 </li>
               ))}
@@ -1300,26 +1302,30 @@ function PartyList({ onOpen }: { onOpen: (id: string) => void }) {
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("19:30");
+  const [arrival, setArrival] = useState("");
   const [guests, setGuests] = useState("");
   const [menu, setMenu] = useState<string[]>([]);
 
   const create = () => {
     const id = uniqueId(name || "dinner", new Set(life.parties.map((party) => party.id)));
     const chosen = life.recipes.filter((recipe) => menu.includes(recipe.id));
+    const serveTime = normaliseClock(time) || "19:30";
+    const arrivalTime = normaliseClock(arrival);
     const party: Party = {
       schema: 1,
       id,
       name: name.trim() || "Dinner",
       date: date || mondayOf(),
-      serveTime: time || "19:30",
+      serveTime,
       guests: guests.split(",").map((guest) => guest.trim()).filter(Boolean),
       menu: chosen.map((recipe) => ({ recipeId: recipe.id, servings: recipe.servings })),
       notes: "",
-      tasks: buildSchedule(chosen, time || "19:30"),
+      tasks: buildSchedule(chosen, serveTime),
       shopping: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+    if (arrivalTime) party.arrivalTime = arrivalTime;
     party.shopping = shopFromParty(party, life.recipes);
     void life.saveParty(party);
     onOpen(id);
@@ -1341,14 +1347,18 @@ function PartyList({ onOpen }: { onOpen: (id: string) => void }) {
         <span>Name</span>
         <input value={name} onChange={(event) => setName(event.target.value)} />
       </label>
-      <div className="editor-row">
+      <label className="field">
+        <span>Date</span>
+        <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+      </label>
+      <div className="editor-row party-times">
         <label className="field">
-          <span>Date</span>
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          <span>Arrival</span>
+          <input type="time" value={arrival} onChange={(event) => setArrival(event.target.value)} />
         </label>
         <label className="field">
-          <span>Serve</span>
-          <input value={time} onChange={(event) => setTime(event.target.value)} />
+          <span>Serving</span>
+          <input type="time" value={time} onChange={(event) => setTime(event.target.value)} />
         </label>
       </div>
       <label className="field">
@@ -1511,7 +1521,7 @@ function PartyDetail({ id, onBack, onOpenRecipe }: { id: string; onBack: () => v
   if (!party) return <p className="lede">That party has gone missing.</p>;
 
   const save = (next: Party) => void life.saveParty(next);
-  const offsets = [...new Set(party.tasks.map((task) => task.dayOffset))].sort((a, b) => a - b);
+  const offsets = [...new Set([...party.tasks.map((task) => task.dayOffset), 0])].sort((a, b) => a - b);
 
   return (
     <article>
@@ -1520,9 +1530,27 @@ function PartyDetail({ id, onBack, onOpenRecipe }: { id: string; onBack: () => v
       </button>
       <h2 className="step-title">{party.name}</h2>
       <p className="lede">
-        {party.date} · serve {party.serveTime}
+        {party.date}
         {party.guests.length ? ` · ${party.guests.join(", ")}` : ""}
       </p>
+      <div className="editor-row party-times">
+        <label className="field">
+          <span>Arrival</span>
+          <input
+            type="time"
+            value={party.arrivalTime ?? ""}
+            onChange={(event) => save(applyArrivalTime(party, event.target.value))}
+          />
+        </label>
+        <label className="field">
+          <span>Serving</span>
+          <input
+            type="time"
+            value={normaliseClock(party.serveTime) || party.serveTime}
+            onChange={(event) => save(applyServeTime(party, event.target.value))}
+          />
+        </label>
+      </div>
       <button type="button" className="btn btn-quiet" onClick={() => downloadIcs(`${party.id}.ics`, eventsForParty(party))}>
         Add all days
       </button>
@@ -1567,9 +1595,34 @@ function PartyDetail({ id, onBack, onOpenRecipe }: { id: string; onBack: () => v
                       tasks: party.tasks.map((item) => (item.id === task.id ? { ...item, text } : item)),
                     })
                   }
+                  onCommit={(next) =>
+                    save({
+                      ...party,
+                      tasks: party.tasks.map((item) =>
+                        item.id === task.id
+                          ? withTaskAnchor({ ...item, text: next.text, time: normaliseClock(next.time) }, next.anchor)
+                          : item,
+                      ),
+                    })
+                  }
                 />
               ))}
           </ul>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() =>
+              save({
+                ...party,
+                tasks: [
+                  ...party.tasks,
+                  { id: newId("task"), dayOffset: offset, time: "", text: "", recipeId: "", done: false },
+                ],
+              })
+            }
+          >
+            Add step
+          </button>
         </section>
       ))}
       <h3>Shopping</h3>

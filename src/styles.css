@@ -1638,6 +1638,15 @@ h3 {
 .prep-head .action-bar { padding: 0; }
 .prep-day { margin: 2px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 .prep-serve { max-width: 11rem; margin: 14px 0 8px; }
+.party-times { margin: 8px 0 12px; }
+.party-times .field { margin: 0; min-width: 9.5rem; max-width: 12rem; }
+.party-times input[type="time"] { min-width: 9.5rem; }
+.plan-step-edit-fields { min-width: 0; width: 100%; }
+.plan-step-edit-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; width: 100%; }
+.plan-step-edit-meta .field { flex: 1 1 10.5rem; min-width: 10.5rem; margin: 0; }
+.plan-step-edit-meta .field span { text-align: left; }
+.plan-step-edit-meta input[type="time"],
+.plan-step-edit-meta select { width: 100%; min-width: 10.5rem; }
 .prep-list.is-dragging { user-select: none; -webkit-user-select: none; }
 .tick-list li.prep-step {
   display: grid;
